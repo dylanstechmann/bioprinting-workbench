@@ -22,6 +22,15 @@ test('shared ancestors form a valid diamond, not a cycle', () => {
   assert.throws(() => validateResearchBundle(bundle), /acyclic/);
 });
 
+test('exchange timestamps preserve valid UTC text and reject calendar rollover', () => {
+  const bundle = fixture('roundtrip.json');
+  for (const { value, expected } of fixture('parity-cases.json').filter(item => item.operation === 'timestamp')) {
+    bundle.createdAt = value;
+    if (expected === 'accept') assert.equal(validateResearchBundle(bundle).createdAt, value);
+    else assert.throws(() => validateResearchBundle(bundle), TypeError, value);
+  }
+});
+
 test('duplicate record IDs are rejected in every exchange group', () => {
   for (const group of ['queries', 'modelRuns', 'evidence']) {
     const bundle = fixture('roundtrip.json');

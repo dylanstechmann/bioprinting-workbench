@@ -1,5 +1,5 @@
 import { exportResearchBundle, verifyArtifactFiles } from './research-exchange.js';
-import { toForeignRun, toArtifactDescriptor, artifactBytesFor } from './run-records.js';
+import { toForeignRun, prepareRunArtifact } from './run-records.js';
 
 const groups = { hypothesisIds: 'hypotheses', queryIds: 'queries', modelRunIds: 'modelRuns', evidenceIds: 'evidence', artifactIds: 'artifacts' };
 
@@ -60,7 +60,7 @@ export async function prepareSelectedResearchExport(state, selection, context) {
   for (const id of resolved.selection.modelRunIds) {
     const record = registryById.get(id);
     if (!record) continue;
-    const descriptor = await toArtifactDescriptor(record);
+    const { descriptor, bytes } = await prepareRunArtifact(record);
     const existing = records.artifacts.find(artifact => artifact.id === descriptor.id);
     if (existing) {
       if (existing.filename !== descriptor.filename || existing.sha256 !== descriptor.sha256 ||
@@ -73,7 +73,7 @@ export async function prepareSelectedResearchExport(state, selection, context) {
       resolved.addedDependencies.push(`artifacts:${descriptor.id} (native run payload)`);
     }
     if (!(context.files ?? []).some(file => file.filename === descriptor.filename)) {
-      extraFiles.push({ filename: descriptor.filename, bytes: artifactBytesFor(record) });
+      extraFiles.push({ filename: descriptor.filename, bytes });
     }
   }
   const bundle = exportResearchBundle(records, context);

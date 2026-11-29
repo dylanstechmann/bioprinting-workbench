@@ -1,0 +1,331 @@
+{
+  "schema": "bioprinting-workbench/browser-exchange-regression/1",
+  "observed": "Agent-run local software checks only; synthetic exchange, not biological validation or owner review.",
+  "fixedUiClock": "2026-11-27T00:00:00.000Z",
+  "status": "pass",
+  "results": [
+    {
+      "webgl": true,
+      "graphicsMethod": "ANGLE/SwiftShader",
+      "browser": "156.0.8078.4",
+      "graphics": {
+        "webgl": true,
+        "fallback": false
+      },
+      "presentation": {
+        "schema": "bioprinting-workbench/browser-check/1",
+        "status": "pass",
+        "diagnostics": [],
+        "part": "presentation",
+        "baseURL": "http://127.0.0.1:44469/",
+        "viewport": {
+          "width": 1280,
+          "height": 720
+        },
+        "startedAt": "2026-11-27T22:42:15.316Z",
+        "finishedAt": "2026-11-27T22:42:19.856Z",
+        "checks": [
+          {
+            "id": "presentation-graphics-diagnostics",
+            "status": "pass",
+            "diagnostics": {
+              "webgl": true,
+              "presentationScale": "laboratory",
+              "presentationState": {
+                "scale": "laboratory",
+                "representation": "illustration",
+                "cutPlane": null,
+                "motion": "system"
+              }
+            }
+          },
+          {
+            "id": "presentation-scale-construct",
+            "status": "pass",
+            "activation": "pointer",
+            "diagnostics": {
+              "webgl": true,
+              "presentationScale": "construct",
+              "presentationState": {
+                "scale": "construct",
+                "representation": "illustration",
+                "cutPlane": null,
+                "motion": "system"
+              }
+            },
+            "detail": "Framed scaffold presentation with stage-independent geometry. Filament layout is illustrative toolpath artwork, not a printer program."
+          },
+          {
+            "id": "presentation-representation-model-field",
+            "status": "pass",
+            "activation": "keyboard:ArrowDown",
+            "diagnostics": {
+              "webgl": true,
+              "presentationScale": "construct",
+              "presentationState": {
+                "scale": "construct",
+                "representation": "model-field",
+                "cutPlane": null,
+                "motion": "system"
+              }
+            },
+            "detail": "Framed scaffold presentation with stage-independent geometry. Filament layout is illustrative toolpath artwork, not a printer program."
+          },
+          {
+            "id": "presentation-cut-plane-x",
+            "status": "pass",
+            "activation": "pointer",
+            "diagnostics": {
+              "webgl": true,
+              "presentationScale": "construct",
+              "presentationState": {
+                "scale": "construct",
+                "representation": "model-field",
+                "cutPlane": {
+                  "axis": "x",
+                  "fraction": 0.5
+                },
+                "motion": "system"
+              }
+            },
+            "detail": "Framed scaffold presentation with stage-independent geometry. Filament layout is illustrative toolpath artwork, not a printer program."
+          },
+          {
+            "id": "presentation-motion-reduced",
+            "status": "pass",
+            "activation": "keyboard:ArrowDown",
+            "diagnostics": {
+              "webgl": true,
+              "presentationScale": "construct",
+              "presentationState": {
+                "scale": "construct",
+                "representation": "model-field",
+                "cutPlane": {
+                  "axis": "x",
+                  "fraction": 0.5
+                },
+                "motion": "reduced"
+              }
+            },
+            "detail": "Framed scaffold presentation with stage-independent geometry. Filament layout is illustrative toolpath artwork, not a printer program."
+          },
+          {
+            "id": "presentation-cut-plane-off",
+            "status": "pass",
+            "activation": "pointer",
+            "diagnostics": {
+              "webgl": true,
+              "presentationScale": "construct",
+              "presentationState": {
+                "scale": "construct",
+                "representation": "model-field",
+                "cutPlane": null,
+                "motion": "reduced"
+              }
+            },
+            "detail": "Framed scaffold presentation with stage-independent geometry. Filament layout is illustrative toolpath artwork, not a printer program."
+          },
+          {
+            "id": "presentation-motion-system",
+            "status": "pass",
+            "activation": "keyboard:ArrowUp",
+            "diagnostics": {
+              "webgl": true,
+              "presentationScale": "construct",
+              "presentationState": {
+                "scale": "construct",
+                "representation": "model-field",
+                "cutPlane": null,
+                "motion": "system"
+              }
+            },
+            "detail": "Framed scaffold presentation with stage-independent geometry. Filament layout is illustrative toolpath artwork, not a printer program."
+          },
+          {
+            "id": "presentation-scenario-byte-invariance",
+            "status": "pass",
+            "beforeBytes": 2955,
+            "afterBytes": 2955
+          },
+          {
+            "id": "presentation-no-horizontal-overflow",
+            "status": "pass",
+            "scrollWidth": 1280,
+            "innerWidth": 1280
+          }
+        ],
+        "errors": []
+      },
+      "exchange": {
+        "schema": "bioprinting-workbench/browser-check/1",
+        "status": "pass",
+        "diagnostics": [],
+        "part": "exchange",
+        "baseURL": "http://127.0.0.1:44469/",
+        "viewport": {
+          "width": 1280,
+          "height": 720
+        },
+        "startedAt": "2026-11-27T22:42:19.861Z",
+        "finishedAt": "2026-11-27T22:42:32.346Z",
+        "checks": [
+          {
+            "id": "exchange-wrong-byte-size-rejected",
+            "status": "pass",
+            "detail": "Artifact bytes unavailable or invalid: size mismatch"
+          },
+          {
+            "id": "exchange-wrong-sha256-rejected",
+            "status": "pass",
+            "detail": "Artifact bytes unavailable or invalid: hash mismatch"
+          },
+          {
+            "id": "complete-selected-export",
+            "status": "pass",
+            "groups": {
+              "hypotheses": 2,
+              "queries": 1,
+              "modelRuns": 1,
+              "evidence": 1,
+              "artifacts": 1
+            }
+          },
+          {
+            "id": "exchange-archived-bundle-download",
+            "status": "pass",
+            "bytes": 3889,
+            "sha256": "ef4319aa7c213a0293a72ae94ca2ac773d50934522ff647161a961dddf2bf904"
+          },
+          {
+            "id": "exchange-archived-sidecar-download",
+            "status": "pass",
+            "bytes": 25,
+            "sha256": "91f6a1f8192c4fcbe810d51149109fbc22256486f55c20376f4638dff2dc4b07"
+          },
+          {
+            "id": "exchange-native-identity-rejections",
+            "status": "pass",
+            "bytes": 65,
+            "sha256": "37ecbea1027039be2b734ef14dacea765cb5e89bec68cc23ff27fb00f9c23a6f",
+            "conflict": "Selected artifact conflicts with native run payload for sweep-slab-oxygen-1",
+            "wrongSize": "Artifact bytes unavailable or invalid: size mismatch",
+            "wrongHash": "Artifact bytes unavailable or invalid: hash mismatch",
+            "wrongPin": "Stored artifact SHA-256 differs from payload bytes for sweep-slab-oxygen-1"
+          },
+          {
+            "id": "exchange-startup-capture-provenance",
+            "status": "pass",
+            "runId": "slab-fit-1",
+            "graphicsMode": "webgl",
+            "webgl": true
+          }
+        ],
+        "errors": []
+      },
+      "externalRequests": []
+    },
+    {
+      "webgl": false,
+      "graphicsMethod": "--disable-webgl",
+      "browser": "156.0.8078.4",
+      "graphics": {
+        "webgl": false,
+        "fallback": true
+      },
+      "presentation": {
+        "schema": "bioprinting-workbench/browser-check/1",
+        "status": "blocked",
+        "diagnostics": [
+          "Blocked browser check: presentation — 3D rendering is unavailable (THREE.WebGLRenderer: Error creating WebGL context.). You can still explore every stage, adjust the synthetic model and export a scenario. Try a WebGL2-capable browser with hardware acceleration."
+        ],
+        "part": "presentation",
+        "baseURL": "http://127.0.0.1:44469/",
+        "viewport": {
+          "width": 1280,
+          "height": 720
+        },
+        "startedAt": "2026-11-27T22:42:49.989Z",
+        "finishedAt": "2026-11-27T22:42:51.129Z",
+        "checks": [
+          {
+            "id": "presentation",
+            "status": "blocked",
+            "diagnostics": {
+              "webgl": false,
+              "presentationState": null
+            },
+            "detail": "3D rendering is unavailable (THREE.WebGLRenderer: Error creating WebGL context.). You can still explore every stage, adjust the synthetic model and export a scenario. Try a WebGL2-capable browser with hardware acceleration."
+          }
+        ],
+        "errors": []
+      },
+      "exchange": {
+        "schema": "bioprinting-workbench/browser-check/1",
+        "status": "pass",
+        "diagnostics": [],
+        "part": "exchange",
+        "baseURL": "http://127.0.0.1:44469/",
+        "viewport": {
+          "width": 1280,
+          "height": 720
+        },
+        "startedAt": "2026-11-27T22:42:51.131Z",
+        "finishedAt": "2026-11-27T22:42:52.717Z",
+        "checks": [
+          {
+            "id": "exchange-wrong-byte-size-rejected",
+            "status": "pass",
+            "detail": "Artifact bytes unavailable or invalid: size mismatch"
+          },
+          {
+            "id": "exchange-wrong-sha256-rejected",
+            "status": "pass",
+            "detail": "Artifact bytes unavailable or invalid: hash mismatch"
+          },
+          {
+            "id": "complete-selected-export",
+            "status": "pass",
+            "groups": {
+              "hypotheses": 2,
+              "queries": 1,
+              "modelRuns": 1,
+              "evidence": 1,
+              "artifacts": 1
+            }
+          },
+          {
+            "id": "exchange-archived-bundle-download",
+            "status": "pass",
+            "bytes": 3889,
+            "sha256": "ef4319aa7c213a0293a72ae94ca2ac773d50934522ff647161a961dddf2bf904"
+          },
+          {
+            "id": "exchange-archived-sidecar-download",
+            "status": "pass",
+            "bytes": 25,
+            "sha256": "91f6a1f8192c4fcbe810d51149109fbc22256486f55c20376f4638dff2dc4b07"
+          },
+          {
+            "id": "exchange-native-identity-rejections",
+            "status": "pass",
+            "bytes": 65,
+            "sha256": "37ecbea1027039be2b734ef14dacea765cb5e89bec68cc23ff27fb00f9c23a6f",
+            "conflict": "Selected artifact conflicts with native run payload for sweep-slab-oxygen-1",
+            "wrongSize": "Artifact bytes unavailable or invalid: size mismatch",
+            "wrongHash": "Artifact bytes unavailable or invalid: hash mismatch",
+            "wrongPin": "Stored artifact SHA-256 differs from payload bytes for sweep-slab-oxygen-1"
+          },
+          {
+            "id": "exchange-startup-capture-provenance",
+            "status": "pass",
+            "runId": "slab-fit-1",
+            "graphicsMode": "fallback",
+            "webgl": false
+          }
+        ],
+        "errors": []
+      },
+      "externalRequests": []
+    }
+  ]
+}

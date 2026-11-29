@@ -1,0 +1,8 @@
+{
+  "sourceRevision": "6fb7c382468d4fbbfbe5601202f23714127e8c85",
+  "demand": 1.2,
+  "points": 41,
+  "size_m": 0.0002,
+  "diffusion_m2_s": 2e-9,
+  "surface_concentration_mol_m3": 0.2
+}

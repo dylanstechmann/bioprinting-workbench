@@ -39,8 +39,13 @@ function idList(value, max, path) {
 function isoInstant(value, path) {
   // Strict UTC instant, identical to the Python validator: YYYY-MM-DDTHH:MM:SS[.sss]Z with a
   // real calendar date. Offset forms and loose date strings are rejected on both sides.
-  if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/.test(value) || !Number.isFinite(Date.parse(value))) {
+  if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/.test(value)) {
     throw new TypeError(`${path} must be an ISO instant`);
+  }
+  // Date.parse normalizes invalid month lengths and 24:00 to a different day.
+  const instant = new Date(value);
+  if (!Number.isFinite(instant.getTime()) || instant.getUTCFullYear() < 1 || instant.toISOString().slice(0, 19) !== value.slice(0, 19)) {
+    throw new TypeError(`${path} must be a real UTC calendar instant`);
   }
   return value;
 }

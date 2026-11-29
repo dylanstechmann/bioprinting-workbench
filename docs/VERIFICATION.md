@@ -1,3 +1,30 @@
+# Agent-run verification — native capture provenance, November 27, 2026
+
+This uncommitted continuation is based on HEAD 6fb7c382468d4fbbfbe5601202f23714127e8c85. The prepared patch passed git apply --check before application. Existing dirty-tree changes were retained, including the prior untracked docs/browser-exchange-2026-11-27.json (11,436 bytes; SHA-256 45e776f1a6b64fdfff7f0a21328a553551eb01130b90de761715ee5dcb0c4e73, unchanged).
+
+Native capture now records the renderer established at startup as graphicsMode webgl or fallback. The field remains optional and defaults to null when missing; null is also accepted explicitly. Invalid strings and non-string values are rejected. Focused tests compare foreign runs, artifact descriptors and payload bytes with and without graphicsMode, so the exchange wire format and legacy artifact bytes do not change. Minimal native capture diagnostics expose only run id and graphicsMode for browser verification; they are not exchange fields.
+
+## Fresh final gates
+
+| Check | Observed result |
+|---|---|
+| node --test tests/run-records.test.js tests/browser-verification-suite.test.js | 19 passed, 0 failed/skipped |
+| npm test | 353 passed, 0 failed/skipped |
+| npm run check | 183 project modules syntax checked |
+| npm run verify:exchange-parity | 16/16 PASS |
+| git diff --check | PASS, no diagnostics |
+
+The first plain npm run verify:browser-exchange invocation stopped before browser launch because playwright-core was not resolvable by default (MODULE_NOT_FOUND); it was not counted as a browser pass. The existing cached Playwright 1.64.0-alpha-1790635538000 module at /home/vscode/.npm/_npx/381cec31605a419a/node_modules/playwright-core and existing Chromium 156.0.8078.4 executable at /home/vscode/.cache/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell were then supplied through PW_CORE and CHROME. The same offline npm script passed without installing anything or contacting an external service.
+
+The final evidence-producing invocation used those same PW_CORE and CHROME values with npm run --silent verify:browser-exchange and wrote docs/browser-exchange-capture-2026-11-27.json. That receipt has overall status pass, is 11,860 bytes and has SHA-256 6d5f307bbfd0855db164208c2eaad07c392dabb25024ef4f050dbeab8c2fee0a. Its loopback origin was http://127.0.0.1:44469/; the fixed UI clock is only for deterministic synthetic export bytes.
+
+| Startup graphics | Presentation | Exchange | Actual native capture | Bundle / sidecar | Page errors / external requests |
+|---|---|---|---|---|---|
+| ANGLE/SwiftShader, WebGL available | pass, 9 checks | pass, 7 checks | slab-fit-1: graphicsMode webgl | exact 3,889 / 25 bytes | 0 / 0 |
+| --disable-webgl, fallback visible | **blocked**, 1 check; controls not exercised | pass, 7 checks | slab-fit-1: graphicsMode fallback | exact same bytes and hashes | 0 / 0 |
+
+Both archived SHA-256 pins remain ef4319aa7c213a0293a72ae94ca2ac773d50934522ff647161a961dddf2bf904 for the 3,889-byte bundle and 91f6a1f8192c4fcbe810d51149109fbc22256486f55c20376f4638dff2dc4b07 for the 25-byte sidecar. The disabled presentation result is blocked, not passed. These are agent-run local software results only: no biological, clinical, safety, transplant-readiness, owner-review or publication conclusion follows. Firefox, WebKit, physical devices, assistive-technology review, owner visual review, live providers and deployment were not run. No commit, push, dependency installation, external request, public deployment or sibling-repository edit occurred.
+
 # Agent-run verification — synthetic exchange regression, November 27, 2026
 
 This is an uncommitted software checkpoint at HEAD `feda2e34023ac4783c937267c6164d333cfe0862`.

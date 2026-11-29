@@ -16,26 +16,52 @@ function boundedText(value, max, field) {
   return value;
 }
 
+function validatePayloadSnapshot(value, path, active = new WeakMap()) {
+  if (typeof value === 'number' && !Number.isFinite(value)) throw new TypeError(`${path} must be a finite number`);
+  if (value === null || typeof value !== 'object') return;
+  if (active.has(value)) throw new TypeError(`${path} contains a cycle to ${active.get(value)}`);
+
+  active.set(value, path);
+  try {
+    for (const key of Object.keys(value)) {
+      const entryPath = Array.isArray(value) ? `${path}[${key}]` : `${path}.${key}`;
+      validatePayloadSnapshot(value[key], entryPath, active);
+    }
+  } finally {
+    active.delete(value);
+  }
+}
+
+function snapshotValidatedPayload(value) {
+  const snapshot = structuredClone(value);
+  validatePayloadSnapshot(snapshot, 'runRecord.payload');
+  return snapshot;
+}
+
 export function createRunRecord(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw) || Object.getPrototypeOf(raw) !== Object.prototype) throw new TypeError('runRecord must be a plain object');
   for (const key of Object.keys(raw)) if (['__proto__', 'prototype', 'constructor'].includes(key)) throw new TypeError(`runRecord.${key} is forbidden`);
-  const allowed = ['id', 'kind', 'modelId', 'status', 'createdAt', 'payload', 'datasetRecordId', 'application', 'artifactFileName', 'artifactSha256', 'note'];
+  const allowed = ['id', 'kind', 'modelId', 'status', 'createdAt', 'payload', 'datasetRecordId', 'application', 'artifactFileName', 'artifactSha256', 'graphicsMode', 'note'];
   for (const key of Object.keys(raw)) if (!allowed.includes(key)) throw new TypeError(`runRecord.${key} is unsupported`);
   if (typeof raw.id !== 'string' || !idPattern.test(raw.id)) throw new TypeError('runRecord.id must be a lower-case id');
   if (!RUN_RECORD_KINDS.includes(raw.kind)) throw new RangeError('runRecord.kind unsupported');
   if (!RUN_RECORD_STATUSES.includes(raw.status)) throw new RangeError('runRecord.status unsupported');
   if (typeof raw.createdAt !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/.test(raw.createdAt) || !Number.isFinite(Date.parse(raw.createdAt))) throw new TypeError('runRecord.createdAt must be a UTC ISO instant');
-  if (!raw.payload || typeof raw.payload !== 'object' || Array.isArray(raw.payload)) throw new TypeError('runRecord.payload must be a record');
+  const payload = raw.payload;
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new TypeError('runRecord.payload must be a record');
+  const payloadSnapshot = snapshotValidatedPayload(payload);
   if (raw.datasetRecordId != null && (typeof raw.datasetRecordId !== 'string' || !idPattern.test(raw.datasetRecordId))) throw new TypeError('runRecord.datasetRecordId must be a lower-case id or null');
   if (raw.artifactFileName != null && (typeof raw.artifactFileName !== 'string' || !FILENAME_PATTERN.test(raw.artifactFileName) || raw.artifactFileName.includes('..'))) {
     throw new TypeError('runRecord.artifactFileName must be a flat safe basename');
   }
   if (raw.artifactSha256 != null && (typeof raw.artifactSha256 !== 'string' || !/^[a-f0-9]{64}$/.test(raw.artifactSha256))) throw new TypeError('runRecord.artifactSha256 must be lowercase hex or null');
+  if (raw.graphicsMode != null && !['webgl', 'fallback'].includes(raw.graphicsMode)) throw new TypeError('runRecord.graphicsMode must be "webgl", "fallback" or null');
   return {
     id: raw.id, kind: raw.kind, modelId: boundedText(raw.modelId, 64, 'runRecord.modelId'), status: raw.status,
-    createdAt: raw.createdAt, payload: structuredClone(raw.payload),
+    createdAt: raw.createdAt, payload: payloadSnapshot,
     datasetRecordId: raw.datasetRecordId ?? null, application: raw.application ? structuredClone(raw.application) : null,
     artifactFileName: raw.artifactFileName ?? `${raw.id}.json`, artifactSha256: raw.artifactSha256 ?? null,
+    graphicsMode: raw.graphicsMode ?? null,
     note: raw.note == null ? null : boundedText(raw.note, 500, 'runRecord.note'),
   };
 }
@@ -76,19 +102,22 @@ export function toForeignRun(record) {
 
 /** Exact serialized bytes of the run's payload artifact. Deterministic pretty JSON + LF. */
 export function artifactBytesFor(record) {
-  const validated = createRunRecord(record);
-  return new TextEncoder().encode(`${JSON.stringify(validated.payload, null, 2)}\n`);
+  return serializePayload(createRunRecord(record).payload);
 }
 
-/** Descriptor for the payload artifact with exact byte count and SHA-256 of the exact bytes. */
-export async function toArtifactDescriptor(record) {
+function serializePayload(payload) {
+  return new TextEncoder().encode(`${JSON.stringify(payload, null, 2)}\n`);
+}
+
+/** Prepare a descriptor and its payload from the same serialized byte buffer. */
+export async function prepareRunArtifact(record) {
   const validated = createRunRecord(record);
-  const bytes = artifactBytesFor(validated);
+  const bytes = serializePayload(validated.payload);
   const sha256 = await sha256Bytes(bytes);
   if (validated.artifactSha256 !== null && validated.artifactSha256 !== sha256) {
     throw new RangeError(`Stored artifact SHA-256 differs from payload bytes for ${validated.id}`);
   }
-  return {
+  const descriptor = {
     id: `${validated.id}-artifact`,
     filename: validated.artifactFileName,
     mediaType: 'application/json',
@@ -96,4 +125,11 @@ export async function toArtifactDescriptor(record) {
     sha256,
     provenance: { modelRunIds: [validated.id], evidenceIds: [], producer: 'bioprinting-workbench run registry' },
   };
+  return { descriptor, bytes };
+}
+
+/** Descriptor for the payload artifact with exact byte count and SHA-256 of the exact bytes. */
+export async function toArtifactDescriptor(record) {
+  const { descriptor } = await prepareRunArtifact(record);
+  return descriptor;
 }

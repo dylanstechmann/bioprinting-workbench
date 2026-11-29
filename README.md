@@ -36,6 +36,10 @@ The separate [oxygen-slab teaching model](docs/OXYGEN.md) offers an interactive,
 analytically verified diffusion/consumption reference case with dimensionless synthetic
 inputs. It is not connected to the 3D construct or calibrated to a tissue. A research
 review panel lists missing evidence instead of offering an unsupported safety score.
+A bounded `synthetic-oxygen-profile/1` handoff can serialize the slab (or the Krogh
+planar limit) for later cross-model comparison with `organoid-oxygen-lab`; see the
+[handoff contract](docs/OXYGEN_HANDOFF.md). It is a synthetic model export, not
+calibration or pump flow.
 
 The **virtual procedure walkthrough** (see [the guide](docs/PROCEDURE.md)) is gated by
 default: completing each stage's in-simulation QC checkpoints unlocks the next stage,
@@ -88,6 +92,9 @@ equipment, patient records or experimental measurements are connected.
 - `src/model.js`: pure deterministic state, bounded dimensionless inputs and JSON export.
 - `src/scene.js`: Three.js lab, scaffold geometry and illustrative animation.
 - `src/app.js`: controls and playback; all stage views use the same sampled state.
+- `src/oxygen-handoff.js`: bounded `synthetic-oxygen-profile/1` export of the slab or
+  Krogh planar limit for later cross-model comparison (see
+  [handoff contract](docs/OXYGEN_HANDOFF.md)); synthetic serialization, not calibration.
 - `src/repair-research.js`, `src/method-recipes.js`, `src/planning-comparison.js`:
   species-separated method evidence, provenance-bound recipe cards and user-hypothetical
   arithmetic (see [methods](docs/REPAIR_METHODS.md), [recipes](docs/METHOD_RECIPES.md)).

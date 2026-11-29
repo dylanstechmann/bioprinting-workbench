@@ -46,7 +46,10 @@ let sweepRunCounter = 0, studyRunCounter = 0;
 // but a plain binding keeps the call site free of temporal-dead-zone hazards.
 let cockpitForRuns = null;
 function captureRun(partial) {
-  const { record, evicted } = runRegistry.add(partial);
+  const { record, evicted } = runRegistry.add({
+    ...partial,
+    graphicsMode: lab ? 'webgl' : 'fallback',
+  });
   if (evicted) console.info(`Run registry is bounded; ${evicted.id} aged out of the retained history.`);
   cockpitForRuns?.refreshRuns?.();
   return record;
@@ -407,5 +410,5 @@ function frame(now) {
   if (shouldDrawFrame(frameState)) lab?.draw();
   requestAnimationFrame(frame);
 }
-globalThis.bioprintingWorkbench = { exportScenario: () => JSON.parse(serializeScenario(scenarioState())), diagnostics: () => ({ ...snapshot(time, parameters), playing, workspace: workspaceShell?.getState() ?? { activeArea: 'studio', activeResearchCardId: null }, procedure: procedureSummary(procedureState), calibration: calibration.status === 'loaded' ? { status: 'loaded', q: calibration.fit.q, n: calibration.fit.n } : { status: calibration.status }, analyses: analysisUI?.diagnostics(), learning: learningUI.diagnostics(), graphics: lab?.diagnostics() ?? { webgl: false, environment: environmentTheme } }) };
+globalThis.bioprintingWorkbench = { exportScenario: () => JSON.parse(serializeScenario(scenarioState())), diagnostics: () => ({ ...snapshot(time, parameters), playing, workspace: workspaceShell?.getState() ?? { activeArea: 'studio', activeResearchCardId: null }, procedure: procedureSummary(procedureState), calibration: calibration.status === 'loaded' ? { status: 'loaded', q: calibration.fit.q, n: calibration.fit.n } : { status: calibration.status }, analyses: analysisUI?.diagnostics(), learning: learningUI.diagnostics(), capturedRuns: runRegistry.list().map(({ id, graphicsMode }) => ({ id, graphicsMode })), graphics: lab?.diagnostics() ?? { webgl: false, environment: environmentTheme } }) };
 render(); requestAnimationFrame(frame);

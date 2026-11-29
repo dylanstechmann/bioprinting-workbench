@@ -170,6 +170,9 @@ async function runExchangePart(page, checks) {
   const { nativeBytes, ...native } = await checkNativeExportIdentity(page);
   if (digest(Buffer.from(nativeBytes)) !== native.sha256) throw new Error('Native payload bytes do not match their descriptor');
   checks.push({ id: 'exchange-native-identity-rejections', status: 'pass', ...native });
+
+  const capture = await checkStartupCaptureProvenance(page);
+  checks.push({ id: 'exchange-startup-capture-provenance', status: 'pass', ...capture });
 }
 
 async function checkNativeExportIdentity(page) {
@@ -220,6 +223,20 @@ async function checkNativeExportIdentity(page) {
       bytes: descriptor.bytes, sha256: descriptor.sha256, nativeBytes: Array.from(reused.files[0].bytes),
       conflict, wrongSize, wrongHash, wrongPin,
     };
+  });
+}
+
+async function checkStartupCaptureProvenance(page) {
+  await page.getByRole('tab', { name: 'Studio', exact: true }).click();
+  await page.locator('#load-example').click();
+  await page.waitForFunction(() => window.bioprintingWorkbench.diagnostics().capturedRuns?.some(run => run.id === 'slab-fit-1'), null, { timeout: 15000, polling: 250 });
+  return page.evaluate(() => {
+    const diagnostics = window.bioprintingWorkbench.diagnostics();
+    const captures = diagnostics.capturedRuns;
+    const expected = diagnostics.graphics.webgl ? 'webgl' : 'fallback';
+    if (captures.length !== 1) throw new Error('Expected one app-captured native run, received ' + captures.length);
+    if (captures[0].id !== 'slab-fit-1' || captures[0].graphicsMode !== expected) throw new Error('Startup capture provenance mismatch: ' + JSON.stringify(captures));
+    return { runId: captures[0].id, graphicsMode: captures[0].graphicsMode, webgl: diagnostics.graphics.webgl };
   });
 }
 

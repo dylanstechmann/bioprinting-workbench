@@ -62,3 +62,15 @@ test('native registry runs export verbatim with verified payload artifacts', asy
   // Without the registry the same selection is honestly blocked as missing, never silently dropped.
   await assert.rejects(prepareSelectedResearchExport(fixture, { modelRunIds: [record.id] }, context), /Missing/);
 });
+
+test('selected native run export rejects nonfinite nested payload numbers', async () => {
+  const record = {
+    id: 'invalid-numeric-run', kind: 'sweep-run', modelId: 'slab-oxygen', status: 'partial',
+    createdAt: '2026-11-04T00:00:00Z', payload: { points: [{ estimate: Infinity }] },
+  };
+  const runRegistry = { list: () => [record] };
+  await assert.rejects(
+    prepareSelectedResearchExport(fixture, { modelRunIds: [record.id] }, { ...context, runRegistry }),
+    error => error instanceof TypeError && /runRecord\.payload\.points\[0\]\.estimate must be a finite number/.test(error.message),
+  );
+});
