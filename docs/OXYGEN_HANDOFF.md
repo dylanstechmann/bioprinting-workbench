@@ -118,22 +118,25 @@ The fixed `boundaries` flags make these limits machine-readable:
 - `threshold_not_hypoxia: true` - zero or low model concentration is not a hypoxia
   threshold, viability limit or safety boundary.
 
-## Later-wave comparison plan
+## Compare a fresh export with the sphere fixture
 
-A later wave can compare the two `synthetic-oxygen-profile/1` files without fitting:
+From this repository, write the slab fixture to a fresh file. The CLI emits
+canonical UTF-8 JSON on standard output and reads the source revision from the input.
 
-1. Validate both files against this contract and confirm `synthetic: true` and the three
-   boundary flags.
-2. Normalize position by each file's `size_m` and concentration by its
-   `surface_concentration_mol_m3`, so the comparison is shape-only.
-3. Report the normalized profiles, center ratio and simple descriptive differences side
-   by side, labeling geometry and uptake-law differences explicitly.
-4. Keep the result descriptive. Do not rank the models, infer a critical size, fit a
-   parameter, or convert a model concentration into a viability or hypoxia claim.
+```sh
+node scripts/export-slab-handoff.mjs tests/fixtures/oxygen-handoff/example-input.json > slab-handoff.json
+```
 
-If the uptake laws differ, the comparison must say so rather than presenting the
-difference as a pure geometry effect. If the laws match, the remaining difference is still
-a model-form comparison, not a measurement.
+With the sibling organoid-oxygen-lab package installed and its checkout alongside
+this one, run the shape comparison into a fresh directory.
+
+```sh
+oxygenlab compare-handoffs slab-handoff.json ../organoid-oxygen-lab/examples/oxygen-handoff/handoff.json --out comparison
+```
+
+The report records both input byte digests and compares the profiles after dividing
+positions by each profile's size and concentrations by its surface concentration.
+The shapes reflect both models' geometry and uptake assumptions.
 
 ## API and example
 
@@ -167,8 +170,8 @@ serializeOxygenHandoff(handoff);
 ```
 
 No UI button is wired: the browser app has no trustworthy git HEAD and no dimensional
-envelope controls for this export. The module API plus the snippet above is the intended
-path, and the caller supplies the revision explicitly.
+envelope controls for this export. Both the module and the command-line exporter use the
+revision supplied by the caller.
 
 ## Verification
 

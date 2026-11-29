@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { oxygenProfile } from '../src/oxygen.js';
 import { evaluateVascularSupply } from '../src/vascular-supply.js';
@@ -13,6 +15,27 @@ import {
 const REV = '6fb7c382468d4fbbfbe5601202f23714127e8c85';
 const FIXTURE = JSON.parse(readFileSync(new URL('./fixtures/oxygen-handoff/example-input.json', import.meta.url), 'utf8'));
 const close = (actual, expected, tolerance = 1e-12) => assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} != ${expected}`);
+
+test('slab CLI emits the canonical fixture bytes and keeps argument errors out of stdout', () => {
+  const command = fileURLToPath(new URL('../scripts/export-slab-handoff.mjs', import.meta.url));
+  const input = fileURLToPath(new URL('./fixtures/oxygen-handoff/example-input.json', import.meta.url));
+  const good = spawnSync(process.execPath, [command, input], { encoding: 'utf8' });
+  assert.equal(good.status, 0, good.stderr);
+  assert.equal(good.stdout, serializeOxygenHandoff(handoffFromDemand(FIXTURE)));
+  const missing = spawnSync(process.execPath, [command], { encoding: 'utf8' });
+  assert.equal(missing.status, 1);
+  assert.equal(missing.stdout, '');
+  assert.match(missing.stderr, /Usage/);
+});
+
+test('slab-result checks require numeric profile samples before replay', () => {
+  const envelope = { sourceRevision: REV, size_m: 0.001, diffusion_m2_s: 2e-9, surface_concentration_mol_m3: 0.2 };
+  for (const replacement of ['absent', '1', null, {}, false]) {
+    const slab = oxygenProfile(2, 5);
+    slab.profile[2].concentration = replacement;
+    assert.throws(() => handoffFromSlab(slab, envelope), /analytical slab solution/);
+  }
+});
 
 test('slab handoff arithmetic matches the dimensionless slab mapping', () => {
   const handoff = handoffFromDemand(FIXTURE);

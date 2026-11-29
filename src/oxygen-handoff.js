@@ -193,7 +193,7 @@ export function handoffFromSlab(result, options) {
   for (let i = 0; i < canonical.profile.length; i++) {
     const given = snapshot.profile[i], expected = canonical.profile[i];
     assertAllowedKeys(given, ['x', 'concentration'], `slabResult.profile[${i}]`);
-    if (given.x !== expected.x || Math.abs(given.concentration - expected.concentration) > 1e-12) throw new RangeError('slabResult profile does not match the analytical slab solution');
+    if (given.x !== expected.x || !Number.isFinite(given.concentration) || Math.abs(given.concentration - expected.concentration) > 1e-12) throw new RangeError('slabResult profile does not match the analytical slab solution');
   }
   if (snapshot.demand > 0 && C0 === 0) throw new RangeError('a nonzero zero-order slab profile needs a positive surface concentration');
   const half = canonical.profile.slice((canonical.points - 1) / 2);
