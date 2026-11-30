@@ -1,4 +1,4 @@
-# Cross-geometry oxygen comparison & inert custody receipt utilities
+# Cross-geometry oxygen comparison, inert custody receipt & chain utilities
 
 Personal hobby and learning project developed with AI assistance. These utilities extend
 the local interchange tooling without changing the existing slab exporter
@@ -64,3 +64,29 @@ receipt custody only"* boundary in `humanoid-robotics/interfaces/portfolio-links
 
 These receipts attest canonical byte integrity for software records only. They never
 authorize robot actuation, biological handling, clinical use, or surgical release.
+
+## 3. Ordered custody chain manifest
+
+- **Module:** `src/custody-chain.js`
+- **CLI:** `node scripts/export-custody-chain.mjs RECEIPT1.json RECEIPT2.json [...]`
+- **Output schema:** `bioprinting-workbench/custody-chain/1`
+
+Links at least two validated `bioprinting-workbench/inert-custody-receipt/1` documents into an
+ordered, hash-linked chain using the explicit CLI argument order. Each link stores its
+`position`, the receipt's canonical `sorted-json-lf/1` bytes SHA-256 (`receiptSha256`), the
+receipt `producer` and `handoffId`, and `previous_link_sha256` (the previous link's
+canonical-bytes SHA-256, `null` for the first link). `chainHeadSha256` commits to the final
+link, and `verifyCustodyChain` recomputes the linkage; when receipts are supplied it also
+re-derives each receipt digest, and a broken link, a reordered chain, or a substituted receipt
+reports `verified: false` rather than being silently trusted.
+
+Chain-level flags mirror the inert custody flags (`carrierClass`, `biologicalMaterialPresent`,
+`robotActuationAuthorized`, `clinicalOrSurgicalRelease`, `humanReviewRequired`) plus
+`canonicalization` and `verificationMethod`. Building and validation fail closed on invalid
+receipts, duplicate `handoffId` values, unknown keys, non-sequential positions, and broken hash
+links. Receipt files are read with the same bounded, non-symlink rules as
+`compare-oxygen-handoffs.mjs`.
+
+These chains attest canonical byte integrity and ordering for software records only. They are
+not an authorization for robot actuation, biological handling, clinical use, or surgical
+release, and a chain hash is never a statement about any artifact's meaning.
