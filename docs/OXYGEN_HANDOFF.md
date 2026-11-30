@@ -173,6 +173,37 @@ No UI button is wired: the browser app has no trustworthy git HEAD and no dimens
 envelope controls for this export. Both the module and the command-line exporter use the
 revision supplied by the caller.
 
+## Committed-exporter replay (2026-11-30)
+
+Agent-run, read-only replay recorded to pin reproducibility from the committed exporter
+rather than from any uncommitted worktree bytes. This is a software provenance check of
+the synthetic model, not a biological finding.
+
+| Item | Value |
+| --- | --- |
+| Replay revision | `1bcec2af8a8670c12599a2216143766b5e1c016d` (current `main` HEAD) |
+| Command | `node scripts/export-slab-handoff.mjs tests/fixtures/oxygen-handoff/example-input.json` |
+| Input fixture SHA-256 | `91b7634d48ef27c5f6edc6d6d84ee83176c112c6eb624931dd72811580423dea` |
+| Output SHA-256 | `ed74a28a42374f21110409dbcb07eafc1d1a3ff0161f8605f12506f18e8e454d` |
+| Output size | 1899 bytes |
+| Node | v24.18.1 |
+
+`tests/oxygen-handoff.test.js` spawns this command and asserts the pinned input digest,
+output digest and byte length, so the replay is part of the test suite, not only a note.
+
+The exporter module (`handoffFromDemand`/`serializeOxygenHandoff` in
+`src/oxygen-handoff.js`) and this fixture were first committed in
+`813dac6e2a04d0072a0fc55eca01b1516a099d5d`, the direct child of the recorded base
+`6fb7c382468d4fbbfbe5601202f23714127e8c85`. Replaying the module from an isolated
+`git archive` snapshot of that commit with Node v24.18.1 reproduces the same bytes. The
+command-line wrapper `scripts/export-slab-handoff.mjs` was first committed in
+`dd412af9ba6bd7e90b6bd8aff736acf6982fe465` and reproduces them as well, so
+reproducibility is established from the first committed exporter onward.
+
+This does not establish which uncommitted bytes produced the original artifact: the
+historical generator worktree was never captured, and the recorded `source_revision`
+inside the fixture identifies the base revision, not a commit containing the exporter.
+
 ## Verification
 
 `tests/oxygen-handoff.test.js` checks arithmetic against the dimensionless slab and the
