@@ -24,6 +24,7 @@ const INPUT_KEYS = [
   'sourceRevision', 'size_m', 'diffusion_m2_s', 'uptake_model', 'vmax_mol_m3_s',
   'km_mol_m3', 'surface_concentration_mol_m3', 'profile',
 ];
+const REQUIRED_INPUT_KEYS = ['sourceRevision', 'size_m', 'diffusion_m2_s', 'uptake_model', 'surface_concentration_mol_m3', 'profile'];
 const DEMAND_KEYS = ['sourceRevision', 'demand', 'points', 'size_m', 'diffusion_m2_s', 'surface_concentration_mol_m3'];
 const ENVELOPE_KEYS = ['sourceRevision', 'size_m', 'diffusion_m2_s', 'surface_concentration_mol_m3'];
 const KROGH_KEYS = ['sourceRevision', 'points'];
@@ -42,6 +43,11 @@ function nonnegative(value, path) {
 function revision(value) {
   if (typeof value !== 'string' || !REVISION_RE.test(value)) throw new TypeError('sourceRevision must be a full lowercase git HEAD hex string (40 or 64 characters)');
   return value;
+}
+function requireFields(record, keys, path) {
+  const missing = keys.filter(key => !Object.hasOwn(record, key));
+  if (missing.length) throw new TypeError(`${path} is missing required field(s): ${missing.join(', ')}`);
+  return record;
 }
 function uptakeModel(value) {
   if (!UPTAKE_MODELS.includes(value)) throw new RangeError('uptake_model must be michaelis-menten, zero-order or none');
@@ -73,6 +79,7 @@ function checkEndpoints(profile, size_m, surface_concentration_mol_m3) {
 }
 function snapshotInput(raw) {
   assertAllowedKeys(raw, INPUT_KEYS, 'oxygenHandoff');
+  requireFields(raw, REQUIRED_INPUT_KEYS, 'oxygenHandoff');
   const snapshot = structuredClone({
     sourceRevision: raw.sourceRevision,
     size_m: raw.size_m,
@@ -87,10 +94,12 @@ function snapshotInput(raw) {
   return snapshot;
 }
 
-/** Validate and copy one complete synthetic-oxygen-profile/1 record. Extra keys, forged
- * provenance and inconsistent uptake fields are rejected; nothing is coerced. */
+/** Validate and copy one complete synthetic-oxygen-profile/1 record. Extra keys, missing
+ * required fields, forged provenance and inconsistent uptake fields are rejected; nothing
+ * is coerced. */
 export function validateOxygenHandoff(raw) {
   assertAllowedKeys(raw, HANDOFF_KEYS, 'oxygenHandoff');
+  requireFields(raw, HANDOFF_KEYS, 'oxygenHandoff');
   const snapshot = structuredClone(raw);
   canonicalJsonBytes(snapshot);
   if (snapshot.schema !== OXYGEN_HANDOFF_SCHEMA) throw new RangeError('Unknown oxygen handoff schema');
@@ -185,6 +194,7 @@ export function handoffFromSlab(result, options) {
   if (!Array.isArray(snapshot.profile) || snapshot.profile.length !== snapshot.points) throw new RangeError('slabResult profile does not match its points');
   if (!Number.isFinite(snapshot.center) || Math.abs(snapshot.center - (1 - snapshot.demand / 2)) > 1e-12 || snapshot.boundary !== 1) throw new RangeError('slabResult center/boundary do not match the analytical slab solution');
   assertAllowedKeys(options, ENVELOPE_KEYS, 'oxygenHandoff.envelope');
+  requireFields(options, ENVELOPE_KEYS, 'oxygenHandoff.envelope');
   const { sourceRevision, size_m, diffusion_m2_s, surface_concentration_mol_m3 } = options;
   const L = positive(size_m, 'size_m');
   const D = positive(diffusion_m2_s, 'diffusion_m2_s');

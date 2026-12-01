@@ -246,3 +246,76 @@ test('serializer re-validates provenance, boundaries and profile integrity', () 
     assert.throws(() => validateOxygenHandoff(forged));
   }
 });
+
+test('missing or mismatched geometry, units, identity and provenance fields are rejected explicitly', () => {
+  const valid = handoffFromDemand(FIXTURE);
+  for (const key of Object.keys(valid)) {
+    const handoff = structuredClone(valid);
+    delete handoff[key];
+    const missing = new RegExp(`missing required field\\(s\\): ${key}`);
+    assert.throws(() => validateOxygenHandoff(handoff), missing);
+    assert.throws(() => serializeOxygenHandoff(handoff), missing);
+  }
+  for (const geometry of ['sphere', 'Slab', '', null, 1]) {
+    assert.throws(() => validateOxygenHandoff({ ...structuredClone(valid), geometry }), /geometry must be slab/);
+  }
+  assert.throws(() => validateOxygenHandoff({ ...structuredClone(valid), source_repo: 'organoid-oxygen-lab' }), /source_repo must be bioprinting-workbench/);
+  assert.throws(() => validateOxygenHandoff({ ...structuredClone(valid), schema: 'synthetic-oxygen-profile/2' }), /Unknown oxygen handoff schema/);
+  for (const source_revision of ['abc', 'A'.repeat(40), null, 12345]) {
+    assert.throws(() => validateOxygenHandoff({ ...structuredClone(valid), source_revision }), /sourceRevision must be a full lowercase git HEAD hex string/);
+  }
+  for (const synthetic of [false, 'true', 1, null]) {
+    assert.throws(() => validateOxygenHandoff({ ...structuredClone(valid), synthetic }), /must be marked synthetic: true/);
+  }
+  for (const size_m of [0, -2e-4]) {
+    assert.throws(() => validateOxygenHandoff({ ...structuredClone(valid), size_m }), /size_m must be finite and > 0/);
+  }
+  for (const diffusion_m2_s of [0, -1]) {
+    assert.throws(() => validateOxygenHandoff({ ...structuredClone(valid), diffusion_m2_s }), /diffusion_m2_s must be finite and > 0/);
+  }
+  assert.throws(() => validateOxygenHandoff({ ...structuredClone(valid), surface_concentration_mol_m3: -1 }), /surface_concentration_mol_m3 must be finite and >= 0/);
+  for (const key of ['size_m', 'diffusion_m2_s', 'surface_concentration_mol_m3']) {
+    for (const nonfinite of [NaN, Infinity]) {
+      assert.throws(() => validateOxygenHandoff({ ...structuredClone(valid), [key]: nonfinite }), /Canonical JSON rejects nonfinite numbers/);
+    }
+  }
+  const slab = oxygenProfile(1.2, 41);
+  const envelope = { sourceRevision: REV, size_m: 2e-4, diffusion_m2_s: 2e-9, surface_concentration_mol_m3: 0.2 };
+  for (const units of ['dimensional', 'si', null]) {
+    const forged = structuredClone(slab);
+    forged.units = units;
+    assert.throws(() => handoffFromSlab(forged, envelope), /dimensionless slab result/);
+  }
+  const undefinedUnits = structuredClone(slab);
+  undefinedUnits.units = undefined;
+  assert.throws(() => handoffFromSlab(undefinedUnits, envelope), /Canonical JSON rejects undefined values/);
+  const unitless = structuredClone(slab);
+  delete unitless.units;
+  assert.throws(() => handoffFromSlab(unitless, envelope), /dimensionless slab result/);
+  const builderInput = {
+    sourceRevision: REV, size_m: 2e-4, diffusion_m2_s: 2e-9, uptake_model: 'zero-order',
+    vmax_mol_m3_s: 0.012, km_mol_m3: null, surface_concentration_mol_m3: 0.2,
+    profile: [{ position_m: 0, concentration_mol_m3: 0.08 }, { position_m: 2e-4, concentration_mol_m3: 0.2 }],
+  };
+  for (const key of ['sourceRevision', 'size_m', 'diffusion_m2_s', 'uptake_model', 'surface_concentration_mol_m3', 'profile']) {
+    const input = { ...builderInput };
+    delete input[key];
+    assert.throws(() => buildOxygenHandoff(input), new RegExp(`missing required field\\(s\\): ${key}`));
+  }
+  for (const key of Object.keys(envelope)) {
+    const options = { ...envelope };
+    delete options[key];
+    assert.throws(() => handoffFromSlab(slab, options), new RegExp(`missing required field\\(s\\): ${key}`));
+  }
+});
+
+test('the committed slab exporter replays the pinned fixture bytes at the recorded revision', () => {
+  const command = fileURLToPath(new URL('../scripts/export-slab-handoff.mjs', import.meta.url));
+  const input = fileURLToPath(new URL('./fixtures/oxygen-handoff/example-input.json', import.meta.url));
+  assert.equal(createHash('sha256').update(readFileSync(input)).digest('hex'), '91b7634d48ef27c5f6edc6d6d84ee83176c112c6eb624931dd72811580423dea');
+  const replay = spawnSync(process.execPath, [command, input], { encoding: 'utf8' });
+  assert.equal(replay.status, 0, replay.stderr);
+  assert.equal(Buffer.byteLength(replay.stdout), 1899);
+  assert.equal(createHash('sha256').update(replay.stdout, 'utf8').digest('hex'), 'ed74a28a42374f21110409dbcb07eafc1d1a3ff0161f8605f12506f18e8e454d');
+  assert.equal(replay.stdout, serializeOxygenHandoff(handoffFromDemand(FIXTURE)));
+});

@@ -173,6 +173,78 @@ No UI button is wired: the browser app has no trustworthy git HEAD and no dimens
 envelope controls for this export. Both the module and the command-line exporter use the
 revision supplied by the caller.
 
+## Committed-exporter replay (2026-11-30)
+
+Agent-run, read-only replay recorded to pin reproducibility from the committed exporter
+rather than from any uncommitted worktree bytes. This is a software provenance check of
+the synthetic model, not a biological finding.
+
+| Item | Value |
+| --- | --- |
+| Replay revision | `1bcec2af8a8670c12599a2216143766b5e1c016d` (current `main` HEAD) |
+| Command | `node scripts/export-slab-handoff.mjs tests/fixtures/oxygen-handoff/example-input.json` |
+| Input fixture SHA-256 | `91b7634d48ef27c5f6edc6d6d84ee83176c112c6eb624931dd72811580423dea` |
+| Output SHA-256 | `ed74a28a42374f21110409dbcb07eafc1d1a3ff0161f8605f12506f18e8e454d` |
+| Output size | 1899 bytes |
+| Node | v24.18.1 |
+
+`tests/oxygen-handoff.test.js` spawns this command and asserts the pinned input digest,
+output digest and byte length, so the replay is part of the test suite, not only a note.
+
+The exporter module (`handoffFromDemand`/`serializeOxygenHandoff` in
+`src/oxygen-handoff.js`) and this fixture were first committed in
+`813dac6e2a04d0072a0fc55eca01b1516a099d5d`, the direct child of the recorded base
+`6fb7c382468d4fbbfbe5601202f23714127e8c85`. Replaying the module from an isolated
+`git archive` snapshot of that commit with Node v24.18.1 reproduces the same bytes. The
+command-line wrapper `scripts/export-slab-handoff.mjs` was first committed in
+`dd412af9ba6bd7e90b6bd8aff736acf6982fe465` and reproduces them as well, so
+reproducibility is established from the first committed exporter onward.
+
+This does not establish which uncommitted bytes produced the original artifact: the
+historical generator worktree was never captured, and the recorded `source_revision`
+inside the fixture identifies the base revision, not a commit containing the exporter.
+
+## Krogh planar-limit exporter (2026-12-01)
+
+A second command-line exporter wraps `handoffFromKrogh` in the same bounded-read pattern
+as the slab exporter (1 MB project limit, fatal UTF-8 decode, canonical output). The input
+is a `validateVascularSupplyRecord`-shaped record from `src/vascular-supply.js` (`settings`
+plus `parameterOrigin: "hypothetical-controls"`); an evaluated result carrying a `computed`
+block is also accepted, and its `planarLimitUm` is cross-checked against the model before
+export. The full source revision is supplied on the command line, never read from git:
+
+```sh
+node scripts/export-krogh-handoff.mjs tests/fixtures/oxygen-handoff/krogh-example-input.json --source-revision 5a590e3d81b0d6dea43f5d6fd8607bfdce682b5e > krogh-handoff.json
+```
+
+The fixture uses `diffusivityD_m2PerS = 2e-9`, `consumptionM_molPerM3S = 0.02`,
+`inletC0_molPerM3 = 0.2` and `channelRadiusUm = 100`. The planar limit is
+`L = sqrt(2 D C0 / M) = 2e-4 m`, and the exported critical zero-order slab is
+`c(X) = M X^2 / (2 D)` from zero at the center/symmetry plane to `C0` at the surface; the
+cylindrical Krogh profile is still not exported. The recorded base revision is
+`5a590e3d81b0d6dea43f5d6fd8607bfdce682b5e` (the base commit used when the exporter fixture was recorded). The replay command
+above records that historical revision to reproduce the 41-point canonical output of 3442 bytes with SHA-256:
+
+```
+4987c8a033a28d090216ac64ec8dcd5bcdba82b38208d32cee6da96f1b1baa26
+```
+
+`tests/krogh-handoff.test.js` spawns the command, asserts the pinned digest and byte
+length, checks the arithmetic against `evaluateVascularSupply`, and rejects tampered
+records (wrong `parameterOrigin`, out-of-range settings, missing settings, extra fields,
+forged `computed.planarLimitUm`, bad revisions and bad usage).
+
+The output is still a `geometry: "slab"` `synthetic-oxygen-profile/1` document, so the
+sibling `organoid-oxygen-lab` comparison accepts it unchanged:
+
+```sh
+oxygenlab compare-handoffs krogh-handoff.json ../organoid-oxygen-lab/examples/oxygen-handoff/handoff.json --out comparison
+```
+
+As with the slab fixture, the comparison is an illustrative model-form/geometry
+sensitivity exercise between two synthetic idealizations, never calibration or evidence
+about a real tissue.
+
 ## Verification
 
 `tests/oxygen-handoff.test.js` checks arithmetic against the dimensionless slab and the

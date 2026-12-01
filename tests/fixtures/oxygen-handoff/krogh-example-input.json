@@ -1,0 +1,9 @@
+{
+  "settings": {
+    "diffusivityD_m2PerS": 2e-9,
+    "consumptionM_molPerM3S": 0.02,
+    "inletC0_molPerM3": 0.2,
+    "channelRadiusUm": 100
+  },
+  "parameterOrigin": "hypothetical-controls"
+}

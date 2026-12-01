@@ -1,0 +1,2 @@
+# Preserve the exact bytes of the pinned organoid-oxygen-lab fixture.
+tests/fixtures/oxygen-handoff/organoid-sphere-handoff.json -text
