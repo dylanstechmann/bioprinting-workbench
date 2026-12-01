@@ -1,0 +1,668 @@
+{
+  "boundaries": {
+    "not_a_calibration": true,
+    "not_a_pump_flow": true,
+    "threshold_not_hypoxia": true
+  },
+  "diffusion_m2_s": 2e-09,
+  "geometry": "sphere",
+  "km_mol_m3": 0.01,
+  "profile": [
+    {
+      "concentration_mol_m3": 0.007896437256547442,
+      "position_m": 0.0
+    },
+    {
+      "concentration_mol_m3": 0.007896437256547442,
+      "position_m": 9.374999999999999e-07
+    },
+    {
+      "concentration_mol_m3": 0.007901607915533104,
+      "position_m": 2.8125e-06
+    },
+    {
+      "concentration_mol_m3": 0.007911952543341459,
+      "position_m": 4.6875e-06
+    },
+    {
+      "concentration_mol_m3": 0.007927477965431484,
+      "position_m": 6.5625e-06
+    },
+    {
+      "concentration_mol_m3": 0.007948194382824266,
+      "position_m": 8.4375e-06
+    },
+    {
+      "concentration_mol_m3": 0.007974115371669092,
+      "position_m": 1.03125e-05
+    },
+    {
+      "concentration_mol_m3": 0.00800525786796945,
+      "position_m": 1.2187500000000001e-05
+    },
+    {
+      "concentration_mol_m3": 0.00804164214649585,
+      "position_m": 1.40625e-05
+    },
+    {
+      "concentration_mol_m3": 0.008083291795034326,
+      "position_m": 1.59375e-05
+    },
+    {
+      "concentration_mol_m3": 0.008130233684248653,
+      "position_m": 1.78125e-05
+    },
+    {
+      "concentration_mol_m3": 0.008182497933264745,
+      "position_m": 1.9687499999999997e-05
+    },
+    {
+      "concentration_mol_m3": 0.008240117871043711,
+      "position_m": 2.1562500000000002e-05
+    },
+    {
+      "concentration_mol_m3": 0.008303129993600541,
+      "position_m": 2.34375e-05
+    },
+    {
+      "concentration_mol_m3": 0.00837157391712604,
+      "position_m": 2.53125e-05
+    },
+    {
+      "concentration_mol_m3": 0.008445492327074153,
+      "position_m": 2.7187500000000004e-05
+    },
+    {
+      "concentration_mol_m3": 0.0085249309232834,
+      "position_m": 2.9062499999999998e-05
+    },
+    {
+      "concentration_mol_m3": 0.008609938361208538,
+      "position_m": 3.09375e-05
+    },
+    {
+      "concentration_mol_m3": 0.008700566189346899,
+      "position_m": 3.28125e-05
+    },
+    {
+      "concentration_mol_m3": 0.008796868782952511,
+      "position_m": 3.4687499999999996e-05
+    },
+    {
+      "concentration_mol_m3": 0.008898903274140384,
+      "position_m": 3.65625e-05
+    },
+    {
+      "concentration_mol_m3": 0.009006729478492882,
+      "position_m": 3.84375e-05
+    },
+    {
+      "concentration_mol_m3": 0.009120409818289835,
+      "position_m": 4.0312500000000004e-05
+    },
+    {
+      "concentration_mol_m3": 0.009240009242494105,
+      "position_m": 4.2187499999999995e-05
+    },
+    {
+      "concentration_mol_m3": 0.009365595143634399,
+      "position_m": 4.406250000000001e-05
+    },
+    {
+      "concentration_mol_m3": 0.009497237271737204,
+      "position_m": 4.59375e-05
+    },
+    {
+      "concentration_mol_m3": 0.009635007645469762,
+      "position_m": 4.78125e-05
+    },
+    {
+      "concentration_mol_m3": 0.009778980460665864,
+      "position_m": 4.96875e-05
+    },
+    {
+      "concentration_mol_m3": 0.009929231996415794,
+      "position_m": 5.15625e-05
+    },
+    {
+      "concentration_mol_m3": 0.010085840518910962,
+      "position_m": 5.3437500000000005e-05
+    },
+    {
+      "concentration_mol_m3": 0.01024888618324249,
+      "position_m": 5.5312499999999996e-05
+    },
+    {
+      "concentration_mol_m3": 0.010418450933361117,
+      "position_m": 5.7187499999999994e-05
+    },
+    {
+      "concentration_mol_m3": 0.010594618400413314,
+      "position_m": 5.9062500000000006e-05
+    },
+    {
+      "concentration_mol_m3": 0.010777473799675093,
+      "position_m": 6.09375e-05
+    },
+    {
+      "concentration_mol_m3": 0.010967103826310928,
+      "position_m": 6.28125e-05
+    },
+    {
+      "concentration_mol_m3": 0.011163596550190067,
+      "position_m": 6.46875e-05
+    },
+    {
+      "concentration_mol_m3": 0.011367041309996356,
+      "position_m": 6.65625e-05
+    },
+    {
+      "concentration_mol_m3": 0.011577528606870618,
+      "position_m": 6.84375e-05
+    },
+    {
+      "concentration_mol_m3": 0.01179514999782628,
+      "position_m": 7.03125e-05
+    },
+    {
+      "concentration_mol_m3": 0.012019997989179503,
+      "position_m": 7.218750000000001e-05
+    },
+    {
+      "concentration_mol_m3": 0.012252165930234479,
+      "position_m": 7.406249999999999e-05
+    },
+    {
+      "concentration_mol_m3": 0.012491747907462693,
+      "position_m": 7.593750000000001e-05
+    },
+    {
+      "concentration_mol_m3": 0.01273883863941201,
+      "position_m": 7.78125e-05
+    },
+    {
+      "concentration_mol_m3": 0.012993533372577163,
+      "position_m": 7.968749999999999e-05
+    },
+    {
+      "concentration_mol_m3": 0.01325592777845798,
+      "position_m": 8.15625e-05
+    },
+    {
+      "concentration_mol_m3": 0.013526117852025114,
+      "position_m": 8.34375e-05
+    },
+    {
+      "concentration_mol_m3": 0.013804199811805569,
+      "position_m": 8.531250000000001e-05
+    },
+    {
+      "concentration_mol_m3": 0.014090270001791775,
+      "position_m": 8.71875e-05
+    },
+    {
+      "concentration_mol_m3": 0.014384424795368434,
+      "position_m": 8.906249999999999e-05
+    },
+    {
+      "concentration_mol_m3": 0.014686760501441019,
+      "position_m": 9.093750000000001e-05
+    },
+    {
+      "concentration_mol_m3": 0.014997373272938729,
+      "position_m": 9.28125e-05
+    },
+    {
+      "concentration_mol_m3": 0.015316359017852811,
+      "position_m": 9.46875e-05
+    },
+    {
+      "concentration_mol_m3": 0.015643813312958842,
+      "position_m": 9.65625e-05
+    },
+    {
+      "concentration_mol_m3": 0.01597983132035859,
+      "position_m": 9.84375e-05
+    },
+    {
+      "concentration_mol_m3": 0.016324507706963896,
+      "position_m": 0.0001003125
+    },
+    {
+      "concentration_mol_m3": 0.016677936567031378,
+      "position_m": 0.0001021875
+    },
+    {
+      "concentration_mol_m3": 0.017040211347843073,
+      "position_m": 0.00010406250000000002
+    },
+    {
+      "concentration_mol_m3": 0.017411424778614355,
+      "position_m": 0.0001059375
+    },
+    {
+      "concentration_mol_m3": 0.01779166880269657,
+      "position_m": 0.0001078125
+    },
+    {
+      "concentration_mol_m3": 0.018181034513128316,
+      "position_m": 0.0001096875
+    },
+    {
+      "concentration_mol_m3": 0.01857961209157569,
+      "position_m": 0.0001115625
+    },
+    {
+      "concentration_mol_m3": 0.018987490750688764,
+      "position_m": 0.00011343750000000001
+    },
+    {
+      "concentration_mol_m3": 0.019404758679888678,
+      "position_m": 0.00011531249999999999
+    },
+    {
+      "concentration_mol_m3": 0.019831502994587392,
+      "position_m": 0.0001171875
+    },
+    {
+      "concentration_mol_m3": 0.020267809688830327,
+      "position_m": 0.00011906250000000001
+    },
+    {
+      "concentration_mol_m3": 0.020713763591340726,
+      "position_m": 0.00012093749999999999
+    },
+    {
+      "concentration_mol_m3": 0.02116944832493399,
+      "position_m": 0.0001228125
+    },
+    {
+      "concentration_mol_m3": 0.021634946269260064,
+      "position_m": 0.0001246875
+    },
+    {
+      "concentration_mol_m3": 0.02211033852682273,
+      "position_m": 0.0001265625
+    },
+    {
+      "concentration_mol_m3": 0.022595704892215792,
+      "position_m": 0.0001284375
+    },
+    {
+      "concentration_mol_m3": 0.02309112382450844,
+      "position_m": 0.0001303125
+    },
+    {
+      "concentration_mol_m3": 0.023596672422704607,
+      "position_m": 0.00013218749999999998
+    },
+    {
+      "concentration_mol_m3": 0.024112426404194816,
+      "position_m": 0.00013406249999999999
+    },
+    {
+      "concentration_mol_m3": 0.02463846008611323,
+      "position_m": 0.0001359375
+    },
+    {
+      "concentration_mol_m3": 0.025174846369507467,
+      "position_m": 0.0001378125
+    },
+    {
+      "concentration_mol_m3": 0.025721656726224562,
+      "position_m": 0.0001396875
+    },
+    {
+      "concentration_mol_m3": 0.026278961188412744,
+      "position_m": 0.0001415625
+    },
+    {
+      "concentration_mol_m3": 0.026846828340535624,
+      "position_m": 0.00014343749999999998
+    },
+    {
+      "concentration_mol_m3": 0.027425325313793297,
+      "position_m": 0.0001453125
+    },
+    {
+      "concentration_mol_m3": 0.02801451778284282,
+      "position_m": 0.0001471875
+    },
+    {
+      "concentration_mol_m3": 0.028614469964709583,
+      "position_m": 0.0001490625
+    },
+    {
+      "concentration_mol_m3": 0.029225244619780474,
+      "position_m": 0.0001509375
+    },
+    {
+      "concentration_mol_m3": 0.029846903054769437,
+      "position_m": 0.00015281249999999998
+    },
+    {
+      "concentration_mol_m3": 0.030479505127546703,
+      "position_m": 0.00015468749999999999
+    },
+    {
+      "concentration_mol_m3": 0.031123109253723448,
+      "position_m": 0.00015656250000000002
+    },
+    {
+      "concentration_mol_m3": 0.03177777241488509,
+      "position_m": 0.0001584375
+    },
+    {
+      "concentration_mol_m3": 0.032443550168367835,
+      "position_m": 0.0001603125
+    },
+    {
+      "concentration_mol_m3": 0.03312049665847513,
+      "position_m": 0.0001621875
+    },
+    {
+      "concentration_mol_m3": 0.0338086646290326,
+      "position_m": 0.00016406249999999998
+    },
+    {
+      "concentration_mol_m3": 0.0345081054371828,
+      "position_m": 0.00016593750000000002
+    },
+    {
+      "concentration_mol_m3": 0.03521886906832357,
+      "position_m": 0.0001678125
+    },
+    {
+      "concentration_mol_m3": 0.035941004152096535,
+      "position_m": 0.0001696875
+    },
+    {
+      "concentration_mol_m3": 0.03667455797933569,
+      "position_m": 0.0001715625
+    },
+    {
+      "concentration_mol_m3": 0.03741957651988863,
+      "position_m": 0.00017343749999999998
+    },
+    {
+      "concentration_mol_m3": 0.038176104441226655,
+      "position_m": 0.0001753125
+    },
+    {
+      "concentration_mol_m3": 0.03894418512776309,
+      "position_m": 0.0001771875
+    },
+    {
+      "concentration_mol_m3": 0.039723860700802555,
+      "position_m": 0.0001790625
+    },
+    {
+      "concentration_mol_m3": 0.04051517203904745,
+      "position_m": 0.00018093750000000003
+    },
+    {
+      "concentration_mol_m3": 0.041318158799591165,
+      "position_m": 0.0001828125
+    },
+    {
+      "concentration_mol_m3": 0.04213285943933112,
+      "position_m": 0.0001846875
+    },
+    {
+      "concentration_mol_m3": 0.04295931123673816,
+      "position_m": 0.0001865625
+    },
+    {
+      "concentration_mol_m3": 0.04379755031392188,
+      "position_m": 0.0001884375
+    },
+    {
+      "concentration_mol_m3": 0.04464761165893538,
+      "position_m": 0.00019031250000000002
+    },
+    {
+      "concentration_mol_m3": 0.045509529148265546,
+      "position_m": 0.0001921875
+    },
+    {
+      "concentration_mol_m3": 0.046383335569458735,
+      "position_m": 0.0001940625
+    },
+    {
+      "concentration_mol_m3": 0.04726906264383445,
+      "position_m": 0.00019593749999999999
+    },
+    {
+      "concentration_mol_m3": 0.04816674104924285,
+      "position_m": 0.0001978125
+    },
+    {
+      "concentration_mol_m3": 0.049076400442824936,
+      "position_m": 0.00019968750000000002
+    },
+    {
+      "concentration_mol_m3": 0.0499980694837368,
+      "position_m": 0.0002015625
+    },
+    {
+      "concentration_mol_m3": 0.050931775855802476,
+      "position_m": 0.00020343750000000003
+    },
+    {
+      "concentration_mol_m3": 0.051877546290062415,
+      "position_m": 0.00020531249999999998
+    },
+    {
+      "concentration_mol_m3": 0.05283540658718693,
+      "position_m": 0.0002071875
+    },
+    {
+      "concentration_mol_m3": 0.05380538163972686,
+      "position_m": 0.00020906250000000002
+    },
+    {
+      "concentration_mol_m3": 0.05478749545417569,
+      "position_m": 0.0002109375
+    },
+    {
+      "concentration_mol_m3": 0.05578177117281961,
+      "position_m": 0.00021281250000000003
+    },
+    {
+      "concentration_mol_m3": 0.05678823109535444,
+      "position_m": 0.00021468749999999998
+    },
+    {
+      "concentration_mol_m3": 0.05780689670024989,
+      "position_m": 0.00021656249999999999
+    },
+    {
+      "concentration_mol_m3": 0.05883778866584386,
+      "position_m": 0.00021843750000000002
+    },
+    {
+      "concentration_mol_m3": 0.05988092689115139,
+      "position_m": 0.0002203125
+    },
+    {
+      "concentration_mol_m3": 0.060936330516374065,
+      "position_m": 0.00022218750000000003
+    },
+    {
+      "concentration_mol_m3": 0.062004017943098066,
+      "position_m": 0.00022406249999999998
+    },
+    {
+      "concentration_mol_m3": 0.06308400685416977,
+      "position_m": 0.00022593749999999998
+    },
+    {
+      "concentration_mol_m3": 0.06417631423323988,
+      "position_m": 0.00022781250000000001
+    },
+    {
+      "concentration_mol_m3": 0.06528095638396804,
+      "position_m": 0.0002296875
+    },
+    {
+      "concentration_mol_m3": 0.06639794894888118,
+      "position_m": 0.00023156250000000002
+    },
+    {
+      "concentration_mol_m3": 0.06752730692788032,
+      "position_m": 0.0002334375
+    },
+    {
+      "concentration_mol_m3": 0.06866904469639111,
+      "position_m": 0.00023531249999999998
+    },
+    {
+      "concentration_mol_m3": 0.06982317602315487,
+      "position_m": 0.0002371875
+    },
+    {
+      "concentration_mol_m3": 0.07098971408765763,
+      "position_m": 0.0002390625
+    },
+    {
+      "concentration_mol_m3": 0.07216867149719561,
+      "position_m": 0.00024093750000000002
+    },
+    {
+      "concentration_mol_m3": 0.07336006030357632,
+      "position_m": 0.0002428125
+    },
+    {
+      "concentration_mol_m3": 0.07456389201945525,
+      "position_m": 0.0002446875
+    },
+    {
+      "concentration_mol_m3": 0.07578017763430876,
+      "position_m": 0.00024656250000000004
+    },
+    {
+      "concentration_mol_m3": 0.07700892763004455,
+      "position_m": 0.0002484375
+    },
+    {
+      "concentration_mol_m3": 0.07825015199625146,
+      "position_m": 0.0002503125
+    },
+    {
+      "concentration_mol_m3": 0.0795038602450911,
+      "position_m": 0.00025218749999999997
+    },
+    {
+      "concentration_mol_m3": 0.08077006142583387,
+      "position_m": 0.0002540625
+    },
+    {
+      "concentration_mol_m3": 0.08204876413904316,
+      "position_m": 0.00025593750000000003
+    },
+    {
+      "concentration_mol_m3": 0.08333997655041084,
+      "position_m": 0.0002578125
+    },
+    {
+      "concentration_mol_m3": 0.08464370640424851,
+      "position_m": 0.0002596875
+    },
+    {
+      "concentration_mol_m3": 0.08595996103663851,
+      "position_m": 0.00026156249999999997
+    },
+    {
+      "concentration_mol_m3": 0.08728874738824965,
+      "position_m": 0.0002634375
+    },
+    {
+      "concentration_mol_m3": 0.0886300720168221,
+      "position_m": 0.00026531250000000003
+    },
+    {
+      "concentration_mol_m3": 0.08998394110932692,
+      "position_m": 0.0002671875
+    },
+    {
+      "concentration_mol_m3": 0.09135036049380521,
+      "position_m": 0.0002690625
+    },
+    {
+      "concentration_mol_m3": 0.09272933565089242,
+      "position_m": 0.00027093749999999997
+    },
+    {
+      "concentration_mol_m3": 0.09412087172503335,
+      "position_m": 0.0002728125
+    },
+    {
+      "concentration_mol_m3": 0.09552497353539346,
+      "position_m": 0.00027468750000000003
+    },
+    {
+      "concentration_mol_m3": 0.09694164558647232,
+      "position_m": 0.0002765625
+    },
+    {
+      "concentration_mol_m3": 0.09837089207842505,
+      "position_m": 0.0002784375
+    },
+    {
+      "concentration_mol_m3": 0.09981271691709744,
+      "position_m": 0.00028031249999999996
+    },
+    {
+      "concentration_mol_m3": 0.10126712372378094,
+      "position_m": 0.0002821875
+    },
+    {
+      "concentration_mol_m3": 0.10273411584469326,
+      "position_m": 0.0002840625
+    },
+    {
+      "concentration_mol_m3": 0.10421369636019069,
+      "position_m": 0.0002859375
+    },
+    {
+      "concentration_mol_m3": 0.1057058680937179,
+      "position_m": 0.0002878125
+    },
+    {
+      "concentration_mol_m3": 0.10721063362050126,
+      "position_m": 0.00028968749999999996
+    },
+    {
+      "concentration_mol_m3": 0.10872799527599178,
+      "position_m": 0.0002915625
+    },
+    {
+      "concentration_mol_m3": 0.11025795516406303,
+      "position_m": 0.0002934375
+    },
+    {
+      "concentration_mol_m3": 0.11180051516497046,
+      "position_m": 0.0002953125
+    },
+    {
+      "concentration_mol_m3": 0.11335567694307742,
+      "position_m": 0.0002971875
+    },
+    {
+      "concentration_mol_m3": 0.11492344195435403,
+      "position_m": 0.0002990625
+    },
+    {
+      "concentration_mol_m3": 0.11571362670400401,
+      "position_m": 0.0003
+    }
+  ],
+  "schema": "synthetic-oxygen-profile/1",
+  "size_m": 0.0003,
+  "source_repo": "organoid-oxygen-lab",
+  "source_revision": "06ec606ddec594160c7c80adbd20ef2c9a328356",
+  "surface_concentration_mol_m3": 0.11571362670400401,
+  "synthetic": true,
+  "uptake_model": "michaelis-menten",
+  "vmax_mol_m3_s": 0.02
+}

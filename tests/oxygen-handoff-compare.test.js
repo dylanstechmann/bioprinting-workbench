@@ -23,6 +23,7 @@ import {
 const EXAMPLE_INPUT_PATH = fileURLToPath(new URL('./fixtures/oxygen-handoff/example-input.json', import.meta.url));
 const EXPORT_SLAB_SCRIPT = fileURLToPath(new URL('../scripts/export-slab-handoff.mjs', import.meta.url));
 const COMPARE_SCRIPT = fileURLToPath(new URL('../scripts/compare-oxygen-handoffs.mjs', import.meta.url));
+const SPHERE_FIXTURE_PATH = fileURLToPath(new URL('./fixtures/oxygen-handoff/organoid-sphere-handoff.json', import.meta.url));
 const SIBLING_SPHERE_PATH = fileURLToPath(new URL('../../organoid-oxygen-lab/examples/oxygen-handoff/handoff.json', import.meta.url));
 const SIBLING_SLAB_PATH = fileURLToPath(new URL('../../organoid-oxygen-lab/examples/bioprint-handoff/bioprint-slab-handoff.json', import.meta.url));
 
@@ -137,9 +138,15 @@ test('piecewise-linear L1, L2, and L-infinity metrics match analytical values in
 });
 
 test('paired slab-vs-sphere fixtures match organoid-oxygen-lab piecewise-linear metrics', () => {
-  assert.ok(existsSync(SIBLING_SPHERE_PATH), 'Expected sibling organoid-oxygen-lab sphere fixture');
+  // Original synthetic teaching fixture (organoid-oxygen-lab, MIT):
+  // https://github.com/dylanstechmann/organoid-oxygen-lab/blob/4a6c6b3e72541f29826a100e458557db1d26e7dc/examples/oxygen-handoff/handoff.json
+  const sphereBytes = readFileSync(SPHERE_FIXTURE_PATH);
+  assert.equal(createHash('sha256').update(sphereBytes).digest('hex'), '5a0fe1fa8a100a01849e23f80b26a4302b0302218876f3b85cb47b38947bad55');
+  if (existsSync(SIBLING_SPHERE_PATH)) {
+    assert.deepEqual(readFileSync(SIBLING_SPHERE_PATH), sphereBytes);
+  }
   const slab = handoffFromDemand(FIXTURE_INPUT);
-  const sphere = JSON.parse(readFileSync(SIBLING_SPHERE_PATH, 'utf8'));
+  const sphere = JSON.parse(sphereBytes.toString('utf8'));
 
   const inspectedSphere = inspectOxygenHandoff(sphere, 'sphere');
   assert.equal(inspectedSphere.geometry, 'sphere');
