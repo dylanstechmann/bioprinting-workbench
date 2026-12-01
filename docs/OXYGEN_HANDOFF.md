@@ -204,6 +204,47 @@ This does not establish which uncommitted bytes produced the original artifact: 
 historical generator worktree was never captured, and the recorded `source_revision`
 inside the fixture identifies the base revision, not a commit containing the exporter.
 
+## Krogh planar-limit exporter (2026-12-01)
+
+A second command-line exporter wraps `handoffFromKrogh` in the same bounded-read pattern
+as the slab exporter (1 MB project limit, fatal UTF-8 decode, canonical output). The input
+is a `validateVascularSupplyRecord`-shaped record from `src/vascular-supply.js` (`settings`
+plus `parameterOrigin: "hypothetical-controls"`); an evaluated result carrying a `computed`
+block is also accepted, and its `planarLimitUm` is cross-checked against the model before
+export. The full source revision is supplied on the command line, never read from git:
+
+```sh
+node scripts/export-krogh-handoff.mjs tests/fixtures/oxygen-handoff/krogh-example-input.json --source-revision 5a590e3d81b0d6dea43f5d6fd8607bfdce682b5e > krogh-handoff.json
+```
+
+The fixture uses `diffusivityD_m2PerS = 2e-9`, `consumptionM_molPerM3S = 0.02`,
+`inletC0_molPerM3 = 0.2` and `channelRadiusUm = 100`. The planar limit is
+`L = sqrt(2 D C0 / M) = 2e-4 m`, and the exported critical zero-order slab is
+`c(X) = M X^2 / (2 D)` from zero at the center/symmetry plane to `C0` at the surface; the
+cylindrical Krogh profile is still not exported. The recorded base revision is
+`5a590e3d81b0d6dea43f5d6fd8607bfdce682b5e` (the base commit used when the exporter fixture was recorded). The replay command
+above records that historical revision to reproduce the 41-point canonical output of 3442 bytes with SHA-256:
+
+```
+4987c8a033a28d090216ac64ec8dcd5bcdba82b38208d32cee6da96f1b1baa26
+```
+
+`tests/krogh-handoff.test.js` spawns the command, asserts the pinned digest and byte
+length, checks the arithmetic against `evaluateVascularSupply`, and rejects tampered
+records (wrong `parameterOrigin`, out-of-range settings, missing settings, extra fields,
+forged `computed.planarLimitUm`, bad revisions and bad usage).
+
+The output is still a `geometry: "slab"` `synthetic-oxygen-profile/1` document, so the
+sibling `organoid-oxygen-lab` comparison accepts it unchanged:
+
+```sh
+oxygenlab compare-handoffs krogh-handoff.json ../organoid-oxygen-lab/examples/oxygen-handoff/handoff.json --out comparison
+```
+
+As with the slab fixture, the comparison is an illustrative model-form/geometry
+sensitivity exercise between two synthetic idealizations, never calibration or evidence
+about a real tissue.
+
 ## Verification
 
 `tests/oxygen-handoff.test.js` checks arithmetic against the dimensionless slab and the
