@@ -11,6 +11,7 @@
     "provenance:build": "node scripts/build-model-provenance.mjs",
     "provenance:check": "node scripts/build-model-provenance.mjs --check",
     "readiness:check": "node scripts/check-fabrication-readiness.mjs --check",
+    "emit-settlement-003": "node scripts/emit-settlement-003.mjs --out examples/settlement-003/operations-contribution.json",
     "verify:release": "node scripts/verify-release.mjs",
     "verify:exchange-parity": "node scripts/verify-exchange-parity.mjs",
     "verify:browser-exchange": "node scripts/browser-exchange-regression.mjs"

@@ -106,6 +106,13 @@ equipment, patient records or experimental measurements are connected.
   Research Desk `settlement-desk-handoff/1` handoff (`examples/settlement-002/desk-handoff.json`,
   see [settlement-002 notes](docs/settlement-002.md)); illustrative only, `BG-001..015`
   unresolved, `deep-space-ship` deferred, and `sustainability` `not_assessed`.
+- `src/settlement-operations.js`, `scripts/emit-settlement-003.mjs`: synthetic `bio-lab`
+  weekly task demand and Krogh/slab vascular diffusion & construct-geometry longevity links
+  (`operations-contribution/1` at `examples/settlement-003/operations-contribution.json`,
+  validated by vendored `scripts/settlement_operations.py`; see
+  [settlement-003 notes](docs/settlement-003.md)); illustrative and evidence-only,
+  `BG-001..015` unresolved, `deep-space-ship` `exploratory_deferred`, and `sustainability`
+  `not_assessed`.
 - `src/repair-research.js`, `src/method-recipes.js`, `src/planning-comparison.js`:
   species-separated method evidence, provenance-bound recipe cards and user-hypothetical
   arithmetic (see [methods](docs/REPAIR_METHODS.md), [recipes](docs/METHOD_RECIPES.md)).
