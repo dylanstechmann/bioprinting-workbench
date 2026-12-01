@@ -62,6 +62,7 @@ export function verifyRelease(directory = root, { targetVersion = JSON.parse(rea
   check('scaffold-methods contract', 'validateScaffoldMethods', () => validateScaffoldMethods(getScaffoldMethods()));
   check('tissue-atlas contract', 'validateTissueTargets', () => validateTissueTargets(getTissueTargets().map(t => ({ ...t, relatedIds: {} }))));
   check('model provenance manifest', 'node scripts/build-model-provenance.mjs --check', () => execFileSync(process.execPath, ['scripts/build-model-provenance.mjs', '--check'], { cwd: directory, stdio: 'pipe' }));
+  check('fabrication readiness manifest', 'node scripts/check-fabrication-readiness.mjs --check', () => execFileSync(process.execPath, ['scripts/check-fabrication-readiness.mjs', '--check'], { cwd: directory, stdio: 'pipe' }));
   check('asset hashes', 'verify-release asset hash check', () => {
     for (const asset of JSON.parse(readFileSync(resolve(directory,'assets/manifest.json'),'utf8')).assets) {
       if (!/^assets\/[a-z_]+\.glb$/.test(asset.file)) throw Error('Invalid manifest path');
