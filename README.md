@@ -100,6 +100,12 @@ equipment, patient records or experimental measurements are connected.
   for the cross-portfolio `settlement-001` scenario (`examples/settlement-001/contribution.json`,
   see [settlement-001 notes](docs/settlement-001.md)); illustrative only, `BG-001..015`
   unresolved and `sustainability` `not_assessed`.
+- `src/settlement-multisite.js`, `scripts/export-settlement-002.mjs`: synthetic 7-site
+  microgravity/subsurface bio-lab batch & robot-tending scheduler, deterministic
+  `settlement-contribution/2` exporter (`examples/settlement-002/contribution.json`), and
+  Research Desk `settlement-desk-handoff/1` handoff (`examples/settlement-002/desk-handoff.json`,
+  see [settlement-002 notes](docs/settlement-002.md)); illustrative only, `BG-001..015`
+  unresolved, `deep-space-ship` deferred, and `sustainability` `not_assessed`.
 - `src/repair-research.js`, `src/method-recipes.js`, `src/planning-comparison.js`:
   species-separated method evidence, provenance-bound recipe cards and user-hypothetical
   arithmetic (see [methods](docs/REPAIR_METHODS.md), [recipes](docs/METHOD_RECIPES.md)).
