@@ -59,6 +59,7 @@ export const EMPIRICAL_AUDIT_RECEIPT_PATHS = Object.freeze([
   'docs/cell-evidence-audit.json',
   'docs/genome-restore-audit.json',
   'docs/geroscience-evidence-audit.json',
+  'docs/method-recipes-audit.json',
   'docs/vascular-supply-audit.json',
 ]);
 
@@ -1396,16 +1397,18 @@ export function buildSettlement006Contribution({
       description:
         'Primary-text open-access audit of hPSC culture genomic instability, variant selection, ' +
         'and somatic mosaicism boundaries across src/genome-restore.js, src/cell-evidence.js, ' +
-        'docs/genome-restore-audit.json, and docs/cell-evidence-audit.json: Merkle et al. (2017, ' +
+        'docs/genome-restore-audit.json, docs/cell-evidence-audit.json, and ' +
+        'docs/method-recipes-audit.json: Merkle et al. (2017, ' +
         'doi:10.1038/nature22312, PMC5427175) on TP53-mutant clone expansion across hPSC passages; ' +
         'Halliwell et al. (2020, doi:10.1016/j.stemcr.2020.04.004, PMC7355123) on culture ' +
         'nucleoside supplementation reducing replication-stress markers without reversing existing ' +
-        'mutations; Kurashima et al. (2024, doi:10.1038/s44319-024-00207-5, PMC11387781) on mouse ' +
-        'ES fork-acceleration miscoordination (adverse finding) and single-line human iPSC nuance; ' +
-        'and Waldvogel et al. (2024, doi:10.1038/s41576-024-00715-z, PMC11408116) on post-zygotic ' +
-        'clonal mosaicism showing no single original genome exists to write back (periodic ' +
-        'write-back remains theory-only). Evidence-only reference context; no mutation-reversal, ' +
-        'cancer-prevention, or graft-safety claim is made.',
+        'mutations; Kurashima et al. (2024, EMBO Reports, doi:10.1038/s44319-024-00207-5, ' +
+        'PMC11387781) on mouse ES fork-acceleration miscoordination (adverse finding) and ' +
+        'single-line human iPSC nuance; and Waldvogel et al. (2024, ' +
+        'doi:10.1038/s41576-024-00715-z, PMC11408116) on post-zygotic clonal mosaicism showing no ' +
+        'single original genome exists to write back (periodic write-back remains theory-only). ' +
+        'Evidence-only reference context; no mutation-reversal, cancer-prevention, or graft-safety ' +
+        'claim is made.',
       source_ref: 'src/genome-restore.js',
     },
   ];
@@ -1687,6 +1690,7 @@ const WORKSHEET_LINK_SPECS = Object.freeze([
       'src/cell-evidence.js',
       'docs/genome-restore-audit.json',
       'docs/cell-evidence-audit.json',
+      'docs/method-recipes-audit.json',
     ],
     pin_paths: [
       {
@@ -1695,7 +1699,11 @@ const WORKSHEET_LINK_SPECS = Object.freeze([
       },
       {
         path: 'docs/cell-evidence-audit.json',
-        note: 'Open-access audit covering Merkle 2017, Halliwell 2020, and Kurashima 2024.',
+        note: 'Open-access audit covering Merkle 2017, Halliwell 2020, and Sturm 2019.',
+      },
+      {
+        path: 'docs/method-recipes-audit.json',
+        note: 'Europe PMC fullTextXML audit (generatedOn 2026-11-01) covering Halliwell 2020, Bhat 2021, and Kurashima 2024 (EMBO Reports, PMC11387781).',
       },
       {
         path: 'src/genome-restore.js',
@@ -1709,7 +1717,7 @@ const WORKSHEET_LINK_SPECS = Object.freeze([
     citations: [
       'Merkle FT et al. (2017), Nature, doi:10.1038/nature22312, PMC5427175.',
       'Halliwell JA et al. (2020), Stem Cell Reports, doi:10.1016/j.stemcr.2020.04.004, PMC7355123.',
-      'Kurashima K et al. (2024), EMBO J, doi:10.1038/s44319-024-00207-5, PMC11387781.',
+      'Kurashima K et al. (2024), EMBO Reports, doi:10.1038/s44319-024-00207-5, PMC11387781.',
       'Waldvogel SM, Posey JE, Goodell MA (2024), Nat Rev Genet 25(10):698-714, doi:10.1038/s41576-024-00715-z, PMC11408116.',
     ],
     dois: [
@@ -1719,7 +1727,7 @@ const WORKSHEET_LINK_SPECS = Object.freeze([
       '10.1038/s41576-024-00715-z',
     ],
     falsification_criteria: [
-      'Human spot-check of verbatim quotes in docs/genome-restore-audit.json or docs/cell-evidence-audit.json against PMC full text finds transcription error or out-of-context excerpting.',
+      'Human spot-check of verbatim quotes in docs/genome-restore-audit.json, docs/cell-evidence-audit.json, or docs/method-recipes-audit.json against PMC full text finds transcription error or out-of-context excerpting.',
       'Review finds any wording implying nucleosides reverse pre-existing mutations, guarantee graft safety, or enable whole-genome write-back.',
     ],
     claim_limits: [
@@ -1727,7 +1735,7 @@ const WORKSHEET_LINK_SPECS = Object.freeze([
       'Evidence-only reference context covering cell-culture selection and somatic mosaicism limits; periodic whole-genome write-back remains theory-only with no mutation-reversal, cancer-prevention, or graft-safety claim.',
     ],
     open_questions: [
-      'Spot-check PMC verbatim quotes across docs/genome-restore-audit.json and docs/cell-evidence-audit.json and confirm E1_in_vitro_or_correlative ceiling.',
+      'Spot-check PMC verbatim quotes across docs/genome-restore-audit.json, docs/cell-evidence-audit.json, and docs/method-recipes-audit.json and confirm E1_in_vitro_or_correlative ceiling.',
     ],
     adjudication_options: [
       'approve_with_claim_limits_keep_E1',
@@ -1919,7 +1927,7 @@ export function buildSettlement006OwnerS3Worksheet({
     gates: [
       'authorizing=false, human_adjudication_required=true, agent_self_sign_forbidden=true (fail-closed anti-rubber-stamp header).',
       'Covers all 6 pending empirical longevity_links in examples/settlement-006/operations-contribution.json (including the newly separated nad-precursor-translation-limits link); 0 E4_human_or_lifespan claims.',
-      'Pins all 5 empirical docs/*-audit.json files (aging, cell, genome-restore, geroscience, vascular-supply) plus backing source files by exact repo-relative path, byte length, and SHA-256.',
+      'Pins all 6 empirical longevity-link docs/*-audit.json files (aging, cell, genome-restore, geroscience, method-recipes, vascular-supply) plus backing source files by exact repo-relative path, byte length, and SHA-256.',
       'BG-001..015 remain UNRESOLVED, sustainability remains not_assessed, physical_flight_ready remains false, and habitability_assessed remains false.',
     ],
     summary: {

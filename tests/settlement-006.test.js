@@ -71,12 +71,12 @@ const PINNED_SCENARIO_V6_SHA256 =
 const PINNED_CONTRACT_PY_BYTES = 96957;
 const PINNED_CONTRACT_PY_SHA256 =
   '334ecabac318a5b1de02e80c9c0de48862f680bea3ca8269428d02e5cadc6aca';
-const PINNED_CONTRIBUTION_V6_BYTES = 20111;
+const PINNED_CONTRIBUTION_V6_BYTES = 20157;
 const PINNED_CONTRIBUTION_V6_SHA256 =
-  '6737f0a44e7e375534f5c85a892d8fb0569da5bb891c60e8f0c6e6d91cb2b4a9';
-const PINNED_WORKSHEET_V6_BYTES = 30560;
+  '21646091b21da90bd5cfd967de0f3eda677fc0d25ccf429b0c4538911bcacf13';
+const PINNED_WORKSHEET_V6_BYTES = 31132;
 const PINNED_WORKSHEET_V6_SHA256 =
-  '515fb1c03aebfdffa2bf866221cd38dd97b76b4a2f81cd0802a19d5524585f01';
+  '03f3e00ed9461f7cc34075f50127b41bb845c790e1f5739acf1fa540df7e8310';
 
 const EXPECTED_ACTIVE_DEPENDENCIES = Object.freeze([
   'artificial-womb-models',
@@ -423,8 +423,31 @@ test('settlement-006 NAD split, 8 longevity links, 6-link S3 worksheet, virtual-
       assert.equal(pin.sha256, sha256(diskRaw), `sha256 mismatch for ${pin.path}`);
     }
   }
+  assert.equal(EMPIRICAL_AUDIT_RECEIPT_PATHS.length, 6);
+  assert.ok(EMPIRICAL_AUDIT_RECEIPT_PATHS.includes('docs/method-recipes-audit.json'));
   for (const auditPath of EMPIRICAL_AUDIT_RECEIPT_PATHS) {
     assert.ok(pinnedPaths.has(auditPath), `Worksheet missing audit receipt pin ${auditPath}`);
+  }
+
+  // Verify hpsc-genomic-instability-selection-audit accurately separates cell-evidence vs method-recipes audits and cites EMBO Reports.
+  const hpscWsLink = worksheet.links.find(
+    l => l.link_id === 'bioprinting-workbench:hpsc-genomic-instability-selection-audit',
+  );
+  assert.ok(hpscWsLink);
+  assert.ok(hpscWsLink.source_refs.includes('docs/method-recipes-audit.json'));
+  const cellAuditPin = hpscWsLink.receipt_pins.find(p => p.path === 'docs/cell-evidence-audit.json');
+  assert.ok(cellAuditPin);
+  assert.match(cellAuditPin.note, /Merkle 2017, Halliwell 2020, and Sturm 2019/);
+  assert.doesNotMatch(cellAuditPin.note, /Kurashima/);
+  const methodRecipesPin = hpscWsLink.receipt_pins.find(
+    p => p.path === 'docs/method-recipes-audit.json',
+  );
+  assert.ok(methodRecipesPin);
+  assert.match(methodRecipesPin.note, /Kurashima 2024/);
+  assert.match(methodRecipesPin.note, /EMBO Reports/);
+  assert.ok(hpscWsLink.citations.some(c => c.includes('Kurashima K et al. (2024), EMBO Reports')));
+  for (const text of [readFileSync(S6_SRC_PATH, 'utf8'), contribText, worksheetText, docText]) {
+    assert.ok(!text.includes('EMBO J'), 'Unexpected stale journal name EMBO J');
   }
 
   // Verify pure-data Research Exchange virtual-cell hooks.
@@ -448,6 +471,9 @@ test('settlement-006 NAD split, 8 longevity links, 6-link S3 worksheet, virtual-
     PINNED_CONTRACT_PY_SHA256,
     PINNED_CONTRIBUTION_V6_SHA256,
     PINNED_WORKSHEET_V6_SHA256,
+    'docs/method-recipes-audit.json',
+    '795977a38e5b45e321778c25e5c10190f4b17db1546f11bf21db7c44b6c767cc',
+    'EMBO Reports',
     'oxygen-diffusion-cross-geometry-boundary',
     'nad-precursor-translation-limits',
     'PMID 42669985',

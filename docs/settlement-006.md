@@ -34,8 +34,8 @@ nested object level, trailing LF — byte-identical to Python's
 | --- | --- | --- | ---: | --- |
 | Vendored scenario (`settlement-operations-scenario/4`) | `vendored_scenario_v6` | `examples/settlement-006/scenario.json` | 16069 | `ede4fbba0218b1fc2a05c4cf329e0730f952c81094161a45395d13ed16e92ff8` |
 | Vendored contract validator/helpers | `vendored_settlement_006_contract` | `scripts/settlement_006_contract.py` | 96957 | `334ecabac318a5b1de02e80c9c0de48862f680bea3ca8269428d02e5cadc6aca` |
-| Operations contribution (`operations-contribution/4`) | `operations_contribution_v4` | `examples/settlement-006/operations-contribution.json` | 20111 | `6737f0a44e7e375534f5c85a892d8fb0569da5bb891c60e8f0c6e6d91cb2b4a9` |
-| Non-authorizing Owner-S3 worksheet (`owner-s3-adjudication-worksheet/1`) | `owner_s3_worksheet_v1` | `examples/settlement-006/owner-s3-worksheet.json` | 30560 | `515fb1c03aebfdffa2bf866221cd38dd97b76b4a2f81cd0802a19d5524585f01` |
+| Operations contribution (`operations-contribution/4`) | `operations_contribution_v4` | `examples/settlement-006/operations-contribution.json` | 20157 | `21646091b21da90bd5cfd967de0f3eda677fc0d25ccf429b0c4538911bcacf13` |
+| Non-authorizing Owner-S3 worksheet (`owner-s3-adjudication-worksheet/1`) | `owner_s3_worksheet_v1` | `examples/settlement-006/owner-s3-worksheet.json` | 31132 | `03f3e00ed9461f7cc34075f50127b41bb845c790e1f5739acf1fa540df7e8310` |
 
 All prior `settlement-001` through `settlement-005` artifacts (`examples/settlement-001/*`
 through `examples/settlement-005/*`, `src/settlement-004.js`, `src/settlement-005.js`,
@@ -97,7 +97,7 @@ for personal owner adjudication with strict fail-closed anti-rubber-stamp contro
 and every link leaving `proposed_owner_decision: null`, `reviewer_identity: null`,
 `review_date_utc: null`, and `full_text_checked: false`). Every link carries falsification
 criteria, explicit claim limits, citations/identifiers, and exact SHA-256 + byte-length
-receipt pins binding all empirical `docs/*-audit.json` files on disk:
+receipt pins binding all 6 empirical longevity-link `docs/*-audit.json` files on disk:
 
 | Pinned Audit File | Bytes | SHA-256 | Backed Pending Link(s) |
 | --- | ---: | --- | --- |
@@ -105,6 +105,7 @@ receipt pins binding all empirical `docs/*-audit.json` files on disk:
 | `docs/cell-evidence-audit.json` | 31802 | `b01c82bfd35f91c1797a0cd1958eacdd78bb2f45589876547756e7288f853c79` | `culture-senescence-and-senolytic-limits`, `methylation-clock-and-reprogramming-limits`, `hpsc-genomic-instability-selection-audit` |
 | `docs/genome-restore-audit.json` | 8351 | `9fb6d3da75fd3a371470bf6dbca959e21b9b0835430bf40d7e4facfadc85ee25` | `hpsc-genomic-instability-selection-audit` |
 | `docs/geroscience-evidence-audit.json` | 4357 | `944bac33b5569fef0af649e110d56ea0d6ec80a1951cd247c678f9e95eacb0b6` | `mtor-rapamycin-mouse-boundary`, `nad-precursor-translation-limits`, `culture-senescence-and-senolytic-limits`, `methylation-clock-and-reprogramming-limits` |
+| `docs/method-recipes-audit.json` | 23250 | `795977a38e5b45e321778c25e5c10190f4b17db1546f11bf21db7c44b6c767cc` | `hpsc-genomic-instability-selection-audit` |
 | `docs/vascular-supply-audit.json` | 6884 | `af9717dc6e68f5c2d91ee0bbdea88956921535b7126fe023b5ec8a022c49d6e3` | `vascular-diffusion-construct-literature` |
 
 ### 4. Exploratory virtual-cell & spatial-prior Research Exchange hooks (`in_silico_or_synthetic_only`)
@@ -165,12 +166,13 @@ npm test && npm run check && node scripts/verify-release.mjs
   - Yeo M et al. (2023), DOI `10.1088/1758-5090/ad0b3f` (PMC10658349).
   - Zhang IW et al. (2025), DOI `10.1016/j.actbio.2025.06.006` (PMC12277018).
 - Cell-culture senescence, genomic instability & mosaicism open-access sources
-  (`docs/cell-evidence-audit.json`, `docs/genome-restore-audit.json`):
-  - Sturm G et al. (2019), DOI `10.1080/15592294.2019.1626651` (PMC6691995).
-  - Merkle FT et al. (2017), DOI `10.1038/nature22312` (PMC5427175).
-  - Halliwell JA et al. (2020), DOI `10.1016/j.stemcr.2020.04.004` (PMC7355123).
-  - Kurashima K et al. (2024), DOI `10.1038/s44319-024-00207-5` (PMC11387781).
-  - Waldvogel SM, Posey JE, Goodell MA (2024), DOI `10.1038/s41576-024-00715-z` (PMC11408116).
+  (`docs/cell-evidence-audit.json`, `docs/genome-restore-audit.json`,
+  `docs/method-recipes-audit.json`):
+  - Sturm G et al. (2019), DOI `10.1080/15592294.2019.1626651` (PMC6691995; `docs/cell-evidence-audit.json`).
+  - Merkle FT et al. (2017), DOI `10.1038/nature22312` (PMC5427175; `docs/cell-evidence-audit.json`).
+  - Halliwell JA et al. (2020), DOI `10.1016/j.stemcr.2020.04.004` (PMC7355123; `docs/cell-evidence-audit.json`, `docs/method-recipes-audit.json`).
+  - Kurashima K et al. (2024), *EMBO Reports*, DOI `10.1038/s44319-024-00207-5` (PMC11387781; `docs/method-recipes-audit.json`).
+  - Waldvogel SM, Posey JE, Goodell MA (2024), DOI `10.1038/s41576-024-00715-z` (PMC11408116; `docs/genome-restore-audit.json`).
 - Abstract-only geroscience & aging readings (`docs/aging-evidence-audit.json`,
   `docs/geroscience-evidence-audit.json`, species-separated, pending human full-text verification):
   - `senolytic-review-2026` (2026), DOI `10.1080/14728222.2026.2738910` (PMID 42775553).
