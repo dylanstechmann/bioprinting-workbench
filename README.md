@@ -113,6 +113,15 @@ equipment, patient records or experimental measurements are connected.
   [settlement-003 notes](docs/settlement-003.md)); illustrative and evidence-only,
   `BG-001..015` unresolved, `deep-space-ship` `exploratory_deferred`, and `sustainability`
   `not_assessed`.
+- `src/settlement-004.js`, `scripts/emit-settlement-004.mjs`: synthetic `settlement-004`
+  `bio-lab` contribution (`operations-contribution/2` at
+  `examples/settlement-004/operations-contribution.json`, validated by vendored
+  `scripts/settlement_004_contract.py`; see [settlement-004 notes](docs/settlement-004.md)),
+  adding `evidence_depth` grades across Krogh/1D-slab/3D-box (`src/vascular-supply.js`,
+  `src/oxygen.js`, `src/oxygen3d.js`, `src/oxygen-handoff.js`) links and a software-only
+  `S0_software_only` `deep-space-ship` microgravity transport boundary-comparison run;
+  illustrative and evidence-only, `BG-001..015` unresolved, `sustainability` `not_assessed`,
+  `physical_flight_ready=false`, and `habitability_assessed=false`.
 - `src/repair-research.js`, `src/method-recipes.js`, `src/planning-comparison.js`:
   species-separated method evidence, provenance-bound recipe cards and user-hypothetical
   arithmetic (see [methods](docs/REPAIR_METHODS.md), [recipes](docs/METHOD_RECIPES.md)).
