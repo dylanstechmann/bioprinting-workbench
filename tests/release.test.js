@@ -1,26 +1,46 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { collectReleaseInventory } from '../scripts/verify-release.mjs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { collectReleaseInventory, PLANNING_ARCHIVES, EXTERNAL_NOT_RUN_GATES, externalNotRunChecks } from '../scripts/verify-release.mjs';
 import { validateRepairResearchCatalog, getRepairResearchCatalog } from '../src/repair-research.js';
 import { validateRecipeCatalog, getRecipeCatalog } from '../src/method-recipes.js';
 import { validateMechanismCatalog, getMechanismCatalog } from '../src/acceleration-theory.js';
 import { getEvidenceCatalog } from '../src/cell-evidence.js';
+let inventory;
+const getInventory=()=>inventory??=collectReleaseInventory();
 test('candidate inventory excludes private/authoring/git/test files and includes runtime licenses',()=>{
-  const inventory=collectReleaseInventory();assert.ok(inventory.length>20);
+  const inventory=getInventory();assert.ok(inventory.length>20);
   for(const row of inventory){assert.ok(!row.path.startsWith('/'));assert.ok(!/(^|\/)(\.git|\.env|tests|scripts|node_modules|__pycache__)(\/|$)/.test(row.path));assert.ok(!row.path.endsWith('.py'));assert.match(row.sha256,/^[a-f0-9]{64}$/);}
   assert.ok(inventory.some(r=>r.path==='LICENSE'));assert.ok(inventory.some(r=>r.path==='vendor/three/LICENSE'));
 });
 test('planning archives stay out of the release inventory while runtime provenance stays in',()=>{
-  const inventory=collectReleaseInventory();
+  const inventory=getInventory();
   const paths=inventory.map(r=>r.path);
-  for(const archive of ['docs/IMPLEMENTATION_HISTORY_2026-11-03.md','docs/IMPLEMENTATION_PHASES_A_G_2026-11-03.md','docs/IMPLEMENTATION_PHASE_B_ONLY_2026-11-03.md']) assert.ok(!paths.includes(archive),archive);
+  for(const archive of PLANNING_ARCHIVES) assert.ok(!paths.includes(archive),archive);
   assert.ok(paths.includes('assets/model-provenance.json'));
   assert.ok(paths.includes('docs/DOMAIN_MODELS.md'));
 });
+test('every planning/archive doc in docs is listed as an excluded planning archive',()=>{
+  assert.equal(new Set(PLANNING_ARCHIVES).size,PLANNING_ARCHIVES.length);
+  const archives=readdirSync(new URL('../docs',import.meta.url)).filter(name=>name.includes('ARCHIVE')||name.startsWith('IMPLEMENTATION_PLAN'));
+  assert.ok(archives.length>=3);
+  for(const name of archives) assert.ok(PLANNING_ARCHIVES.includes(`docs/${name}`),name);
+});
 test('development version is consistent without representing publication',()=>{
   const version=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8')).version;
-  assert.match(version,/-dev$/);assert.ok(readFileSync(new URL('../index.html',import.meta.url),'utf8').includes(`v${version}`));
+  assert.match(version,/-dev$/);
+  assert.ok(readFileSync(new URL('../index.html',import.meta.url),'utf8').includes(`v${version}`));
+  const release=readFileSync(new URL('../docs/RELEASE.md',import.meta.url),'utf8');
+  assert.equal(release.match(/^Current development version: \*\*([^*]+)\*\*/m)?.[1],version);
+  const roadmap=readFileSync(new URL('../docs/ROADMAP.md',import.meta.url),'utf8');
+  assert.ok(roadmap.includes(`## Local ${version} follow-on`));
+  const versions=[...roadmap.matchAll(/^## Local (\d+\.\d+\.\d+-dev) follow-on/mg)].map(m=>m[1]);
+  assert.equal(versions.sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).at(-1),version);
+});
+test('external gates remain not-run and never masquerade as executed checks',()=>{
+  const checks=externalNotRunChecks();
+  assert.equal(checks.length,EXTERNAL_NOT_RUN_GATES.length);
+  for(const c of checks){assert.ok(EXTERNAL_NOT_RUN_GATES.includes(c.name));assert.equal(c.status,'not-run');assert.match(c.notes,/neither claims nor performs/);}
 });
 test('authored research and recipe catalogs validate for the release contract', () => {
   validateRepairResearchCatalog(getRepairResearchCatalog());

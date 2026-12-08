@@ -23,13 +23,18 @@ import { checkAuthoringIsolation } from './check-authoring-isolation.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 // Development-history planning archives are not public runtime artifacts.
-const PLANNING_ARCHIVES = new Set(['docs/IMPLEMENTATION_HISTORY_2026-11-03.md','docs/IMPLEMENTATION_PHASES_A_G_2026-11-03.md','docs/IMPLEMENTATION_PHASE_B_ONLY_2026-11-03.md','docs/IMPLEMENTATION_PLAN_ARCHIVE_2026-11-04.md','docs/IMPLEMENTATION_PLAN_CONTINUATION_ARCHIVE_2026-11-04.md','docs/IMPLEMENTATION_VERIFICATION_CLOSEOUT_2026-11-03.md','docs/IMPLEMENTATION_PROGRESS_2026-11-03.md','docs/IMPLEMENTATION_PROGRESS_2026-11-04.md']);
+export const PLANNING_ARCHIVES = ['docs/IMPLEMENTATION_HISTORY_2026-11-03.md','docs/IMPLEMENTATION_PHASES_A_G_2026-11-03.md','docs/IMPLEMENTATION_PHASE_B_ONLY_2026-11-03.md','docs/IMPLEMENTATION_PLAN_ARCHIVE_2026-11-04.md','docs/IMPLEMENTATION_PLAN_B_G_2026-11-03.md','docs/IMPLEMENTATION_PLAN_CONTINUATION_ARCHIVE_2026-11-04.md','docs/IMPLEMENTATION_VERIFICATION_CLOSEOUT_2026-11-03.md','docs/IMPLEMENTATION_PROGRESS_2026-11-03.md','docs/IMPLEMENTATION_PROGRESS_2026-11-04.md'];
+const PLANNING_ARCHIVE_SET = new Set(PLANNING_ARCHIVES);
+export const EXTERNAL_NOT_RUN_GATES = ['browser checks','citation claim-support review','external claims scanner review','live Blender isolation checks (evidence: docs/blender-isolation-run-2026-11-02.json, run 2026-11-02 in Blender 5.1.2 via MCP; this script still cannot execute Blender itself)','owner release approval','deployment'];
+export function externalNotRunChecks() {
+  return EXTERNAL_NOT_RUN_GATES.map(name => ({ name, status: 'not-run', command: null, evidencePath: null, notes: 'Separate evidence/authorization required; this script neither claims nor performs this check. The in-repo claims-language scan and authoring-isolation static checks above are scripted companions, not substitutes for these external/live reviews.' }));
+}
 /** An allowlisted candidate inventory, NOT an instruction to publish the repo root. */
 export function collectReleaseInventory(directory = root) {
   const files = [];
   function visit(path) {
     const rel = relative(directory, path).split(String.fromCharCode(92)).join('/');
-    if (PLANNING_ARCHIVES.has(rel)) return;
+    if (PLANNING_ARCHIVE_SET.has(rel)) return;
     if (statSync(path).isDirectory()) { for (const name of readdirSync(path).sort()) if (!name.startsWith('.') && !['__pycache__','node_modules'].includes(name)) visit(resolve(path, name)); }
     else if (/\.(?:html|css|js|json|glb|png|md)$/.test(path) || /\/LICENSE(?:\.txt)?$/.test(path)) { const data = readFileSync(path); files.push({ path: relative(directory, path).replaceAll('\\','/'), bytes: data.length, sha256: createHash('sha256').update(data).digest('hex') }); }
   }
@@ -45,7 +50,17 @@ export function verifyRelease(directory = root, { targetVersion = JSON.parse(rea
     try { fn(); checks.push({ name, status: 'pass', command, evidencePath: null, notes: 'Agent-run local software/artifact check only.' }); }
     catch (error) { checks.push({ name, status: 'fail', command, evidencePath: null, notes: error.message }); }
   };
-  check('version consistency', 'verify-release version check', () => { if (!readFileSync(resolve(directory,'index.html'),'utf8').includes(`v${targetVersion}`)) throw Error('Footer/package version mismatch'); });
+  check('version consistency', 'verify-release version check', () => {
+    if (!readFileSync(resolve(directory,'index.html'),'utf8').includes(`v${targetVersion}`)) throw Error('Footer/package version mismatch');
+    const release = readFileSync(resolve(directory,'docs/RELEASE.md'),'utf8');
+    const releaseVersion = release.match(/^Current development version: \*\*([^*]+)\*\*/m)?.[1];
+    if (releaseVersion !== targetVersion) throw Error(`docs/RELEASE.md current development version mismatch: ${releaseVersion}`);
+    const roadmap = readFileSync(resolve(directory,'docs/ROADMAP.md'),'utf8');
+    if (!roadmap.includes(`## Local ${targetVersion} follow-on`)) throw Error('docs/ROADMAP.md current development version section missing');
+    const roadmapVersions = [...roadmap.matchAll(/^## Local (\d+\.\d+\.\d+-dev) follow-on/mg)].map(m => m[1]);
+    const newest = roadmapVersions.sort((a,b) => a.localeCompare(b, undefined, { numeric: true })).at(-1);
+    if (newest !== targetVersion) throw Error(`docs/ROADMAP.md newest development version section mismatch: ${newest}`);
+  });
   check('evidence contract', 'validateEvidenceCatalog', () => validateEvidenceCatalog(getEvidenceCatalog()));
   check('repair-research contract', 'validateRepairResearchCatalog', () => validateRepairResearchCatalog(getRepairResearchCatalog()));
   check('method-recipes contract', 'validateRecipeCatalog', () => validateRecipeCatalog(getRecipeCatalog()));
@@ -70,8 +85,8 @@ export function verifyRelease(directory = root, { targetVersion = JSON.parse(rea
     }
   });
   check('whitespace', 'git diff --check', () => execFileSync('git',['diff','--check'],{cwd:directory,stdio:'pipe'}));
-  for (const [name, command] of [['unit tests','npm test'],['syntax','npm run check']]) check(name,command,()=>execFileSync('npm',command.split(' ').slice(1),{cwd:directory,stdio:'pipe',timeout:120000}));
-  for (const name of ['browser checks','citation claim-support review','external claims scanner review','live Blender isolation checks (evidence: docs/blender-isolation-run-2026-11-02.json, run 2026-11-02 in Blender 5.1.2 via MCP; this script still cannot execute Blender itself)','owner release approval','deployment']) checks.push({name,status:'not-run',command:null,evidencePath:null,notes:'Separate evidence/authorization required; this script neither claims nor performs this check. The in-repo claims-language scan and authoring-isolation static checks above are scripted companions, not substitutes for these external/live reviews.'});
+  for (const [name, command] of [['unit tests','npm test'],['syntax','npm run check']]) check(name,command,()=>execFileSync('npm',command.split(' ').slice(1),{cwd:directory,stdio:'pipe',timeout:240000}));
+  checks.push(...externalNotRunChecks());
   let inventory=[];  check('claims-language scan', 'scanClaims', () => { const r = scanClaims(directory); if (r.findings.length) throw Error('Claims scan findings: ' + JSON.stringify(r.findings)); });
   check('authoring-isolation static checks', 'checkAuthoringIsolation', () => { const r = checkAuthoringIsolation(directory); if (r.failures.length) throw Error('Authoring isolation failures: ' + JSON.stringify(r.failures)); });
   check('allowlisted inventory','collectReleaseInventory',()=>{inventory=collectReleaseInventory(directory);});

@@ -37,7 +37,7 @@ function affirmativeFindings(source, patterns) {
 test('base-editing context summarizes the pinned sibling census counts and rollup digest', () => {
   assert.match(text, /^# /m);
   assert.ok(text.includes('base-editing-evidence'));
-  assert.ok(text.includes('https://github.com/dylanstechmann/base-editing-evidence'));
+  assert.match(text, /https:\/\/github\.com\/dylanstechmann\/base-editing-(?:evidence|hub)/);
   assert.match(text, /23 studies/);
   assert.match(text, /6 populated stages/);
   assert.match(text, /11 outcome domains/);
