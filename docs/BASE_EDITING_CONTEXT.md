@@ -2,8 +2,12 @@
 
 Link-only cross-reference between the workbench's genome-restore ideas-desk entry
 (`src/genome-restore.js`, `docs/GENOME_RESTORE.md`) and the sibling
-[base-editing-evidence](https://github.com/dylanstechmann/base-editing-evidence)
-repository's descriptive catalog census. This page paraphrases published counts, names one
+[base-editing-hub](https://github.com/dylanstechmann/base-editing-hub)
+repository (successor hub to `base-editing-evidence`, whose
+[regenerative-medicine & aging guide](https://github.com/dylanstechmann/base-editing-hub/blob/main/applications/regenerative-medicine-and-aging.md)
+also discusses ex vivo engineered grafts and somatic mosaicism; pinned digests
+and legacy contract slugs continue to reference `base-editing-evidence`). This
+page paraphrases published counts, names one
 recorded digest and links the sibling; it copies or adapts no source cards, register rows or
 catalog bytes, and it adds no biological evidence. Nothing here is a treatment, an
 editor-safety finding or a human functional outcome.

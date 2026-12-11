@@ -74,3 +74,14 @@ test('selected native run export rejects nonfinite nested payload numbers', asyn
     error => error instanceof TypeError && /runRecord\.payload\.points\[0\]\.estimate must be a finite number/.test(error.message),
   );
 });
+
+test('selected download names cannot collide with the manifest or another artifact', async () => {
+  const bytes = readFileSync(new URL('./fixtures/research-exchange/synthetic.json', import.meta.url));
+  for (const names of [['bioprint-results.json'], ['BIOPRINT-RESULTS.JSON'], ['Sample.json', 'sample.json']]) {
+    const artifacts = names.map((filename, index) => ({ ...fixture.artifacts[0], id: `art-${index + 1}`, filename }));
+    const files = names.map(filename => ({ filename, bytes }));
+    const selection = { artifactIds: artifacts.map(artifact => artifact.id) };
+    await assert.rejects(prepareSelectedResearchExport({ ...fixture, artifacts }, selection, { ...context, files }),
+      /Export filename collides/);
+  }
+});
