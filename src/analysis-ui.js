@@ -8,7 +8,13 @@ import { createDatasetRecord, buildFitRun, recordFitApplication } from './measur
 export function createAnalysisUI({ elements: $, client = createAnalysisClient(), onStateChange = () => {}, onFlow = () => {}, onFieldChange = () => {}, onFitRun = () => {} }) {
   let settings = { ...OXYGEN_DEFAULTS }, parameterOrigin = 'synthetic-controls', input = null, result = null, fit = null, generation = 0, fileGeneration = 0;
   let flow = { enabled: true, pressureDrive: .6, branchResistances: [1,1,1] }, flowResult = null, fitGeneration = 0;
-  let datasetRecord = null, fitRun = null;
+  let datasetRecord = null, fitRun = null, disposed = false;
+  const listeners = [];
+  const listen = (id, event, handler) => {
+    const el = $(id);
+    el.addEventListener(event, handler);
+    listeners.push(() => el.removeEventListener?.(event, handler));
+  };
   function renderProvenance() {
     $('fit3d-provenance').textContent = JSON.stringify({ dataset: datasetRecord, fitRun,
       notice: datasetRecord ? 'Exact imported-byte and normalized-content digests; declarations remain unverified. Implementation digest is explicitly unavailable.' : 'No original-byte provenance available (for example, a restored legacy scenario).' }, null, 2);
@@ -18,7 +24,7 @@ export function createAnalysisUI({ elements: $, client = createAnalysisClient(),
   function invalidateField() { generation++; client.invalidate('oxygen-solve'); result = null; $('oxygen3d-canvas').hidden = true; $('oxygen3d-values').textContent = ''; status('Settings changed. Solve the normalized box to refresh.'); onFieldChange(); }
   function notify() { onStateChange(); }
   function drawSlice() {
-    if (!result) return;
+    if (disposed || !result) return;
     const axis = $('oxygen3d-axis').value, index = Number($('oxygen3d-slice').value), slice = extractOxygenSlice(result, axis, index), canvas = $('oxygen3d-canvas'), ctx = canvas.getContext('2d');
     canvas.hidden = false; canvas.width = canvas.height = 320;
     const size = 320 / slice.width;
@@ -28,23 +34,24 @@ export function createAnalysisUI({ elements: $, client = createAnalysisClient(),
     $('oxygen3d-values').textContent = Array.from({length:slice.height},(_,row)=>Array.from(slice.values.slice(row*slice.width,(row+1)*slice.width),v=>v.toFixed(3)).join(' ')).join('\n');
   }
   async function solve() {
+    if (disposed) return;
     const current = ++generation;
     result = null; $('oxygen3d-canvas').hidden = true; $('oxygen3d-values').textContent = '';
     onFieldChange();
     status('Solving synthetic normalized box in a worker…');
     try {
       const next = await client.request('oxygen-solve', { settings });
-      if (current !== generation) return;
+      if (disposed || current !== generation) return;
       result = next;
       $('oxygen3d-slice').max = settings.resolution - 1;
       $('oxygen3d-slice').value = Math.min(Number($('oxygen3d-slice').value), settings.resolution-1);
       status(`${next.converged ? 'Converged' : 'NOT converged'} · center ${next.center.toFixed(4)} · min/max ${next.min.toFixed(4)}/${next.max.toFixed(4)} · residual ${next.residualInfinity.toExponential(2)} · flux imbalance ${next.balanceError.toExponential(2)} · ${next.iterations} iterations. ${next.inDomain ? 'No modeled negative values.' : 'Outside nonnegative model domain; values are not clipped.'}`);
       drawSlice();
       onFieldChange();
-    } catch (error) { if (error.name !== 'AbortError' && current === generation) status(error.message); }
+    } catch (error) { if (!disposed && error.name !== 'AbortError' && current === generation) status(error.message); }
   }
   async function runFit() {
-    if (!input) return;
+    if (disposed || !input) return;
     const current = ++fitGeneration;
     const startedAt = new Date().toISOString();
     const capturedDataset = datasetRecord;
@@ -56,17 +63,17 @@ export function createAnalysisUI({ elements: $, client = createAnalysisClient(),
     $('fit3d-result').textContent = 'Fitting scalar demand under fixed box assumptions…';
     try {
       const next = await client.request('oxygen-fit', structuredClone({ settings, input }));
-      if (current !== fitGeneration) return;
+      if (disposed || current !== fitGeneration) return;
       const capturedRun = capturedDataset ? await buildFitRun({ id: `fit-${current}`, dataset: capturedDataset,
         settingsSnapshot, implementationSha256: null, startedAt, finishedAt: new Date().toISOString() }, next) : null;
-      if (current !== fitGeneration) return;
+      if (disposed || current !== fitGeneration) return;
       fitRun = capturedRun;
       if (capturedRun) onFitRun(capturedRun);
       renderProvenance();
       fit = next;
       $('fit3d-result').textContent = `${next.dataKind} (unverified declaration) · n=${next.n} · q=${next.q === null ? 'unidentifiable' : next.q.toFixed(5)} · ratio RMSE=${next.residualRMSE.toExponential(3)} · sensitivity²=${next.sensitivityNormSquared.toExponential(3)}. ${next.assumptionNotice}${next.inDomain ? '' : ' Estimate cannot be applied: unidentifiable or outside [0,2].'}`;
       $('fit3d-apply').disabled = !next.identifiable || !next.inDomain || !next.converged;
-    } catch (error) { if (error.name !== 'AbortError' && current === fitGeneration) $('fit3d-result').textContent = error.message; }
+    } catch (error) { if (!disposed && error.name !== 'AbortError' && current === fitGeneration) $('fit3d-result').textContent = error.message; }
   }
   function setInput(next, provenance = null) {
     fileGeneration++;
@@ -89,16 +96,24 @@ export function createAnalysisUI({ elements: $, client = createAnalysisClient(),
     for (let i=0;i<3;i++) { const path=document.createElementNS(ns,'path'); path.setAttribute('d',`M35 75H75L110 ${35+i*40}H270L305 75H345`);path.setAttribute('fill','none');path.setAttribute('stroke','#267b72');path.setAttribute('stroke-width','3');svg.append(path); const label=document.createElementNS(ns,'text');label.setAttribute('x','130');label.setAttribute('y',String(27+i*40));label.textContent=`R${i+1} = ${flow.branchResistances[i].toPrecision(3)}`;svg.append(label); }
     onFlow(flowResult);
   }
-  for (const id of ['oxygen3d-demand','oxygen3d-resolution','oxygen3d-boundary']) $(id).addEventListener('change', () => {
+  for (const id of ['oxygen3d-demand','oxygen3d-resolution','oxygen3d-boundary']) listen(id, 'change', () => {
+    if (disposed) return;
     try { settings = validateOxygen3DSettings({ ...settings, demand: Number($('oxygen3d-demand').value), resolution: Number($('oxygen3d-resolution').value), boundaryMode: $('oxygen3d-boundary').value }); }
-    catch (error) { $('oxygen3d-demand').value=settings.demand; status(error.message); return; }
+    catch (error) {
+      $('oxygen3d-demand').value = settings.demand;
+      $('oxygen3d-resolution').value = settings.resolution;
+      $('oxygen3d-boundary').value = settings.boundaryMode;
+      status(error.message);
+      return;
+    }
     parameterOrigin = 'synthetic-controls'; invalidateField(); invalidateFit();
     if (input && input.domain.boundaryMode !== settings.boundaryMode) { input = null; datasetRecord = null; renderProvenance(); $('fit3d-result').textContent='Dataset cleared: boundary mode changed.'; }
     notify();
   });
-  $('oxygen3d-solve').addEventListener('click', solve);
-  for (const id of ['oxygen3d-axis','oxygen3d-slice']) $(id).addEventListener('input',drawSlice);
-  $('fit3d-file').addEventListener('change', async event => {
+  listen('oxygen3d-solve', 'click', solve);
+  for (const id of ['oxygen3d-axis','oxygen3d-slice']) listen(id, 'input', drawSlice);
+  listen('fit3d-file', 'change', async event => {
+    if (disposed) return;
     const file=event.target.files[0]; if(!file)return;
     const current = ++fileGeneration;
     input = null; datasetRecord = null;
@@ -107,22 +122,24 @@ export function createAnalysisUI({ elements: $, client = createAnalysisClient(),
       if(file.size>MEASUREMENT_BYTES)throw new RangeError('Measurement file exceeds 256 KiB');
       const bytes = new Uint8Array(await file.arrayBuffer());
       const record = await createDatasetRecord({ id: `dataset-${current}`, rawBytes: bytes, modelId: 'box-oxygen', importedAt: new Date().toISOString() });
-      if (current === fileGeneration) setInput(record.normalizedInput, record);
+      if (!disposed && current === fileGeneration) setInput(record.normalizedInput, record);
     }
-    catch(error) { if (current === fileGeneration) $('fit3d-result').textContent=error.message; } finally { event.target.value=''; }
+    catch(error) { if (!disposed && current === fileGeneration) $('fit3d-result').textContent=error.message; } finally { event.target.value=''; }
   });
-  $('fit3d-example').addEventListener('click', async () => {
+  listen('fit3d-example', 'click', async () => {
+    if (disposed) return;
     const current = ++fileGeneration;
     input = null; datasetRecord = null; invalidateFit();
     const bytes = new TextEncoder().encode(oxygen3DExample());
     try {
       const record = await createDatasetRecord({ id: `dataset-${current}`, rawBytes: bytes, modelId: 'box-oxygen', importedAt: new Date().toISOString() });
-      if (current === fileGeneration) setInput(record.normalizedInput, record);
-    } catch (error) { if (current === fileGeneration) $('fit3d-result').textContent = error.message; }
+      if (!disposed && current === fileGeneration) setInput(record.normalizedInput, record);
+    } catch (error) { if (!disposed && current === fileGeneration) $('fit3d-result').textContent = error.message; }
   });
-  $('fit3d-clear').addEventListener('click',()=>setInput(null));
-  $('fit3d-run').addEventListener('click',runFit);
-  $('fit3d-apply').addEventListener('click',()=>{
+  listen('fit3d-clear', 'click', () => { if (!disposed) setInput(null); });
+  listen('fit3d-run', 'click', runFit);
+  listen('fit3d-apply', 'click', () => {
+    if (disposed) return;
     const button = $('fit3d-apply');
     if (button.disabled || !fit?.inDomain || !fit.identifiable || !fit.converged) return;
     if (fitRun) fitRun = recordFitApplication(fitRun, { appliedAt: new Date().toISOString(), previousDemand: settings.demand, demand: fit.q });
@@ -131,12 +148,14 @@ export function createAnalysisUI({ elements: $, client = createAnalysisClient(),
     settings.demand=fit.q; parameterOrigin='explicit-fit-application';$('oxygen3d-demand').value=fit.q;
     renderProvenance();invalidateField();notify();solve();
   });
-  for(let i=0;i<3;i++) $(`flow-r${i}`).addEventListener('change',()=>{
+  for(let i=0;i<3;i++) listen(`flow-r${i}`, 'change', () => {
+    if (disposed) return;
     try { const next=validateFlowSettings({...flow,branchResistances:[0,1,2].map(j=>Number($(`flow-r${j}`).value))});flow=next;drawFlow();notify(); }
     catch(error){$(`flow-r${i}`).value=flow.branchResistances[i];$('flow-status').textContent=error.message;}
   });
   return {
     setState(state) {
+      if (disposed) return;
       fileGeneration++;
       client.invalidate(); generation++; result=null;fit=null;
       datasetRecord = null; fitRun = null;
@@ -164,9 +183,9 @@ export function createAnalysisUI({ elements: $, client = createAnalysisClient(),
       };
     },
     getMeasurementProvenance: () => structuredClone({ dataset: datasetRecord, fitRun }),
-    setFlowControls(enabled,pressureDrive){if(flow.enabled!==enabled||flow.pressureDrive!==pressureDrive){flow={...flow,enabled,pressureDrive};drawFlow();}},
+    setFlowControls(enabled,pressureDrive){if(!disposed&&(flow.enabled!==enabled||flow.pressureDrive!==pressureDrive)){flow={...flow,enabled,pressureDrive};drawFlow();}},
     getState:()=>({oxygen3d:{settings:{...settings},parameterOrigin},flow:{...flow,branchResistances:[...flow.branchResistances]},dataset:input}),
     diagnostics:()=>({oxygen3d:result?{converged:result.converged,center:result.center,residual:result.residualInfinity,balanceError:result.balanceError}:null,fit:fit?{q:fit.q,identifiable:fit.identifiable,inDomain:fit.inDomain,dataKind:fit.dataKind}:null,flow:flowResult}),
-    dispose(){fileGeneration++; fitGeneration++; generation++; client.dispose();},
+    dispose(){if(disposed)return;disposed=true;fileGeneration++; fitGeneration++; generation++; listeners.splice(0).forEach(remove=>remove()); client.dispose();},
   };
 }

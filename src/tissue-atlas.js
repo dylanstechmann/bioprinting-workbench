@@ -4,6 +4,8 @@ import { getAgingEvidenceCatalog } from './aging-evidence.js';
 import { getApplicationsEvidenceCatalog } from './applications-evidence.js';
 import { getGeroscienceEvidenceCatalog } from './geroscience-evidence.js';
 import { getTissueEvidenceCatalog } from './tissue-evidence.js';
+import { getProgramNodes } from './research-program.js';
+import { getApplicationsLedger } from './applications.js';
 
 /** Frontier-target atlas: which tissues the field is actually trying to print, at what evidence tier, with which barriers. Simulation-labeled teaching catalog; never a clinical claim. */
 export const ATLAS_REGIONS = ['dental', 'pulmonary', 'dermal', 'neural', 'muscular'];
@@ -72,6 +74,8 @@ export function getGenomeRestoreIdea() { return structuredClone(GENOME_RESTORE_I
 export function validateTissueTargets(targets) {
   if (!Array.isArray(targets) || !targets.length || targets.length > 32) throw new RangeError('Invalid atlas target list');
   const claims = new Map([...getEvidenceCatalog().claims, ...getAgingEvidenceCatalog().claims, ...getApplicationsEvidenceCatalog().claims, ...getGeroscienceEvidenceCatalog().claims, ...getTissueEvidenceCatalog().claims].map(c => [c.id, c]));
+  const programNodeIds = new Set(getProgramNodes().map(node => node.id));
+  const applicationLedgerIds = new Set(getApplicationsLedger().map(entry => entry.id));
   const ids = new Set();
   for (const t of targets) {
     assertAllowedKeys(t, ['id','label','region','status','anchorClaimIds','adverseClaimIds','barriers','openQuestion','relatedIds','aspirationNote']);
@@ -85,14 +89,21 @@ export function validateTissueTargets(targets) {
     if (['in-vitro', 'preclinical'].includes(t.status) && !t.adverseClaimIds.length) throw new RangeError('Findings-based atlas targets carry adverse evidence');
     if (!Array.isArray(t.barriers) || !t.barriers.length || t.barriers.length > 8) throw new RangeError('Atlas targets need barriers');
     t.barriers.forEach(b => text(b, 2000, 'barriers'));
-    assertAllowedKeys(t.relatedIds, [], 'relatedIds');
-    for (const key of Object.keys(t.relatedIds)) throw new RangeError('relatedIds must be empty until cross-module references validate');
+    assertAllowedKeys(t.relatedIds, ['programNode', 'applications'], 'relatedIds');
+    if (t.relatedIds.programNode !== undefined) {
+      const nodeId = text(t.relatedIds.programNode, 128, 'relatedIds.programNode');
+      if (!programNodeIds.has(nodeId)) throw new RangeError(`Unknown relatedIds.programNode: ${nodeId}`);
+    }
+    if (t.relatedIds.applications !== undefined) {
+      const appId = text(t.relatedIds.applications, 128, 'relatedIds.applications');
+      if (!applicationLedgerIds.has(appId)) throw new RangeError(`Unknown relatedIds.applications: ${appId}`);
+    }
   }
   for (const region of ATLAS_REGIONS) if (!targets.some(t => t.region === region)) throw new RangeError(`Missing ${region} targets`);
   if (!targets.some(t => t.status === 'aspiration')) throw new RangeError('Atlas needs its honesty entry');
   return structuredClone(targets);
 }
-const validatedTargets = validateTissueTargets(TISSUE_TARGETS.map(t => ({ ...t, relatedIds: {} })));
+const validatedTargets = validateTissueTargets(TISSUE_TARGETS);
 export function evaluateTissueAtlas(settings) {
   const parsed = validateTissueAtlas(settings);
   const result = { status: 'unconfigured', assumptionOrigin: 'user-hypothetical-simulation', selected: [], summary: null, notices: NOTICES };

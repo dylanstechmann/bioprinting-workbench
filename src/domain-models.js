@@ -233,7 +233,7 @@ const DEFINITIONS = Object.freeze([
     assumptions: ['Linear pressure-flow resistance network, not CFD and not living vessel function.'],
     boundaryConditions: ['Each connected component needs at least one boundary pressure anchor.'],
     validityConditions: ['Node/edge caps 64/128; dimensionless pressures and flows.'],
-    sourceIds: [], implementationId: 'flow-resistance', couplingPolicy: 'independent', supportedOperations: ['evaluate', 'sweep'],
+    sourceIds: [], implementationId: 'flow-resistance', couplingPolicy: 'independent', supportedOperations: ['evaluate'],
   }),
   validateDomainModelDefinition({
     id: 'nozzle-shear', version: 1, label: 'Idealized steady laminar capillary shear reference', domain: 'capillary-shear-reference', quantityOrigin: 'hypothetical',

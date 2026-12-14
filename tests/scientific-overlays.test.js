@@ -128,3 +128,22 @@ test('failed replacement cleans allocations while preserving the previous overla
   assert.deepEqual(parent.children, [previous]);
   assert.equal(previous.material.disposed, false);
 });
+
+test('simultaneous field and reference overlays avoid coplanar z-fighting and use DoubleSide when available', () => {
+  const parent = new FakeTHREE.Group();
+  const THREE = { ...FakeTHREE, DoubleSide: 2 };
+  const overlays = createScientificOverlays({ THREE, parent });
+  overlays.setOverlay('box-oxygen-slice', field(4, 4));
+  overlays.setOverlay('slab-profile', field(4, 1));
+  overlays.setOverlay('nozzle-shear-reference', { marker: true });
+  overlays.setOverlay('vascular-supply-reference', { marker: true });
+  const box = parent.children.find(c => c.userData.overlayId === 'box-oxygen-slice');
+  const slab = parent.children.find(c => c.userData.overlayId === 'slab-profile');
+  const nozzle = parent.children.find(c => c.userData.overlayId === 'nozzle-shear-reference');
+  const vascular = parent.children.find(c => c.userData.overlayId === 'vascular-supply-reference');
+  assert.equal(box.material.side, 2);
+  assert.equal(slab.material.side, 2);
+  assert.notEqual(box.position.z, slab.position.z, 'box and slab slices must not Z-fight on the same z plane');
+  assert.notEqual(nozzle.position.x, vascular.position.x, 'reference panels must not overlap at the same origin');
+  overlays.dispose();
+});

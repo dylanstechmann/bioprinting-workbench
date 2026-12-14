@@ -23,3 +23,12 @@ test('slab capture rejects malformed bytes and preserves out-of-domain fit diagn
   assert.equal(captured.provenance.fitRun.status, 'out-of-domain');
   assert.equal(captured.provenance.fitRun.applied, false);
 });
+
+test('slab capture defaults finishedAt deterministically to importedAt instead of wall-clock time', async () => {
+  const rawBytes = new TextEncoder().encode(calibrationExample());
+  for (const importedAt of ['2026-01-15T12:00:00.000Z', '2099-06-01T00:00:00.000Z']) {
+    const captured = await captureSlabMeasurement({ rawBytes, id: 'slab-deterministic', demand: 0.5, importedAt });
+    assert.equal(captured.provenance.fitRun.startedAt, importedAt);
+    assert.equal(captured.provenance.fitRun.finishedAt, importedAt);
+  }
+});

@@ -365,10 +365,10 @@
           "sha256": "795977a38e5b45e321778c25e5c10190f4b17db1546f11bf21db7c44b6c767cc"
         },
         {
-          "bytes": 20223,
+          "bytes": 20402,
           "note": "Runtime genome-restore verdict module keeping periodic write-back at theory-only.",
           "path": "src/genome-restore.js",
-          "sha256": "086d0acb97d96931670aefea6e3538836d49afb342376b13ffc1d71a0b22119e"
+          "sha256": "df1c3f360b1bdc4cd9fb0ba63f7d36e73b6d5e05fadda347c8258a8a4162664c"
         },
         {
           "bytes": 18788,

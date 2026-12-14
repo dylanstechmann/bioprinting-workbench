@@ -343,3 +343,54 @@ test('untouched list controls preserve padded multiline and comma-containing bas
     ui.dispose();
   } finally { globalThis.document = original; }
 });
+
+test('switching draft-id clears stale editBaseline, alternative inputs carry labels/placeholders, and buttons use type=button', () => {
+  const original = globalThis.document;
+  const { $, make } = stubEnv();
+  const makeWithAttrs = tag => {
+    const el = make();
+    el.tag = tag;
+    el.attributes = new Map();
+    el.setAttribute = (k, v) => el.attributes.set(k, v);
+    return el;
+  };
+  globalThis.document = { createElement: makeWithAttrs };
+  try {
+    const workspace = createHypothesisWorkspace();
+    const ui = createResearchDraftUI({ elements: $, workspace });
+    // All 4 editor buttons have type="button"
+    const buttons = $('draft-editor').children.filter(el => el.tag === 'button');
+    assert.equal(buttons.length, 4);
+    assert.ok(buttons.every(btn => btn.type === 'button'), 'non-submit draft controls declare type="button"');
+    // Alternative inputs have placeholder and aria-label
+    for (const suffix of ['id', 'prediction', 'falsifier']) {
+      const input = $(`draft-alt-1-${suffix}`);
+      assert.ok(input.placeholder && input.placeholder.length > 0, `placeholder missing on draft-alt-1-${suffix}`);
+      assert.ok(input.attributes.get('aria-label'), `aria-label missing on draft-alt-1-${suffix}`);
+    }
+    // Save card A (owner-reviewed via workspace), then switch draft-id to card B
+    fill(ui, { id: 'card-a', title: 'Card A' });
+    ui.save();
+    workspace.update('card-a', { ...workspace.get('card-a'), reviewStatus: 'owner-reviewed', authorship: { createdBy: 'import', method: 'ext', reviewedBy: 'owner' } });
+    fill(ui, { id: 'card-b', title: 'Card B', authorshipCreatedBy: 'agent' });
+    ui.save();
+    // Load card-a, then change id to brand-new card-c: must NOT inherit card-a's import creator or owner review
+    ui.loadCard('card-a');
+    ui.setField('id', 'card-c');
+    ui.setField('authorshipCreatedBy', 'agent');
+    ui.setField('title', 'Brand new Card C');
+    ui.save();
+    const cardC = workspace.get('card-c');
+    assert.ok(cardC, 'new card-c saved cleanly');
+    assert.equal(cardC.authorship.createdBy, 'agent', 'new card must not inherit stale baseline createdBy');
+    assert.equal(cardC.reviewStatus, 'unreviewed');
+    // Load card-a, then change id to existing card-b: must NOT falsely conflict against card-a's baseline
+    ui.loadCard('card-a');
+    ui.setField('id', 'card-b');
+    ui.setField('title', 'Card B updated directly');
+    ui.save();
+    assert.equal(workspace.get('card-b').title, 'Card B updated directly');
+    assert.doesNotMatch($('draft-status').textContent, /conflict/i);
+    ui.dispose();
+  } finally { globalThis.document = original; }
+});

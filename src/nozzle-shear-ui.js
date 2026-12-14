@@ -11,17 +11,20 @@ export function createNozzleShearUI({ elements: $, onStateChange = () => {} }) {
   const svgNode = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v)); return e; };
   const listen = (id, event, handler) => { const el = $(id); el.addEventListener(event, handler); listeners.push(() => el.removeEventListener(event, handler)); };
   const catalog = getNozzleShearCatalog();
+  const sourcesById = new Map(catalog.sources.map(s => [s.id, s]));
   const evidence = $('nozzle-evidence');
   if (evidence) {
+    evidence.replaceChildren();
     for (const c of catalog.claims) {
+      const source = sourcesById.get(c.sourceId) ?? catalog.sources[0];
       const li = document.createElement('li');
       const q = document.createElement('blockquote'); q.textContent = c.verbatimQuote;
       const meta = document.createElement('small');
-      meta.textContent = `${c.statement} — ${c.locator} · ${c.basis === 'secondhand-restatement' ? 'secondhand restatement' : 'primary text'}, agent-source-reading · ${catalog.sources[0].journalYear}, doi:${catalog.sources[0].doi}`;
+      meta.textContent = `${c.statement} — ${c.locator} · ${c.basis === 'secondhand-restatement' ? 'secondhand restatement' : 'primary text'}, agent-source-reading · ${source.journalYear}, doi:${source.doi}`;
       li.append(q, meta); evidence.append(li);
     }
   }
-  function proposeFromInputs() {
+  function proposeFromInputs(revertOnError = false) {
     if (disposed) return;
     try {
       const viscosityMode = $('nozzle-viscosity-mode').value;
@@ -34,28 +37,45 @@ export function createNozzleShearUI({ elements: $, onStateChange = () => {} }) {
       state = { settings: next, parameterOrigin: viscosityMode === 'cited-cellink-fit' ? 'cited-fit-application' : 'hypothetical-controls' };
       $('nozzle-status').textContent = 'Design inputs updated. Reference calculation only — not a protocol, a print setting or a viability prediction.';
       render(); onStateChange();
-    } catch (error) { $('nozzle-status').textContent = `Previous inputs retained. ${error.message}`; }
+    } catch (error) {
+      $('nozzle-status').textContent = `Previous inputs retained. ${error.message}`;
+      if (revertOnError) render();
+    }
   }
   const LOG_MIN = 1, LOG_MAX = 20000;
-  const xOf = pa => 34 + (Math.log10(Math.max(pa, LOG_MIN)) - Math.log10(LOG_MIN)) / (Math.log10(LOG_MAX) - Math.log10(LOG_MIN)) * 330;
+  const BAR_X = 28, BAR_W = 404;
+  const xOf = pa => BAR_X + (Math.log10(Math.max(pa, LOG_MIN)) - Math.log10(LOG_MIN)) / (Math.log10(LOG_MAX) - Math.log10(LOG_MIN)) * BAR_W;
   function drawChart(result) {
     const svg = $('nozzle-chart');
     if (!svg) return;
+    svg.setAttribute('viewBox', '0 0 460 132');
     svg.replaceChildren();
-    svg.append(svgNode('rect', { x: 34, y: 18, width: 330, height: 44, fill: '#eef4f2' }));
-    svg.append(svgNode('rect', { x: xOf(455.43), y: 18, width: xOf(5000) - xOf(455.43), height: 44, fill: '#d8ece5' }));
-    svg.append(svgNode('rect', { x: xOf(5000), y: 18, width: xOf(10000) - xOf(5000), height: 44, fill: '#f3e2c0' }));
-    svg.append(svgNode('rect', { x: xOf(10000), y: 18, width: 34 + 330 - xOf(10000), height: 44, fill: '#ecc7c0' }));
-    for (const [value, label] of [[30, '30'], [160, '160'], [455.43, '455'], [5000, '5 kPa'], [10000, '10 kPa']]) {
-      const line = svgNode('line', { x1: xOf(value), x2: xOf(value), y1: 18, y2: 62, stroke: '#35544e', 'stroke-dasharray': '2 3', 'stroke-width': 1 });
+    svg.append(svgNode('rect', { x: BAR_X, y: 16, width: BAR_W, height: 42, fill: '#eef4f2' }));
+    svg.append(svgNode('rect', { x: xOf(455.43), y: 16, width: xOf(5000) - xOf(455.43), height: 42, fill: '#d8ece5' }));
+    svg.append(svgNode('rect', { x: xOf(5000), y: 16, width: xOf(10000) - xOf(5000), height: 42, fill: '#f3e2c0' }));
+    svg.append(svgNode('rect', { x: xOf(10000), y: 16, width: BAR_X + BAR_W - xOf(10000), height: 42, fill: '#ecc7c0' }));
+    for (const [value, label, anchor, dx] of [
+      [30, '30', 'middle', 0],
+      [160, '160', 'middle', 0],
+      [455.43, '455', 'middle', 0],
+      [5000, '5 kPa', 'end', -3],
+      [10000, '10 kPa', 'start', 3],
+    ]) {
+      const tx = xOf(value);
+      const line = svgNode('line', { x1: tx, x2: tx, y1: 16, y2: 58, stroke: '#35544e', 'stroke-dasharray': '2 3', 'stroke-width': 1 });
       svg.append(line);
-      const text = svgNode('text', { x: xOf(value), y: 76, 'font-size': 10, fill: 'currentColor', 'text-anchor': 'middle' }); text.textContent = label; svg.append(text);
+      const text = svgNode('text', { x: tx + dx, y: 74, 'font-size': 10, fill: 'currentColor', 'text-anchor': anchor }); text.textContent = label; svg.append(text);
     }
     const tau = Math.min(Math.max(result.wallShearStressPa, LOG_MIN), LOG_MAX);
-    svg.append(svgNode('circle', { cx: xOf(tau), cy: 40, r: 6, fill: '#267b72', stroke: '#0f2b27' }));
-    const label = svgNode('text', { x: 34, y: 104, 'font-size': 12, fill: 'currentColor' });
-    label.textContent = `tau_w = ${result.wallShearStressPa.toFixed(1)} Pa · band: ${result.band.replace(/-/g, ' ')} · ${result.laminarAssumptionHolds ? 'laminar assumption holds (Re ' + result.reynoldsNumber.toFixed(1) + ')' : 'LAMINAR ASSUMPTION BROKEN (Re ' + result.reynoldsNumber.toFixed(0) + ')'}`;
-    svg.append(label);
+    svg.append(svgNode('circle', { cx: xOf(tau), cy: 37, r: 6, fill: '#267b72', stroke: '#0f2b27' }));
+    const summaryPrimary = svgNode('text', { x: BAR_X, y: 102, 'font-size': 11, fill: 'currentColor' });
+    summaryPrimary.textContent = `tau_w = ${result.wallShearStressPa.toFixed(1)} Pa · band: ${result.band.replace(/-/g, ' ')}`;
+    svg.append(summaryPrimary);
+    const summarySecondary = svgNode('text', { x: BAR_X, y: 119, 'font-size': 10, fill: 'currentColor' });
+    summarySecondary.textContent = result.laminarAssumptionHolds
+      ? `laminar assumption holds (Re ${result.reynoldsNumber.toFixed(1)})`
+      : `LAMINAR ASSUMPTION BROKEN (Re ${result.reynoldsNumber.toFixed(0)})`;
+    svg.append(summarySecondary);
     svg.setAttribute('aria-label', `Log-scale wall shear chart. Computed ${result.wallShearStressPa.toFixed(1)} pascals against cited context: 30, 160 and 455.43 pascals of reported simulation values, and restated in-vitro context bands below 5 kilopascals, 5 to 10 kilopascals, above 10 kilopascals. Idealized reference, not a safety verdict.`);
   }
   function render() {
@@ -77,10 +97,26 @@ export function createNozzleShearUI({ elements: $, onStateChange = () => {} }) {
     $('nozzle-values').replaceChildren(...rows.map(([k, v]) => { const tr = document.createElement('tr'); const a = document.createElement('th'); a.textContent = k; const b = document.createElement('td'); b.textContent = v; tr.append(a, b); return tr; }));
     drawChart(result);
   }
-  listen('nozzle-diameter', 'input', proposeFromInputs);
-  listen('nozzle-flow', 'input', proposeFromInputs);
-  listen('nozzle-viscosity-mode', 'change', proposeFromInputs);
-  listen('nozzle-viscosity', 'input', proposeFromInputs);
+  function inputsMatchState() {
+    return String($('nozzle-diameter').value) === String(state.settings.diameterUm)
+      && String($('nozzle-flow').value) === String(state.settings.flowMm3PerS)
+      && String($('nozzle-viscosity-mode').value) === state.settings.viscosityMode
+      && String($('nozzle-viscosity').value) === String(state.settings.viscosityPas);
+  }
+  function handleBlur() {
+    if (disposed || inputsMatchState()) return;
+    proposeFromInputs(true);
+  }
+  listen('nozzle-diameter', 'input', () => proposeFromInputs(false));
+  listen('nozzle-diameter', 'change', () => proposeFromInputs(true));
+  listen('nozzle-diameter', 'blur', handleBlur);
+  listen('nozzle-flow', 'input', () => proposeFromInputs(false));
+  listen('nozzle-flow', 'change', () => proposeFromInputs(true));
+  listen('nozzle-flow', 'blur', handleBlur);
+  listen('nozzle-viscosity-mode', 'change', () => proposeFromInputs(true));
+  listen('nozzle-viscosity', 'input', () => proposeFromInputs(false));
+  listen('nozzle-viscosity', 'change', () => proposeFromInputs(true));
+  listen('nozzle-viscosity', 'blur', handleBlur);
   render();
   return {
     render,
@@ -88,7 +124,7 @@ export function createNozzleShearUI({ elements: $, onStateChange = () => {} }) {
     setState(next) {
       if (disposed) throw new Error('Nozzle shear UI disposed');
       const settings = validateNozzleShearSettings(next.settings);
-      const parameterOrigin = next.parameterOrigin === (settings.viscosityMode === 'cited-cellink-fit' ? 'cited-fit-application' : 'hypothetical-controls') ? next.parameterOrigin : (settings.viscosityMode === 'cited-cellink-fit' ? 'cited-fit-application' : 'hypothetical-controls');
+      const parameterOrigin = settings.viscosityMode === 'cited-cellink-fit' ? 'cited-fit-application' : 'hypothetical-controls';
       state = { settings, parameterOrigin };
       render();
     },

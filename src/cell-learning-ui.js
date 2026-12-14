@@ -20,15 +20,15 @@ export function createCellLearningUI({ elements: $, onStateChange = () => {} }) 
   const catalog = getEvidenceCatalog();
   const select = $('learning-cell');
   select.replaceChildren(...CELL_TYPE_IDS.map(id => { const option = element('option', getCellProfile(id).label); option.value = id; return option; }));
-  const researchUI = createRepairResearchUI({ elements: $, onSelectionChange: patch => propose(patch), onComparisonChange: comparison => propose({ planningComparison: comparison }) });
+  const researchUI = createRepairResearchUI({ elements: $, onSelectionChange: patch => propose(patch, 'research-status'), onComparisonChange: comparison => propose({ planningComparison: comparison }, 'comparison-status') });
   const recipesUI = createMethodRecipesUI({ elements: $ });
-  const expansionUI = createExpansionTheoryUI({ elements: $, onStateChange: patch => propose(patch) });
-  const longevityUI = createLongevityTheoryUI({ elements: $, onStateChange: patch => propose(patch) });
-  const applicationsUI = createApplicationsUI({ elements: $, onStateChange: patch => propose(patch) });
-  const programUI = createResearchProgramUI({ elements: $, onStateChange: patch => propose(patch) });
-  const hardwareUI = createHardwareCostsUI({ elements: $, onStateChange: patch => propose(patch) });
-  const atlasUI = createTissueAtlasUI({ elements: $, onStateChange: patch => propose(patch) });
-  const genomeUI = createGenomeRestoreUI({ elements: $, onStateChange: patch => propose(patch) });
+  const expansionUI = createExpansionTheoryUI({ elements: $, onStateChange: patch => propose(patch, 'expansion-status') });
+  const longevityUI = createLongevityTheoryUI({ elements: $, onStateChange: patch => propose(patch, 'longevity-status') });
+  const applicationsUI = createApplicationsUI({ elements: $, onStateChange: patch => propose(patch, 'applications-status') });
+  const programUI = createResearchProgramUI({ elements: $, onStateChange: patch => propose(patch, 'program-status') });
+  const hardwareUI = createHardwareCostsUI({ elements: $, onStateChange: patch => propose(patch, 'hardware-cost-status') });
+  const atlasUI = createTissueAtlasUI({ elements: $, onStateChange: patch => propose(patch, 'atlas-status') });
+  const genomeUI = createGenomeRestoreUI({ elements: $, onStateChange: patch => propose(patch, 'genome-restore-status') });
   function render() {
     const p = getCellProfile(state.selectedCellType), result = evaluateRelativeDivision(state.division);
     select.value = p.id;
@@ -61,25 +61,37 @@ export function createCellLearningUI({ elements: $, onStateChange = () => {} }) 
     genomeUI.render(state);
   }
   function listen(id, event, handler) { const el = $(id); el.addEventListener(event, handler); listeners.push(() => el.removeEventListener(event, handler)); }
-  function propose(patch) {
-    if (disposed) return;
+  function propose(patch, statusId = 'learning-status') {
+    if (disposed) return { ok: false, error: 'Learning controller disposed' };
     try {
       state = validateLearningState({ ...state, ...patch });
       $('learning-status').textContent = 'Independent learning inputs updated. No laboratory action, treatment or safety assessment.';
       render(); onStateChange();
-    } catch (error) { render(); $('learning-status').textContent = `Previous inputs retained. ${error.message}`; }
+      return { ok: true };
+    } catch (error) {
+      const message = `Previous inputs retained. ${error.message}`;
+      render();
+      $('learning-status').textContent = message;
+      if (statusId && statusId !== 'learning-status' && $(statusId)) $(statusId).textContent = message;
+      return { ok: false, error: error.message };
+    }
   }
-  function update() {
+  function update(sourceId) {
     if (disposed) return;
     try {
       const optional = id => $(id).value.trim() === '' ? null : Number($(id).value);
       state = validateLearningState({ ...state, division: { ...state.division, doublings: Number($('learning-doublings').value), hypotheticalDoublingHours: optional('learning-hours') }, researchHorizonYears: optional('learning-horizon') });
       $('learning-status').textContent = 'Independent learning inputs updated. No laboratory action, treatment or safety assessment.';
       render(); onStateChange();
-    } catch (error) { render(); $('learning-status').textContent = `Previous inputs retained. ${error.message}`; }
+    } catch (error) {
+      const message = `Previous inputs retained. ${error.message}`;
+      render();
+      $('learning-status').textContent = message;
+      if (sourceId === 'learning-horizon' && $('learning-horizon-status')) $('learning-horizon-status').textContent = message;
+    }
   }
   listen('learning-cell', 'change', () => propose({ selectedCellType: select.value, selectedCellSystemId: defaultCellSystemId(select.value), selectedMethodId: null }));
-  for (const id of ['learning-doublings', 'learning-hours', 'learning-horizon']) listen(id, 'change', update);
+  for (const id of ['learning-doublings', 'learning-hours', 'learning-horizon']) listen(id, 'change', () => update(id));
   const organ = getOrganResearchSummary();
   $('organ-barriers').replaceChildren(element('p', organ.notice));
   for (const b of organ.barriers) { const card = document.createElement('article'); card.append(element('h3', b.label), element('p', b.missingEvidence.join(' ')), element('small', `Not modeled · depends on: ${b.dependencyIds.join(', ') || 'independent evidence'}. Dependency map is an authored teaching organization, not a proven fabrication order.`)); $('organ-barriers').append(card); }

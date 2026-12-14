@@ -21,6 +21,7 @@ export function createResearchProgramUI({ elements: $, onStateChange }) {
     return li;
   }
   const box = $('program-nodes');
+  box.replaceChildren();
   for (const n of getProgramNodes()) {
     const card = document.createElement('article');
     const label = document.createElement('label');
@@ -38,8 +39,9 @@ export function createResearchProgramUI({ elements: $, onStateChange }) {
   function proposeFromInputs() {
     if (disposed) return;
     const selectedNodeIds = [...checkboxes.entries()].filter(([, cb]) => cb.checked).map(([id]) => id);
-    $('program-status').textContent = 'Simulation program inputs proposed. Study-planning hypothesis only — no funding, protocol, treatment or safety assessment.';
-    onStateChange({ researchProgram: { selectedNodeIds } });
+    const outcome = onStateChange({ researchProgram: { selectedNodeIds } });
+    if (outcome?.ok === false) $('program-status').textContent = `Previous inputs retained. ${outcome.error}`;
+    else $('program-status').textContent = 'Simulation program inputs updated. Study-planning hypothesis only — no funding, protocol, treatment or safety assessment.';
   }
   function formatResult(r) {
     const lines = [];

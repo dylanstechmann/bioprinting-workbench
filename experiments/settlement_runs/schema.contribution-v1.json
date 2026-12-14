@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/dylanstechmann/bioprinting-workbench/experiments/settlement_runs/schema.contribution-v1.json",
+  "title": "Settlement Sim Contribution Bundle v1 (Bioprinting Workbench)",
+  "description": "Opt-in simulation-only run and direction promotion envelope for bioprinting-workbench intake.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "contribution_id",
+    "created_at",
+    "save_id",
+    "sim_sha",
+    "repo_sha",
+    "author",
+    "direction",
+    "metrics",
+    "notes",
+    "simulation_only",
+    "physical_operation_authorized",
+    "manufacturing_release",
+    "human_review_required"
+  ],
+  "properties": {
+    "schema": {
+      "const": "settlement-sim/contribution/1"
+    },
+    "contribution_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,95}$"
+    },
+    "created_at": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    },
+    "save_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "sim_sha": {
+      "type": "string",
+      "pattern": "^(?!0{40}$)[0-9a-f]{40}$"
+    },
+    "repo_sha": {
+      "type": "string",
+      "pattern": "^(?!0{40}$)[0-9a-f]{40}$"
+    },
+    "author": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "handle",
+        "mode"
+      ],
+      "properties": {
+        "handle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "single_user",
+            "external_contributor"
+          ]
+        }
+      }
+    },
+    "direction": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "extrusion_parameter_sweep",
+            "scaffold_hypothesis",
+            "vascular_skin_trade",
+            "virtual_cell_exchange"
+          ]
+        },
+        {
+          "type": "object",
+          "minProperties": 1
+        }
+      ]
+    },
+    "metrics": {
+      "type": "object",
+      "minProperties": 1,
+      "properties": {
+        "claimsTissueViability": {
+          "const": false
+        },
+        "claimsPrintability": {
+          "const": false
+        },
+        "biologicalMaterialPresent": {
+          "const": false
+        },
+        "clinicalOrSurgicalRelease": {
+          "const": false
+        },
+        "publicationReviewStatus": {
+          "const": "not-approved"
+        }
+      }
+    },
+    "notes": {
+      "type": "string",
+      "maxLength": 4096
+    },
+    "simulation_only": {
+      "const": true
+    },
+    "physical_operation_authorized": {
+      "const": false
+    },
+    "manufacturing_release": {
+      "const": false
+    },
+    "human_review_required": {
+      "const": true
+    }
+  }
+}

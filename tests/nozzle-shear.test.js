@@ -6,6 +6,7 @@ import {
   CITED_CFD_MAX_PA, LOW_BAND_PA, HIGH_BAND_PA,
   evaluateNozzleShear, validateNozzleShearSettings, getNozzleShearCatalog, validateNozzleShearCatalog,
 } from '../src/nozzle-shear.js';
+import { createNozzleShearUI } from '../src/nozzle-shear-ui.js';
 
 const pa = (d, q, mode = 'hypothetical-constant', mu = 1) => evaluateNozzleShear({ diameterUm: d, flowMm3PerS: q, viscosityMode: mode, viscosityPas: mu }).wallShearStressPa;
 
@@ -109,4 +110,72 @@ test('the catalog rejects forged, upgraded or under-limited entries', () => {
     c => { c.sources[0].fullTextUrl = 'ftp://example'; },
     c => { c.claims.push(structuredClone(c.claims[0])); },
   ]) { const raw = structuredClone(base); mutate(raw); assert.throws(() => validateNozzleShearCatalog(raw)); }
+});
+
+test('nozzle-shear UI reverts invalid inputs on change/blur, renders two-line chart summary, and avoids mount duplication', () => {
+  const prevDoc = globalThis.document;
+  const makeEl = (tag = 'div') => {
+    const handlers = new Map();
+    const el = {
+      tag, value: '', disabled: false, textContent: '', children: [], attrs: {},
+      addEventListener(type, fn) { if (!handlers.has(type)) handlers.set(type, new Set()); handlers.get(type).add(fn); },
+      removeEventListener(type, fn) { handlers.get(type)?.delete(fn); },
+      dispatch(type) { for (const fn of [...(handlers.get(type) ?? [])]) fn({ target: el }); },
+      listenerCount(type) { return handlers.get(type)?.size ?? 0; },
+      append(...nodes) { this.children.push(...nodes); },
+      replaceChildren(...nodes) { this.children = [...nodes]; },
+      setAttribute(k, v) { this.attrs[k] = String(v); },
+    };
+    return el;
+  };
+  globalThis.document = { createElement: tag => makeEl(tag), createElementNS: (_ns, tag) => makeEl(tag) };
+  try {
+    const els = new Map([
+      'nozzle-diameter', 'nozzle-flow', 'nozzle-viscosity-mode', 'nozzle-viscosity',
+      'nozzle-status', 'nozzle-values', 'nozzle-chart', 'nozzle-evidence',
+    ].map(id => [id, makeEl()]));
+    let changes = 0;
+    const ui1 = createNozzleShearUI({ elements: id => els.get(id), onStateChange: () => { changes += 1; } });
+    assert.equal(els.get('nozzle-chart').attrs.viewBox, '0 0 460 132');
+    const summaryTexts = els.get('nozzle-chart').children.filter(n => n.tag === 'text' && (n.attrs.y === '102' || n.attrs.y === '119'));
+    assert.equal(summaryTexts.length, 2, 'chart summary should split across two rows (y=102 and y=119)');
+    assert.equal(els.get('nozzle-evidence').children.length, getNozzleShearCatalog().claims.length);
+
+    // Focus/blur without editing must neither overwrite status nor fire onStateChange.
+    els.get('nozzle-diameter').dispatch('blur');
+    assert.equal(els.get('nozzle-status').textContent, '');
+    assert.equal(changes, 0);
+
+    // Invalid intermediate value during input keeps raw input text while reporting error.
+    els.get('nozzle-diameter').value = '5';
+    els.get('nozzle-diameter').dispatch('input');
+    assert.equal(els.get('nozzle-diameter').value, '5');
+    assert.match(els.get('nozzle-status').textContent, /Previous inputs retained/);
+
+    // Browser fires change then blur: change reverts input and keeps error; blur must NOT wipe the error.
+    els.get('nozzle-diameter').dispatch('change');
+    assert.equal(Number(els.get('nozzle-diameter').value), NOZZLE_SHEAR_DEFAULTS.diameterUm);
+    assert.match(els.get('nozzle-status').textContent, /Previous inputs retained/);
+    els.get('nozzle-diameter').dispatch('blur');
+    assert.match(els.get('nozzle-status').textContent, /Previous inputs retained/, 'blur after change must preserve error message');
+    assert.equal(changes, 0);
+
+    // Blur alone (without change) still reverts invalid input and reports error.
+    els.get('nozzle-diameter').value = '5';
+    els.get('nozzle-diameter').dispatch('blur');
+    assert.equal(Number(els.get('nozzle-diameter').value), NOZZLE_SHEAR_DEFAULTS.diameterUm);
+    assert.match(els.get('nozzle-status').textContent, /Previous inputs retained/);
+
+    ui1.dispose();
+    assert.equal(els.get('nozzle-diameter').listenerCount('input'), 0);
+    assert.equal(els.get('nozzle-diameter').listenerCount('change'), 0);
+    assert.equal(els.get('nozzle-diameter').listenerCount('blur'), 0);
+
+    // Re-mounting onto existing DOM must not duplicate evidence items.
+    const ui2 = createNozzleShearUI({ elements: id => els.get(id) });
+    assert.equal(els.get('nozzle-evidence').children.length, getNozzleShearCatalog().claims.length);
+    ui2.dispose();
+  } finally {
+    globalThis.document = prevDoc;
+  }
 });

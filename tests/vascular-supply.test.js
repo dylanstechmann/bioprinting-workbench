@@ -5,6 +5,7 @@ import {
   VASCULAR_SUPPLY_SCHEMA, evaluateVascularSupply, defaultVascularSupply,
   validateVascularSupplySettings, validateVascularSupplyRecord, getVascularSupplyCatalog, validateVascularSupplyCatalog,
 } from '../src/vascular-supply.js';
+import { createVascularSupplyUI } from '../src/vascular-supply-ui.js';
 
 test('the planar identity is exact and the Krogh boundary conditions hold numerically', () => {
   const s = { diffusivityD_m2PerS: 1e-9, consumptionM_molPerM3S: 1e-2, inletC0_molPerM3: 0.13, channelRadiusUm: 100 };
@@ -97,4 +98,56 @@ test('forged catalogs are rejected: bands, topics, sources, basis', () => {
     c => { c.claims[1].id = c.claims[0].id; },
     c => { c.sources[0].doi = 'not-a-doi'; },
   ]) { const raw = structuredClone(base); mutate(raw); assert.throws(() => validateVascularSupplyCatalog(raw)); }
+});
+
+test('vascular-supply UI builds evidence once without duplication and detaches listeners on dispose', () => {
+  const prevDoc = globalThis.document;
+  const makeEl = (tag = 'div') => {
+    const handlers = new Map();
+    const el = {
+      tag, value: '', textContent: '', children: [], attrs: {}, replaceCount: 0,
+      addEventListener(type, fn) { if (!handlers.has(type)) handlers.set(type, new Set()); handlers.get(type).add(fn); },
+      removeEventListener(type, fn) { handlers.get(type)?.delete(fn); },
+      dispatch(type) { for (const fn of [...(handlers.get(type) ?? [])]) fn({ target: el }); },
+      listenerCount(type) { return handlers.get(type)?.size ?? 0; },
+      append(...nodes) { this.children.push(...nodes); },
+      replaceChildren(...nodes) { this.replaceCount += 1; this.children = [...nodes]; },
+      setAttribute(k, v) { this.attrs[k] = String(v); },
+    };
+    return el;
+  };
+  globalThis.document = { createElement: tag => makeEl(tag), createElementNS: (_ns, tag) => makeEl(tag) };
+  try {
+    const els = new Map([
+      'vascular-diffusivity', 'vascular-consumption', 'vascular-inlet', 'vascular-radius',
+      'vascular-status', 'vascular-values', 'vascular-chart', 'vascular-evidence',
+    ].map(id => [id, makeEl()]));
+    let changes = 0;
+    const ui1 = createVascularSupplyUI({ elements: id => els.get(id), onStateChange: () => { changes += 1; } });
+    const expectedClaims = getVascularSupplyCatalog().claims.length;
+    assert.equal(els.get('vascular-evidence').children.length, expectedClaims);
+    assert.equal(els.get('vascular-evidence').replaceCount, 1);
+
+    els.get('vascular-radius').value = '120';
+    els.get('vascular-radius').dispatch('change');
+    assert.equal(changes, 1);
+    assert.equal(ui1.getState().settings.channelRadiusUm, 120);
+    assert.equal(els.get('vascular-evidence').replaceCount, 1, 'static evidence list should not rebuild on every input change');
+
+    ui1.dispose();
+    for (const id of ['vascular-diffusivity', 'vascular-consumption', 'vascular-inlet', 'vascular-radius']) {
+      assert.equal(els.get(id).listenerCount('change'), 0, `${id} change listener should detach on dispose`);
+    }
+    els.get('vascular-radius').value = '150';
+    els.get('vascular-radius').dispatch('change');
+    assert.equal(changes, 1);
+    assert.equal(ui1.getState().settings.channelRadiusUm, 120);
+
+    // Re-mounting onto the same evidence node must not duplicate items.
+    const ui2 = createVascularSupplyUI({ elements: id => els.get(id) });
+    assert.equal(els.get('vascular-evidence').children.length, expectedClaims);
+    ui2.dispose();
+  } finally {
+    globalThis.document = prevDoc;
+  }
 });

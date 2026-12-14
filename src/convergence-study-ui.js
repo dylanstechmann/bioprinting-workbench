@@ -9,7 +9,7 @@ export function createConvergenceStudyUI({ elements: $, getSettings, clientFacto
   let client = null, generation = 0, disposed = false, lastResult = null, studyCounter = 0;
   const MAX_STUDY_HISTORY = 20;
   const history = [];
-  const downloadUrls = [];
+  let activeDownloadUrl = null;
   const runButton = $('convergence-run'), cancelButton = $('convergence-cancel');
   const status = $('convergence-status'), output = $('convergence-results');
   function renderHistory() {
@@ -38,6 +38,7 @@ export function createConvergenceStudyUI({ elements: $, getSettings, clientFacto
   }
   const historySelect = $('convergence-history');
   const onHistoryChange = () => {
+    if (disposed) return;
     const selected = history.find(entry => entry.id === historySelect.value);
     if (!selected) return;
     renderStudy(selected.artifact);
@@ -83,14 +84,15 @@ export function createConvergenceStudyUI({ elements: $, getSettings, clientFacto
       if (!disposed && operation === generation) stop();
     }
   }
-  const cancel = () => stop('Study cancelled. Its worker was terminated; no result was applied.');
+  const cancel = () => { if (!disposed) stop('Study cancelled. Its worker was terminated; no result was applied.'); };
   const download = () => {
     if (disposed) return;
     const selected = history.find(entry => entry.id === $('convergence-history').value) ?? history[history.length - 1];
     if (!selected) { status.textContent = 'No completed study to download yet.'; return; }
     const text = `${JSON.stringify(selected.artifact, null, 2)}\n`;
+    if (activeDownloadUrl) URL.revokeObjectURL(activeDownloadUrl);
     const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-    downloadUrls.push(url);
+    activeDownloadUrl = url;
     const anchor = document.createElement('a');
     anchor.href = url;
     anchor.download = `convergence-study-${selected.id.replace(/\s+/g, '-')}.json`;
@@ -109,8 +111,7 @@ export function createConvergenceStudyUI({ elements: $, getSettings, clientFacto
       if (disposed) return;
       disposed = true;
       stop();
-      for (const url of downloadUrls) URL.revokeObjectURL(url);
-      downloadUrls.length = 0;
+      if (activeDownloadUrl) { URL.revokeObjectURL(activeDownloadUrl); activeDownloadUrl = null; }
       history.length = 0;
       runButton.removeEventListener('click', run);
       cancelButton.removeEventListener('click', cancel);

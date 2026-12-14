@@ -11,8 +11,8 @@ The five equipment GLBs recorded in `assets/manifest.json` (`bioprinter`, `incub
 | `bioprinter` | `assets/bioprinter.glb` | `R0` | `non_printable_illustrative_artwork` | `arbitrary_illustrative_scene_units` | `false` | `false` |
 | `incubator` | `assets/incubator.glb` | `R0` | `non_printable_illustrative_artwork` | `arbitrary_illustrative_scene_units` | `false` | `false` |
 | `microscope` | `assets/microscope.glb` | `R0` | `non_printable_illustrative_artwork` | `arbitrary_illustrative_scene_units` | `false` | `false` |
-| `perfusion-chamber` | `assets/perfusion-chamber.glb` | `R0` | `non_printable_illustrative_artwork` | `arbitrary_illustrative_scene_units` | `false` | `false` |
-| `perfusion-pump` | `assets/perfusion-pump.glb` | `R0` | `non_printable_illustrative_artwork` | `arbitrary_illustrative_scene_units` | `false` | `false` |
+| `perfusion-chamber` | `assets/perfusion_chamber.glb` | `R0` | `non_printable_illustrative_artwork` | `arbitrary_illustrative_scene_units` | `false` | `false` |
+| `perfusion-pump` | `assets/perfusion_pump.glb` | `R0` | `non_printable_illustrative_artwork` | `arbitrary_illustrative_scene_units` | `false` | `false` |
 
 Across the R0–R5 readiness ladder:
 - **R0 (Visual Asset Only):** Illustrative browser artwork in arbitrary scene units. Not printable and not hardware-validated.

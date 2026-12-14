@@ -4,10 +4,16 @@ import { defaultScientificViewState, validateScientificViewState, reduceScientif
 import { getOverlayDefinitions } from './scientific-overlays.js';
 import { presentationSpec } from './scientific-views.js';
 
-export function createScientificViewUI({ elements: $, onStateChange = () => {}, getRuns = () => ({}) }) {
+export function createScientificViewUI({ elements: $, onStateChange = () => {} }) {
   let state = defaultScientificViewState();
+  let disposed = false;
   const listeners = [];
+  const overlayListeners = [];
   const on = (target, name, fn) => { target.addEventListener(name, fn); listeners.push([target, name, fn]); };
+  const clearOverlayListeners = () => {
+    for (const [target, name, fn] of overlayListeners) target.removeEventListener?.(name, fn);
+    overlayListeners.length = 0;
+  };
   function emit() { onStateChange(validateScientificViewState(state)); }
   function renderNotice() {
     $('presentation-notice').textContent = presentationSpec(state.scale).notice;
@@ -30,6 +36,7 @@ export function createScientificViewUI({ elements: $, onStateChange = () => {}, 
     }
   }
   function buildOverlayControls() {
+    clearOverlayListeners();
     const container = $('presentation-overlay-list');
     container.replaceChildren();
     for (const definition of getOverlayDefinitions()) {
@@ -37,7 +44,8 @@ export function createScientificViewUI({ elements: $, onStateChange = () => {}, 
       const input = document.createElement('input');
       input.type = 'checkbox';
       input.checked = state.overlayIds.includes(definition.id);
-      input.addEventListener('change', () => {
+      const handleToggle = () => {
+        if (disposed) return;
         try {
           state = reduceScientificViewState(state, { type: 'toggleOverlay', id: definition.id });
           renderLegend(); emit();
@@ -45,13 +53,15 @@ export function createScientificViewUI({ elements: $, onStateChange = () => {}, 
           input.checked = state.overlayIds.includes(definition.id);
           $('presentation-selection').textContent = error.message;
         }
-      });
-      listeners.push([input, 'change', null]);
+      };
+      input.addEventListener('change', handleToggle);
+      overlayListeners.push([input, 'change', handleToggle]);
       label.append(input, document.createTextNode ? document.createTextNode(` ${definition.id}`) : ` ${definition.id}`);
       container.append(label);
     }
   }
   on($('presentation-scale'), 'change', () => {
+    if (disposed) return;
     try {
       state = reduceScientificViewState(state, { type: 'setScale', scale: $('presentation-scale').value });
       renderNotice(); emit();
@@ -61,6 +71,7 @@ export function createScientificViewUI({ elements: $, onStateChange = () => {}, 
     }
   });
   on($('presentation-representation'), 'change', () => {
+    if (disposed) return;
     try {
       state = reduceScientificViewState(state, { type: 'setRepresentation', representation: $('presentation-representation').value });
       emit();
@@ -70,6 +81,7 @@ export function createScientificViewUI({ elements: $, onStateChange = () => {}, 
     }
   });
   function updateCutPlane() {
+    if (disposed) return;
     try {
       const axis = $('presentation-cut-axis').value;
       const fraction = Number($('presentation-cut-fraction').value);
@@ -85,6 +97,7 @@ export function createScientificViewUI({ elements: $, onStateChange = () => {}, 
   on($('presentation-cut-axis'), 'change', updateCutPlane);
   on($('presentation-cut-fraction'), 'input', updateCutPlane);
   on($('presentation-motion'), 'change', () => {
+    if (disposed) return;
     try {
       state = reduceScientificViewState(state, { type: 'setMotion', motion: $('presentation-motion').value });
       emit();
@@ -96,10 +109,10 @@ export function createScientificViewUI({ elements: $, onStateChange = () => {}, 
   buildOverlayControls();
   renderNotice();
   renderLegend();
-  void getRuns;
   return {
     getState: () => validateScientificViewState(state),
     setState(next) {
+      if (disposed) return;
       state = validateScientificViewState(next);
       $('presentation-scale').value = state.scale;
       $('presentation-representation').value = state.representation;
@@ -111,7 +124,10 @@ export function createScientificViewUI({ elements: $, onStateChange = () => {}, 
       renderLegend();
     },
     dispose() {
-      for (const [target, name, fn] of listeners) if (fn) target.removeEventListener(name, fn);
+      if (disposed) return;
+      disposed = true;
+      clearOverlayListeners();
+      for (const [target, name, fn] of listeners) target.removeEventListener?.(name, fn);
       listeners.length = 0;
     },
   };

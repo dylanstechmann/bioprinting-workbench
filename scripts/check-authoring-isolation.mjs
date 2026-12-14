@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /** Static verification that the Blender authoring scripts keep their safety invariants: owned-scene generation only, refusal paths intact, no unguarded scene removal or .blend saves, node-name prefix discipline. This is a static companion to the live-in-Blender isolation test, which remains separately not-run. */
-export const AUTHOR_FILES = ['author_bioprinter.py', 'author_incubator.py', 'author_microscope.py', 'author_perfusion_chamber.py'];
-export const PREFIXES = { author_bioprinter: 'Printer_', author_incubator: 'Incubator_', author_microscope: 'Microscope_', author_perfusion_chamber: 'Chamber_' };
+export const AUTHOR_FILES = ['author_bioprinter.py', 'author_incubator.py', 'author_microscope.py', 'author_perfusion_chamber.py', 'author_perfusion_pump.py'];
+export const PREFIXES = { author_bioprinter: 'Printer_', author_incubator: 'Incubator_', author_microscope: 'Microscope_', author_perfusion_chamber: 'Chamber_', author_perfusion_pump: 'Pump_' };
 export function checkAuthoringIsolation(directory) {
   const assets = join(directory, 'assets');
   const results = [];
@@ -40,8 +41,8 @@ export function checkAuthoringIsolation(directory) {
     summary: `Checked ${results.length} invariants across authoring_common and ${AUTHOR_FILES.length} author scripts: ${failures.length} failure(s). Failures fail the release check.`,
   };
 }
-if (process.argv[1] && process.argv[1].endsWith('check-authoring-isolation.mjs')) {
-  const result = checkAuthoringIsolation(new URL('..', import.meta.url).pathname);
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const result = checkAuthoringIsolation(fileURLToPath(new URL('..', import.meta.url)));
   console.log(JSON.stringify(result, null, 2));
   if (result.failures.length) process.exitCode = 1;
 }

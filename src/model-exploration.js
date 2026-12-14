@@ -39,6 +39,7 @@ export function validateSweepSpec(raw, registry = getDomainModels()) {
     if (!Array.isArray(axis.values) || axis.values.length < 2 || axis.values.length > 10) throw new RangeError('Sweep axes list 2..10 explicit values');
     const values = axis.values.map((value, j) => {
       if (typeof value !== 'number' || !Number.isFinite(value)) throw new RangeError(`sweepSpec.axes[${i}].values[${j}] must be finite`);
+      if (def.type === 'integer' && !Number.isInteger(value)) throw new RangeError(`Sweep value for ${axis.path} must be an integer`);
       if (def.min !== null && value < def.min) throw new RangeError(`Sweep value below the declared minimum for ${axis.path}`);
       if (def.max !== null && value > def.max) throw new RangeError(`Sweep value above the declared maximum for ${axis.path}`);
       if (def.values && !def.values.includes(value)) throw new RangeError(`Sweep value is not in the declared enum for ${axis.path}`);
@@ -161,8 +162,7 @@ export function compareSweepRuns(runA, runB, { idA = 'run-a', idB = 'run-b' } = 
   assertPlain(runA, 'comparison.runA');
   assertPlain(runB, 'comparison.runB');
   if (!runA.spec || !runB.spec || runA.spec.modelId !== runB.spec.modelId) throw new RangeError('Comparison requires runs of the same model');
-  if (JSON.stringify(runA.spec.axes) !== JSON.stringify(runB.spec.axes)
-    || JSON.stringify(runA.spec.baseInputs ?? null) !== JSON.stringify(runB.spec.baseInputs ?? null)) {
+  if (JSON.stringify(runA.spec.axes) !== JSON.stringify(runB.spec.axes)) {
     throw new RangeError('Comparison requires identical axis specs');
   }
   const pointsA = runA.points, pointsB = runB.points;

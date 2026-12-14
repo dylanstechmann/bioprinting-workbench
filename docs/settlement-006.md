@@ -35,7 +35,7 @@ nested object level, trailing LF — byte-identical to Python's
 | Vendored scenario (`settlement-operations-scenario/4`) | `vendored_scenario_v6` | `examples/settlement-006/scenario.json` | 16069 | `ede4fbba0218b1fc2a05c4cf329e0730f952c81094161a45395d13ed16e92ff8` |
 | Vendored contract validator/helpers | `vendored_settlement_006_contract` | `scripts/settlement_006_contract.py` | 96957 | `334ecabac318a5b1de02e80c9c0de48862f680bea3ca8269428d02e5cadc6aca` |
 | Operations contribution (`operations-contribution/4`) | `operations_contribution_v4` | `examples/settlement-006/operations-contribution.json` | 20157 | `21646091b21da90bd5cfd967de0f3eda677fc0d25ccf429b0c4538911bcacf13` |
-| Non-authorizing Owner-S3 worksheet (`owner-s3-adjudication-worksheet/1`) | `owner_s3_worksheet_v1` | `examples/settlement-006/owner-s3-worksheet.json` | 31132 | `03f3e00ed9461f7cc34075f50127b41bb845c790e1f5739acf1fa540df7e8310` |
+| Non-authorizing Owner-S3 worksheet (`owner-s3-adjudication-worksheet/1`) | `owner_s3_worksheet_v1` | `examples/settlement-006/owner-s3-worksheet.json` | 31132 | `98f70d3f4931b1e7cc6aa818d2a1973ce5844d903c19ce4ad144e94f6700bfc0` |
 
 All prior `settlement-001` through `settlement-005` artifacts (`examples/settlement-001/*`
 through `examples/settlement-005/*`, `src/settlement-004.js`, `src/settlement-005.js`,

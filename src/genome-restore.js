@@ -8,7 +8,7 @@ export const GENOME_RESTORE_SCHEMA = 'bioprinting-workbench/genome-restore-evide
 export const GENOME_RESTORE_STEPS = Object.freeze([
   { id: 'digital-backup', label: 'Record the original genome digitally (SSD/HDD)', claimCount: 2 },
   { id: 'organic-reserve', label: 'Keep original cells banked (organic reserve)', claimCount: 3 },
-  { id: 'periodic-write-back', label: 'Fetch stored DNA periodically and write it back', claimCount: 4 },
+  { id: 'periodic-write-back', label: 'Fetch stored DNA periodically and write it back', claimCount: 5 },
   { id: 'edit-directed-differentiation', label: 'Steer differentiation by editing', claimCount: 2 },
 ]);
 export const GENOME_RESTORE_VERDICTS = Object.freeze(['established-practice', 'real-adjacent-research', 'theory-only']);
@@ -82,6 +82,7 @@ export function validateGenomeRestoreCatalog(raw) {
   for (const step of GENOME_RESTORE_STEPS) {
     const stepClaims = raw.claims.filter(c => c.step === step.id);
     if (stepClaims.length < 2) throw new RangeError(`Step ${step.id} needs at least two anchors`);
+    if (stepClaims.length !== step.claimCount) throw new RangeError(`Step ${step.id} claim count (${stepClaims.length}) does not match declared claimCount (${step.claimCount})`);
   }
   if (!raw.claims.some(c => c.step === 'context')) throw new RangeError('Catalog needs its research-context claims');
   return structuredClone(raw);

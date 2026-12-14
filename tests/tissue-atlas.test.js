@@ -77,3 +77,16 @@ test('genome-restore idea is assessed step-by-step with honest verdicts', () => 
   assert.ok(idea.steps.find(s => s.id === 'differentiation-editing').anchorClaimIds.includes('reprogramming-in-vivo-mouse'));
   assert.ok(idea.notices.some(n => n.includes('nothing was performed')));
 });
+
+test('validateTissueTargets validates populated relatedIds against research-program and applications', () => {
+  const targets = getTissueTargets();
+  const validated = validateTissueTargets(targets);
+  assert.equal(validated.find(t => t.id === 'lung-alveoli').relatedIds.programNode, 'vascularized-volume-printing');
+  assert.equal(validated.find(t => t.id === 'facial-deep-collagen').relatedIds.applications, 'skin-wound-printing');
+  const badProgram = structuredClone(targets);
+  badProgram.find(t => t.id === 'lung-alveoli').relatedIds.programNode = 'nonexistent-node';
+  assert.throws(() => validateTissueTargets(badProgram), /programNode/i);
+  const badApp = structuredClone(targets);
+  badApp.find(t => t.id === 'facial-deep-collagen').relatedIds.applications = 'nonexistent-app';
+  assert.throws(() => validateTissueTargets(badApp), /applications/i);
+});

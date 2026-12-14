@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createExpansionTheoryUI } from '../src/acceleration-theory-ui.js';
+import { createCellLearningUI } from '../src/cell-learning-ui.js';
 import { defaultLearningState, validateLearningState } from '../src/cell-division.js';
 
 function harness() {
@@ -57,4 +58,39 @@ test('expansion UI renders mechanisms, keeps the instability lever unselectable 
 test('expansion UI requires its state-change callback', () => {
   const { $ } = harness();
   assert.throws(() => createExpansionTheoryUI({ elements: $ }));
+});
+
+test('unchecking a mechanism with entered parameter clears the parameter cleanly and active card displays validation errors', () => {
+  const { $ } = harness();
+  globalThis.document.createElementNS = globalThis.document.createElement;
+  const learning = createCellLearningUI({ elements: $ });
+  // Check medium-formulation and enter a multiplier
+  $('expansion-mech-medium-formulation').checked = true;
+  $('expansion-mech-medium-formulation').listeners.change();
+  $('expansion-medium').value = '0.9';
+  $('expansion-medium').listeners.change();
+  assert.equal(learning.getState().expansionTheory.mediumPdtMultiplier, 0.9);
+  assert.deepEqual(learning.getState().expansionTheory.selectedMechanismIds, ['medium-formulation']);
+  // Unchecking the checkbox must clear mediumPdtMultiplier and stay unchecked (no snap-back trap)
+  $('expansion-mech-medium-formulation').checked = false;
+  $('expansion-mech-medium-formulation').listeners.change();
+  assert.equal($('expansion-mech-medium-formulation').checked, false);
+  assert.equal($('expansion-medium').value, '');
+  assert.equal(learning.getState().expansionTheory.mediumPdtMultiplier, null);
+  assert.deepEqual(learning.getState().expansionTheory.selectedMechanismIds, []);
+  // Typing a multiplier while unchecked fails validation and shows the error on #expansion-status (never optimistic "proposed")
+  $('expansion-medium').value = '0.9';
+  $('expansion-medium').listeners.change();
+  assert.match($('expansion-status').textContent, /Previous inputs retained/i);
+  assert.match($('expansion-status').textContent, /medium-formulation/i);
+  assert.equal($('expansion-medium').value, '');
+  // Invalid research horizon reports on Card 14 (#learning-horizon-status)
+  $('learning-horizon').value = '999';
+  $('learning-horizon').listeners.change();
+  assert.match($('learning-horizon-status').textContent, /Previous inputs retained/i);
+  learning.dispose();
+  // Re-initializing does not duplicate mounted cards
+  const learning2 = createCellLearningUI({ elements: $ });
+  assert.equal($('expansion-mechanisms').children.length, 6);
+  learning2.dispose();
 });

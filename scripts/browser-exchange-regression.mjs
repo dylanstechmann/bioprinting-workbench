@@ -20,13 +20,21 @@ try {
   throw new Error('Playwright is unavailable. Set PW_CORE to an existing playwright-core module; no package is installed by this check.', { cause: error });
 }
 
+async function launchBrowser(args) {
+  if (process.env.CHROME) {
+    return chromium.launch({ executablePath: process.env.CHROME, args });
+  }
+  try {
+    return await chromium.launch({ executablePath: chromium.executablePath(), args });
+  } catch {
+    return chromium.launch({ channel: 'chrome', args });
+  }
+}
+
 async function runCase(baseURL, webgl) {
-  const browser = await chromium.launch({
-    executablePath: process.env.CHROME || chromium.executablePath(),
-    args: webgl
-      ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
-      : ['--disable-webgl'],
-  });
+  const browser = await launchBrowser(webgl
+    ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+    : ['--disable-webgl']);
   try {
     const context = await browser.newContext({
       viewport: { width: 1280, height: 720 }, acceptDownloads: true, serviceWorkers: 'block',
@@ -42,18 +50,29 @@ async function runCase(baseURL, webgl) {
       }
       return route.continue();
     });
-    const page = await context.newPage();
-    page.setDefaultTimeout(15000);
-    const presentation = await createBrowserVerificationSuite({ baseURL, part: 'presentation' })(page);
-    assert.equal(presentation.status, webgl ? 'pass' : 'blocked', JSON.stringify(presentation.diagnostics));
-    const graphics = await page.evaluate(() => ({
-      webgl: window.bioprintingWorkbench.diagnostics().graphics.webgl,
-      fallback: !document.getElementById('webgl-error').hidden,
-    }));
-    assert.deepEqual(graphics, { webgl, fallback: !webgl });
+    let presentation, graphics, exchange;
+    const presentationPage = await context.newPage();
+    presentationPage.setDefaultTimeout(15000);
+    try {
+      presentation = await createBrowserVerificationSuite({ baseURL, part: 'presentation' })(presentationPage);
+      assert.equal(presentation.status, webgl ? 'pass' : 'blocked', JSON.stringify(presentation.diagnostics));
+      graphics = await presentationPage.evaluate(() => ({
+        webgl: window.bioprintingWorkbench.diagnostics().graphics.webgl,
+        fallback: !document.getElementById('webgl-error').hidden,
+      }));
+      assert.deepEqual(graphics, { webgl, fallback: !webgl });
+    } finally {
+      await presentationPage.close();
+    }
 
-    const exchange = await createBrowserVerificationSuite({ baseURL, part: 'exchange' })(page);
-    assert.equal(exchange.status, 'pass', JSON.stringify(exchange.diagnostics));
+    const exchangePage = await context.newPage();
+    exchangePage.setDefaultTimeout(15000);
+    try {
+      exchange = await createBrowserVerificationSuite({ baseURL, part: 'exchange' })(exchangePage);
+      assert.equal(exchange.status, 'pass', JSON.stringify(exchange.diagnostics));
+    } finally {
+      await exchangePage.close();
+    }
     assert.deepEqual(externalRequests, [], 'The exchange must remain on the local static origin');
     return {
       webgl,

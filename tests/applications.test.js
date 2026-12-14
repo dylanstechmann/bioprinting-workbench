@@ -74,3 +74,17 @@ test('applications inputs reject forged, unbounded or unlinked values', () => {
   ]) assert.throws(() => validateApplicationsPerspective({ ...base, ...patch }));
   assert.equal(validateApplicationsPerspective({ ...base, plannedFatVolumeML: 300, resorptionFraction: 0, selectedApproachIds: ['autologous-flap'] }).plannedFatVolumeML, 300);
 });
+
+test('applications evaluates implant-only and regraft-only configurations as calculated', () => {
+  const base = defaultApplicationsPerspective();
+  const implantOnly = evaluateApplicationsTheory({ ...base, implantReplacementYears: 10, planningHorizonYears: 30, selectedApproachIds: ['silicone-implant'] });
+  assert.equal(implantOnly.status, 'calculated');
+  assert.equal(implantOnly.retainedVolumeML, null);
+  assert.equal(implantOnly.fatSessions, null);
+  assert.equal(implantOnly.implantInterventions, 3);
+  const regraftOnly = evaluateApplicationsTheory({ ...base, fatRetouchYears: 2.5, planningHorizonYears: 25 });
+  assert.equal(regraftOnly.status, 'calculated');
+  assert.equal(regraftOnly.retainedVolumeML, null);
+  assert.equal(regraftOnly.fatSessions, 10);
+  assert.equal(regraftOnly.implantInterventions, null);
+});

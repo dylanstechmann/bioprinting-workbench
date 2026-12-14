@@ -69,3 +69,14 @@ test('longevity inputs reject forged, unbounded or unlinked values', () => {
   assert.deepEqual(validateLongevityPerspective({ ...base, singleOrganFailureFraction: 0, selectedBarrierIds: ['no-printed-solid-organ'] }).selectedBarrierIds, ['no-printed-solid-organ']);
   assert.equal(validateLongevityPerspective({ ...base, singleOrganFailureFraction: 1 }).singleOrganFailureFraction, 1);
 });
+
+test('longevity evaluates organ-schedule inputs as calculated even without singleOrganFailureFraction', () => {
+  const base = defaultLongevityPerspective();
+  const scheduleOnly = evaluateLongevityTheory({ ...base, replacedOrganCount: 2, replacementCadenceYears: 10, planningHorizonYears: 40, selectedBarrierIds: ['single-organ-ceiling', 'systemic-aging-environment'] });
+  assert.equal(scheduleOnly.status, 'calculated');
+  assert.equal(scheduleOnly.addressableCeiling, null);
+  assert.equal(scheduleOnly.unaffectedShare, null);
+  assert.equal(scheduleOnly.replacementsPerOrgan, 4);
+  assert.equal(scheduleOnly.totalReplacements, 8);
+  assert.ok(Math.abs(scheduleOnly.replacementsPerPersonYear - 0.2) < 1e-9);
+});

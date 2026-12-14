@@ -63,20 +63,31 @@ export function createRepairResearchUI({ elements: $, onSelectionChange, onCompa
   function listen(id, event, handler) { const el = $(id); el.addEventListener(event, handler); listeners.push(() => el.removeEventListener(event, handler)); }
   listen('research-system', 'change', () => {
     if (disposed) return;
-    $('research-status').textContent = 'Cell-system selection proposed; method comparison cleared because systems own their methods.';
-    onSelectionChange({ selectedCellSystemId: $('research-system').value, selectedMethodId: null });
+    const outcome = onSelectionChange({ selectedCellSystemId: $('research-system').value, selectedMethodId: null });
+    $('research-status').textContent = outcome?.ok === false
+      ? `Previous inputs retained. ${outcome.error}`
+      : 'Cell-system selection updated; method comparison cleared because systems own their methods.';
   });
   listen('research-method', 'change', () => {
     if (disposed) return;
     const value = $('research-method').value;
-    onSelectionChange(value ? { selectedMethodId: value } : { selectedMethodId: null });
+    const outcome = onSelectionChange(value ? { selectedMethodId: value } : { selectedMethodId: null });
+    $('research-status').textContent = outcome?.ok === false
+      ? `Previous inputs retained. ${outcome.error}`
+      : value ? 'Method comparison updated.' : 'Method comparison cleared.';
   });
   listen('comparison-baseline', 'change', onComparisonInput);
   listen('comparison-alternative', 'change', onComparisonInput);
   function onComparisonInput() {
     if (disposed) return;
     const optional = id => $(id).value.trim() === '' ? null : Number($(id).value);
-    onComparisonChange({ baselineHours: optional('comparison-baseline'), comparisonHours: optional('comparison-alternative') });
+    const outcome = onComparisonChange({ baselineHours: optional('comparison-baseline'), comparisonHours: optional('comparison-alternative') });
+    const statusEl = $('comparison-status');
+    if (statusEl) {
+      statusEl.textContent = outcome?.ok === false
+        ? `Previous inputs retained. ${outcome.error}`
+        : 'Hypothetical durations updated. Arithmetic only — no method effect or prediction.';
+    }
   }
   return { render, dispose() { if (!disposed) { disposed = true; listeners.forEach(remove => remove()); } } };
 }

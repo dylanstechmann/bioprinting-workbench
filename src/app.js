@@ -8,7 +8,7 @@ import { createModelExplorationUI } from './model-exploration-ui.js';
 import { createExplorationClient } from './exploration-client.js';
 import { createResearchCockpitUI } from './research-cockpit-ui.js';
 import { oxygenProfile } from './oxygen.js';
-import { createTeachingNetwork } from './flow.js';
+import { createTeachingNetwork, solveFlowNetwork } from './flow.js';
 import { createNozzleShearUI } from './nozzle-shear-ui.js';
 import { createVascularSupplyUI } from './vascular-supply-ui.js';
 import { renderCrossSections } from './vascular-cross-sections.js';
@@ -72,63 +72,118 @@ const stageButtons = STAGES.map((stage, index) => {
 function pause() { playing = false; $('play').textContent = 'Play sequence'; }
 try { lab = createLab($('scene')); }
 catch (error) { $('webgl-error').hidden = false; $('webgl-error').textContent = `3D rendering is unavailable (${error.message}). You can still explore every stage, adjust the synthetic model and export a scenario. Try a WebGL2-capable browser with hardware acceleration.`; }
+const CAMERA_LABELS = Object.freeze({ lab: 'LAB OVERVIEW', construct: 'CONSTRUCT VIEW', top: 'TOP VIEW' });
+const PRESENTATION_CONTROL_IDS = Object.freeze(['presentation-scale', 'presentation-representation', 'presentation-cut-axis', 'presentation-cut-fraction', 'presentation-motion']);
 const qualitySelect = $('render-quality');
 qualitySelect.disabled = !lab;
+$('magnify-construct').disabled = !lab;
+if (!lab) {
+  $('magnify-construct').checked = false;
+  $('magnifier-frame').hidden = true;
+  for (const id of PRESENTATION_CONTROL_IDS) $(id).disabled = true;
+  $('presentation-notice').textContent = '3D multiscale presentation views require WebGL. Controls are disabled while WebGL is unavailable; scenario controls, models and research library remain usable.';
+  $('presentation-overlay-list').replaceChildren();
+  const unavailableLegend = document.createElement('p');
+  unavailableLegend.className = 'micro';
+  unavailableLegend.textContent = 'Presentation overlays are unavailable without WebGL.';
+  $('presentation-legend').replaceChildren(unavailableLegend);
+  $('presentation-selection').textContent = 'WebGL unavailable: presentation views and 3D overlays are disabled.';
+}
 qualitySelect.addEventListener('change', () => {
   lab?.setQuality(qualitySelect.value);
   if (presentationUI) presentationUI.setState({ ...presentationUI.getState(), quality: qualitySelect.value });
 });
+function buildFlowOverlayEdges(flowState) {
+  const net = createTeachingNetwork(flowState);
+  const solved = solveFlowNetwork(net);
+  const byId = new Map(net.nodes.map(node => [node.id, node.position]));
+  const flowByEdge = new Map(solved.edgeFlows.map(edge => [edge.id, Math.abs(edge.flow)]));
+  const branchZ = { 'branch-0': -0.35, 'branch-1': 0, 'branch-2': 0.35 };
+  const maxBranchFlow = Math.max(1e-9, ...Object.keys(branchZ).map(id => flowByEdge.get(id) ?? 0));
+  const yBase = 0.9;
+  const edges = [];
+  for (const edge of net.edges) {
+    const from = byId.get(edge.from), to = byId.get(edge.to);
+    const zOffset = branchZ[edge.id];
+    if (zOffset === undefined) {
+      edges.push({ from: [from[0], from[1] + yBase, from[2]], to: [to[0], to[1] + yBase, to[2]] });
+      continue;
+    }
+    const share = (flowByEdge.get(edge.id) ?? 0) / maxBranchFlow;
+    const archY = yBase + 0.06 + 0.34 * share;
+    const midX = (from[0] + to[0]) / 2;
+    if (zOffset !== 0) {
+      edges.push({ from: [from[0], from[1] + yBase, from[2]], to: [from[0], from[1] + yBase, from[2] + zOffset] });
+      edges.push({ from: [to[0], to[1] + yBase, to[2] + zOffset], to: [to[0], to[1] + yBase, to[2]] });
+    }
+    edges.push({ from: [from[0], from[1] + yBase, from[2] + zOffset], to: [midX, archY, from[2] + zOffset] });
+    edges.push({ from: [midX, archY, to[2] + zOffset], to: [to[0], to[1] + yBase, to[2] + zOffset] });
+  }
+  return edges;
+}
 if (lab) {
+  const syncScientificOverlays = state => {
+    lab.presentation.clearOverlays();
+    const activeIds = [];
+    const unavailableNotes = [];
+    for (const id of state.overlayIds) {
+      if (id === 'box-oxygen-slice') {
+        const fieldSnapshot = analysisUI?.getFieldSnapshot?.();
+        if (!fieldSnapshot?.snapshot) {
+          unavailableNotes.push(`box-oxygen-slice unavailable: ${fieldSnapshot?.reason || 'No solved box field yet.'}`);
+          continue;
+        }
+        const n = fieldSnapshot.snapshot.settings.resolution, k = Math.floor(n / 2);
+        const values = Float64Array.from({ length: n * n }, (_, i) => fieldSnapshot.snapshot.values[i + n * n * k]);
+        lab.presentation.setOverlay(id, { values, width: n, height: n });
+        activeIds.push(id);
+      } else if (id === 'slab-profile') {
+        const profile = oxygenProfile(Number($('demand').value), 33).profile.map(point => point.concentration);
+        lab.presentation.setOverlay(id, { values: Float64Array.from(profile), width: 33, height: 1 });
+        activeIds.push(id);
+      } else if (id === 'flow-network') {
+        const flowState = analysisUI?.getState?.().flow ?? { enabled: true, pressureDrive: .6, branchResistances: [1, 1, 1] };
+        if (!flowState.enabled) {
+          unavailableNotes.push('flow-network unavailable: channels are disabled.');
+          continue;
+        }
+        lab.presentation.setOverlay(id, { edges: buildFlowOverlayEdges(flowState) });
+        activeIds.push(id);
+      } else {
+        lab.presentation.setOverlay(id, { marker: true });
+        activeIds.push(id);
+      }
+    }
+    lab.presentation.setCutPlane(state.cutPlane);
+    const parts = [];
+    if (activeIds.length) parts.push(`Overlays active: ${activeIds.join(', ')}. Legends state each layer's limits.`);
+    if (unavailableNotes.length) parts.push(unavailableNotes.join(' '));
+    $('presentation-selection').textContent = parts.join(' ');
+  };
   presentationUI = createScientificViewUI({
     elements: $,
     onStateChange: state => {
       try {
         lab.presentation.setScale(state.scale);
         lab.presentation.setRepresentation(state.representation);
-        lab.presentation.setCutPlane(state.cutPlane);
         lab.presentation.setMotion(state.motion);
         lab.setQuality(state.quality);
         qualitySelect.value = state.quality;
-        lab.presentation.clearOverlays();
-        for (const id of state.overlayIds) {
-          const fieldSnapshot = analysisUI?.getFieldSnapshot?.();
-          if (id === 'box-oxygen-slice') {
-            if (!fieldSnapshot?.snapshot) continue;
-            const n = fieldSnapshot.snapshot.settings.resolution, k = Math.floor(n / 2);
-            const values = Float64Array.from({ length: n * n }, (_, i) => fieldSnapshot.snapshot.values[i + n * n * k]);
-            lab.presentation.setOverlay(id, { values, width: n, height: n });
-          } else if (id === 'slab-profile') {
-            const profile = oxygenProfile(Number($('demand').value), 33).profile.map(point => point.concentration);
-            lab.presentation.setOverlay(id, { values: Float64Array.from(profile), width: 33, height: 1 });
-          } else if (id === 'flow-network') {
-            const net = createTeachingNetwork(analysisUI?.getState?.().flow ?? { enabled: true, pressureDrive: .6, branchResistances: [1, 1, 1] });
-            const byId = new Map(net.nodes.map(node => [node.id, node.position]));
-            lab.presentation.setOverlay(id, { edges: net.edges.map(edge => ({ from: byId.get(edge.from), to: byId.get(edge.to) })) });
-          } else {
-            lab.presentation.setOverlay(id, { marker: true });
-          }
-        }
-        $('presentation-selection').textContent = state.overlayIds.length ? `Overlays active: ${state.overlayIds.join(', ')}. Legends state each layer's limits.` : '';
+        syncScientificOverlays(state);
       } catch (error) {
         $('presentation-selection').textContent = error.message;
       }
     },
   });
   refreshScientificOverlays = () => {
-    const state = presentationUI.getState();
-    for (const id of state.overlayIds) {
-      if (id === 'box-oxygen-slice') {
-        const snapshot = analysisUI?.getFieldSnapshot?.().snapshot;
-        if (!snapshot) { lab.presentation.setOverlay(id, null); continue; }
-        const n = snapshot.settings.resolution, k = Math.floor(n / 2);
-        lab.presentation.setOverlay(id, { values: snapshot.values.slice(n * n * k, n * n * (k + 1)), width: n, height: n });
-      } else if (id === 'slab-profile') {
-        lab.presentation.setOverlay(id, { values: oxygenProfile(Number($('demand').value), 33).profile.map(p => p.concentration), width: 33, height: 1 });
-      }
+    try {
+      syncScientificOverlays(presentationUI.getState());
+    } catch (error) {
+      $('presentation-selection').textContent = error.message;
     }
   };
 }
-createModelExplorationUI({
+const modelExplorationUI = createModelExplorationUI({
   elements: $,
   client: createExplorationClient(),
   getInputs: () => {
@@ -161,16 +216,9 @@ researchDraftUI = createResearchDraftUI({
   elements: $,
   workspace: hypothesisWorkspace,
   onChange: ({ hypotheses, queries }) => {
-    // Drafts replace same-id records; imported records are preserved beside them. Generated
-    // query plans replace same-id plans and never execute anything.
-    const current = researchCockpit.getState();
-    const draftIds = new Set(hypotheses.map(card => card.id));
-    const owned = new Set(queries.map(query => query.id));
-    researchCockpit.setState({
-      ...current,
-      hypotheses: [...hypotheses, ...current.hypotheses.filter(card => !draftIds.has(card.id))],
-      queries: [...current.queries.filter(query => !owned.has(query.id)), ...queries],
-    });
+    // Drafts replace same-id records; imported records, pending previews, attached
+    // artifacts, downloads and native run selections are preserved beside them.
+    researchCockpit.syncDrafts({ hypotheses, queries });
   },
 });
 for (const key of ['spacing', 'layers', 'population', 'perfusion', 'channels', 'recipient']) {
@@ -187,7 +235,7 @@ $('cutaway').addEventListener('change', render);
 function updateCameraButtons() {
   document.querySelectorAll('[data-camera]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.camera === cameraView)));
 }
-document.querySelectorAll('[data-camera]').forEach(b => b.addEventListener('click', () => { cameraView = b.dataset.camera; lab?.view(cameraView); $('view-label').textContent = b.textContent.toUpperCase(); updateCameraButtons(); }));
+document.querySelectorAll('[data-camera]').forEach(b => b.addEventListener('click', () => { cameraView = b.dataset.camera; lab?.view(cameraView); $('view-label').textContent = CAMERA_LABELS[cameraView] ?? `${cameraView.toUpperCase()} VIEW`; updateCameraButtons(); }));
 updateCameraButtons();
 const environmentAttribution = id => getEnvironmentSpecs().find(s => s.id === id)?.attribution || '';
 $('environment').addEventListener('change', event => { environmentTheme = event.target.value; lab?.setEnvironment(environmentTheme); $('environment-attribution').textContent = environmentAttribution(environmentTheme); });
@@ -304,13 +352,13 @@ $('load-example').addEventListener('click', async () => {
 });
 $('clear-calibration').addEventListener('click', () => { calibrationGeneration++; calibration = { ...NO_CALIBRATION }; showCalibration(); });
 showCalibration();
-analysisUI = createAnalysisUI({ elements: $, onFlow: result => lab?.setFlowResult(result), onFieldChange: () => refreshScientificOverlays(),
+analysisUI = createAnalysisUI({ elements: $, onFlow: result => { lab?.setFlowResult(result); refreshScientificOverlays(); }, onFieldChange: () => refreshScientificOverlays(),
   onFitRun: record => captureRun({
     id: `box-${record.id}${record.application ? '-applied' : ''}`, kind: 'fit-run', modelId: 'box-oxygen', status: record.status,
     createdAt: record.application ? record.application.appliedAt : record.finishedAt,
     payload: record, datasetRecordId: record.datasetId,
   }) });
-createConvergenceStudyUI({ elements: $, getSettings: () => analysisUI.getState().oxygen3d.settings,
+const convergenceStudyUI = createConvergenceStudyUI({ elements: $, getSettings: () => analysisUI.getState().oxygen3d.settings,
   onRun: result => {
     studyRunCounter++;
     const createdAt = new Date().toISOString();
@@ -334,7 +382,7 @@ function commitScenarioApplication({ scenario, nextCalibration }) {
   calibrationGeneration++; pause(); parameters = { ...scenario.parameters }; time = scenario.time; procedureState = scenario.procedure; calibration = nextCalibration;
   for (const key of Object.keys(parameters)) { if (key === 'channels') $(key).checked = parameters[key]; else $(key).value = parameters[key]; }
   $('demand').value = scenario.analyses.slab.demand; drawOxygen();
-  $('cutaway').checked = scenario.view.reveal; cameraView = scenario.view.camera; lab?.view(cameraView); $('view-label').textContent = `${cameraView.toUpperCase()} VIEW`;
+  $('cutaway').checked = scenario.view.reveal; cameraView = scenario.view.camera; lab?.view(cameraView); $('view-label').textContent = CAMERA_LABELS[cameraView] ?? `${cameraView.toUpperCase()} VIEW`;
   updateCameraButtons();
   environmentTheme = scenario.view.environment; $('environment').value = environmentTheme; lab?.setEnvironment(environmentTheme); $('environment-attribution').textContent = environmentAttribution(environmentTheme);
   learningUI.setState(scenario.learning);
@@ -391,8 +439,29 @@ function render() {
   $('warning').textContent = s.stage === 4 ? `${parameters.recipient === 'human' ? 'Human' : 'Animal'} context only. Integration is not simulated or established.` : s.stage === 3 ? parameters.channels ? 'Designed channels ≠ functional blood vessels.' : 'Channels disabled: no illustrative perfusion.' : 'Synthetic progression · no biological timescale.';
   updateScene();
 }
+let rafId = 0, appDisposed = false;
+function disposeApp() {
+  if (appDisposed) return;
+  appDisposed = true;
+  if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+  if (exportUrl) { URL.revokeObjectURL(exportUrl); exportUrl = null; }
+  presentationUI?.dispose?.();
+  modelExplorationUI?.dispose?.();
+  convergenceStudyUI?.dispose?.();
+  analysisUI?.dispose?.();
+  nozzleUI?.dispose?.();
+  vascularUI?.dispose?.();
+  crossRefUI?.dispose?.();
+  learningUI?.dispose?.();
+  researchDraftUI?.dispose?.();
+  researchCockpit?.dispose?.();
+  workspaceShell?.dispose?.();
+  lab?.dispose?.();
+}
+globalThis.addEventListener?.('pagehide', disposeApp);
 document.addEventListener('visibilitychange', () => { last = 0; });
 function frame(now) {
+  if (appDisposed) return;
   const dt = last ? Math.min((now - last) / 1000, .1) : 0; last = now;
   const frameState = { playing, documentHidden: document.hidden, activeArea: activeWorkspaceArea, webglAvailable: !!lab };
   const previousStage = Math.floor(time);
@@ -408,7 +477,7 @@ function frame(now) {
     if (shouldDrawFrame(frameState)) updateScene(now / 1000);
   }
   if (shouldDrawFrame(frameState)) lab?.draw();
-  requestAnimationFrame(frame);
+  rafId = requestAnimationFrame(frame);
 }
 globalThis.bioprintingWorkbench = { exportScenario: () => JSON.parse(serializeScenario(scenarioState())), diagnostics: () => ({ ...snapshot(time, parameters), playing, workspace: workspaceShell?.getState() ?? { activeArea: 'studio', activeResearchCardId: null }, procedure: procedureSummary(procedureState), calibration: calibration.status === 'loaded' ? { status: 'loaded', q: calibration.fit.q, n: calibration.fit.n } : { status: calibration.status }, analyses: analysisUI?.diagnostics(), learning: learningUI.diagnostics(), capturedRuns: runRegistry.list().map(({ id, graphicsMode }) => ({ id, graphicsMode })), graphics: lab?.diagnostics() ?? { webgl: false, environment: environmentTheme } }) };
-render(); requestAnimationFrame(frame);
+render(); rafId = requestAnimationFrame(frame);

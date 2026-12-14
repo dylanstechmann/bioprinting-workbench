@@ -165,7 +165,7 @@ See [methods](docs/METHODS.md), [sources](docs/SOURCES.md),
 [assets and Blender/CAD extension path](docs/ASSETS.md) and [roadmap](docs/ROADMAP.md).
 This first release prioritizes coherent interactive equipment and inspectable geometry;
 it is a real-time illustrative 3D scene, not a photorealistic or physically validated digital twin.
-The printer, incubator, microscope and perfusion chamber have original **Blender-authored
+The printer, incubator, microscope, perfusion chamber and perfusion pump have original **Blender-authored
 GLBs**, independently loaded with procedural fallbacks; the animated printhead and dynamic
 storyboard content remain procedural. See
 [asset provenance and regeneration](docs/ASSETS.md).
@@ -189,8 +189,8 @@ Original project source is MIT licensed. Scientific ideas and third-party softwa
 their original attribution; no independent scientific review or physical validation is implied.
 ## Development history and publication status
 
-The site is published from this repository's main branch and was serving **v0.17.0-dev** at the
-last recorded live check (v0.18.0-dev follows the same publish-then-verify pattern; see
+The site is published from this repository's main branch (`main / /`) and was serving **v0.25.0-dev** at the
+last recorded live check (see
 [VERIFICATION.md](docs/VERIFICATION.md)). Every milestone since 0.10 is in the repository
 history and [CHANGELOG.md](CHANGELOG.md); the sections below keep the early working-tree
 notes that once described pre-publication work, edited only where they contradicted the

@@ -48,7 +48,7 @@ function validateSection(section, index) {
 
 function diagramSVG(doc, diagram) {
   const svg = doc.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 220 110');
+  svg.setAttribute('viewBox', '0 0 250 110');
   svg.setAttribute('role', 'img');
   const circle = (cx, cy, r, fill, stroke, dash = null) => {
     const node = doc.createElementNS(SVG_NS, 'circle');
@@ -74,15 +74,15 @@ function diagramSVG(doc, diagram) {
     circle(55, 55, 14, '#e8f0ea', '#267b72');
     circle(55, 55, 9, '#fdfefb', '#267b72');
     circle(55, 55, 48, 'none', '#c08f45', '4 4');
-    text(110, 35, 'capillary 10–50 µm'); text(110, 50, '(quoted)'); text(110, 70, '100–200 µm teaching band');
+    text(112, 35, 'capillary 10–50 µm'); text(112, 50, '(quoted)'); text(112, 70, '100–200 µm teaching band');
   } else {
     circle(35, 55, 26, '#e8f0ea', '#267b72');
-    circle(165, 55, 18, '#f4eddf', '#947442');
+    circle(175, 55, 18, '#f4eddf', '#947442');
     const gap = doc.createElementNS(SVG_NS, 'line');
-    gap.setAttribute('x1', '72'); gap.setAttribute('y1', '55'); gap.setAttribute('x2', '138'); gap.setAttribute('y2', '55');
+    gap.setAttribute('x1', '72'); gap.setAttribute('y1', '55'); gap.setAttribute('x2', '148'); gap.setAttribute('y2', '55');
     gap.setAttribute('stroke', '#947442'); gap.setAttribute('stroke-width', '3'); gap.setAttribute('stroke-dasharray', '5 5');
     svg.appendChild(gap);
-    text(20, 95, 'printed channel'); text(140, 95, 'host vessel'); text(88, 42, 'not modeled');
+    text(12, 95, 'printed channel'); text(150, 95, 'host vessel'); text(88, 42, 'not modeled');
   }
   return svg;
 }

@@ -6,6 +6,7 @@ import {
   getGenomeRestoreCatalog, validateGenomeRestoreCatalog, validateGenomeRestoreSelection,
   evaluateGenomeRestoreIdea, defaultGenomeRestoreIdea, getGenomeRestoreSteps,
 } from '../src/genome-restore.js';
+import { createGenomeRestoreUI } from '../src/genome-restore-ui.js';
 
 test('the catalog is valid, step-mapped and matches the shipped verbatim audit', () => {
   const catalog = getGenomeRestoreCatalog();
@@ -91,5 +92,39 @@ test('the catalog rejects forged, mis-verdicted or animal-upgraded entries', () 
     c => { c.claims[0].sourceId = 'fake-source'; },
     c => { c.claims = c.claims.filter(x => x.step !== 'periodic-write-back'); },
     c => { c.claims = c.claims.filter(x => x.step !== 'context'); },
+    c => { c.claims = c.claims.filter(x => x.id !== 'genome-restore-bes-preclinical'); },
   ]) { const raw = structuredClone(base); mutate(raw); assert.throws(() => validateGenomeRestoreCatalog(raw)); }
+  assert.equal(GENOME_RESTORE_STEPS.find(s => s.id === 'periodic-write-back').claimCount, 5);
+});
+
+test('genome-restore UI reports status to #genome-restore-status without wiping #genome-restore-result', () => {
+  const prevDoc = globalThis.document;
+  const makeEl = (tag = 'div') => {
+    const handlers = new Map();
+    return {
+      tag, id: '', value: '', checked: false, textContent: '', children: [],
+      addEventListener(type, fn) { handlers.set(type, fn); },
+      removeEventListener(type, fn) { if (handlers.get(type) === fn) handlers.delete(type); },
+      dispatch(type) { handlers.get(type)?.(); },
+      append(...nodes) { this.children.push(...nodes); },
+      replaceChildren(...nodes) { this.children = [...nodes]; },
+    };
+  };
+  globalThis.document = { createElement: tag => makeEl(tag) };
+  try {
+    const els = new Map(['genome-restore-steps', 'genome-restore-result', 'genome-restore-status', 'genome-restore-evidence'].map(id => [id, makeEl()]));
+    let nextOutcome = { ok: true };
+    const ui = createGenomeRestoreUI({ elements: id => els.get(id), onStateChange: () => nextOutcome });
+    ui.render({ genomeRestoreIdea: { selectedStepIds: ['digital-backup'] } });
+    const renderedCardsBefore = els.get('genome-restore-result').children.length;
+    assert.ok(renderedCardsBefore >= 2);
+    nextOutcome = { ok: false, error: 'Rejected step' };
+    const firstCheckbox = els.get('genome-restore-steps').children[0].children[0];
+    firstCheckbox.dispatch('change');
+    assert.match(els.get('genome-restore-status').textContent, /Previous inputs retained.*Rejected step/);
+    assert.equal(els.get('genome-restore-result').children.length, renderedCardsBefore, '#genome-restore-result cards stay intact on status error');
+    ui.dispose();
+  } finally {
+    globalThis.document = prevDoc;
+  }
 });

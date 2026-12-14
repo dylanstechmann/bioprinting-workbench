@@ -18,14 +18,34 @@ import { getTissueEvidenceCatalog, validateTissueEvidenceCatalog } from '../src/
 import { getTissueTargets, validateTissueTargets } from '../src/tissue-atlas.js';
 import { getScaffoldEvidenceCatalog, validateScaffoldEvidenceCatalog } from '../src/scaffold-evidence.js';
 import { getScaffoldMethods, validateScaffoldMethods } from '../src/scaffold-methods.js';
+import { getNozzleShearCatalog, validateNozzleShearCatalog } from '../src/nozzle-shear.js';
+import { getGenomeRestoreCatalog, validateGenomeRestoreCatalog } from '../src/genome-restore.js';
+import { getVascularSupplyCatalog, validateVascularSupplyCatalog } from '../src/vascular-supply.js';
+import { getOrganResearchSummary, validateOrganBarriers } from '../src/organ-research.js';
 import { scanClaims } from './scan-claims.mjs';
 import { checkAuthoringIsolation } from './check-authoring-isolation.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 // Development-history planning archives are not public runtime artifacts.
 export const PLANNING_ARCHIVES = ['docs/IMPLEMENTATION_HISTORY_2026-11-03.md','docs/IMPLEMENTATION_PHASES_A_G_2026-11-03.md','docs/IMPLEMENTATION_PHASE_B_ONLY_2026-11-03.md','docs/IMPLEMENTATION_PLAN_ARCHIVE_2026-11-04.md','docs/IMPLEMENTATION_PLAN_B_G_2026-11-03.md','docs/IMPLEMENTATION_PLAN_CONTINUATION_ARCHIVE_2026-11-04.md','docs/IMPLEMENTATION_VERIFICATION_CLOSEOUT_2026-11-03.md','docs/IMPLEMENTATION_PROGRESS_2026-11-03.md','docs/IMPLEMENTATION_PROGRESS_2026-11-04.md'];
-const PLANNING_ARCHIVE_SET = new Set(PLANNING_ARCHIVES);
-export const EXTERNAL_NOT_RUN_GATES = ['browser checks','citation claim-support review','external claims scanner review','live Blender isolation checks (evidence: docs/blender-isolation-run-2026-11-02.json, run 2026-11-02 in Blender 5.1.2 via MCP; this script still cannot execute Blender itself)','owner release approval','deployment'];
+// Non-browser portfolio/CLI modules and verification receipt artifacts stay out of the web release inventory.
+export const NON_BROWSER_MODULES = [
+  'src/custody-chain.js', 'src/custody-receipt.js', 'src/fabrication-readiness.js',
+  'src/oxygen-handoff-compare.js', 'src/oxygen-handoff.js',
+  'src/settlement-004.js', 'src/settlement-005.js', 'src/settlement-006.js', 'src/settlement-007.js',
+  'src/settlement-contribution.js', 'src/settlement-intake.js', 'src/settlement-multisite.js', 'src/settlement-operations.js',
+  'src/virtual-cell-exchange-bundle.js',
+];
+export const NON_WEB_RECEIPTS = [
+  'docs/blender-isolation-run-2026-11-02-pump.json', 'docs/blender-isolation-run-2026-11-02.json',
+  'docs/browser-controls-2026-11-15.json', 'docs/browser-exchange-2026-11-27.json',
+  'docs/browser-exchange-capture-2026-11-27.json', 'docs/browser-presentation-2026-11-16.json',
+  'docs/browser-roundtrip-2026-11-04.json', 'docs/resource-matrix-run-2026-11-03.json',
+  'docs/settlement-001.md', 'docs/settlement-002.md', 'docs/settlement-003.md',
+  'docs/settlement-004.md', 'docs/settlement-005.md', 'docs/settlement-006.md', 'docs/settlement-007.md',
+];
+const EXCLUDED_INVENTORY_SET = new Set([...PLANNING_ARCHIVES, ...NON_BROWSER_MODULES, ...NON_WEB_RECEIPTS]);
+export const EXTERNAL_NOT_RUN_GATES = ['browser checks','citation claim-support review','external claims scanner review','live Blender isolation checks (evidence: docs/blender-isolation-run-2026-11-02.json and docs/blender-isolation-run-2026-11-02-pump.json, run 2026-11-02 in Blender 5.1.2 via MCP; this script still cannot execute Blender itself)','owner release approval','deployment'];
 export function externalNotRunChecks() {
   return EXTERNAL_NOT_RUN_GATES.map(name => ({ name, status: 'not-run', command: null, evidencePath: null, notes: 'Separate evidence/authorization required; this script neither claims nor performs this check. The in-repo claims-language scan and authoring-isolation static checks above are scripted companions, not substitutes for these external/live reviews.' }));
 }
@@ -34,7 +54,7 @@ export function collectReleaseInventory(directory = root) {
   const files = [];
   function visit(path) {
     const rel = relative(directory, path).split(String.fromCharCode(92)).join('/');
-    if (PLANNING_ARCHIVE_SET.has(rel)) return;
+    if (EXCLUDED_INVENTORY_SET.has(rel)) return;
     if (statSync(path).isDirectory()) { for (const name of readdirSync(path).sort()) if (!name.startsWith('.') && !['__pycache__','node_modules'].includes(name)) visit(resolve(path, name)); }
     else if (/\.(?:html|css|js|json|glb|png|md)$/.test(path) || /\/LICENSE(?:\.txt)?$/.test(path)) { const data = readFileSync(path); files.push({ path: relative(directory, path).replaceAll('\\','/'), bytes: data.length, sha256: createHash('sha256').update(data).digest('hex') }); }
   }
@@ -75,7 +95,11 @@ export function verifyRelease(directory = root, { targetVersion = JSON.parse(rea
   check('tissue-evidence contract', 'validateTissueEvidenceCatalog', () => validateTissueEvidenceCatalog(getTissueEvidenceCatalog()));
   check('scaffold-evidence contract', 'validateScaffoldEvidenceCatalog', () => validateScaffoldEvidenceCatalog(getScaffoldEvidenceCatalog()));
   check('scaffold-methods contract', 'validateScaffoldMethods', () => validateScaffoldMethods(getScaffoldMethods()));
-  check('tissue-atlas contract', 'validateTissueTargets', () => validateTissueTargets(getTissueTargets().map(t => ({ ...t, relatedIds: {} }))));
+  check('tissue-atlas contract', 'validateTissueTargets', () => validateTissueTargets(getTissueTargets()));
+  check('nozzle-shear contract', 'validateNozzleShearCatalog', () => validateNozzleShearCatalog(getNozzleShearCatalog()));
+  check('genome-restore contract', 'validateGenomeRestoreCatalog', () => validateGenomeRestoreCatalog(getGenomeRestoreCatalog()));
+  check('vascular-supply contract', 'validateVascularSupplyCatalog', () => validateVascularSupplyCatalog(getVascularSupplyCatalog()));
+  check('organ-barriers contract', 'validateOrganBarriers', () => validateOrganBarriers(getOrganResearchSummary('liver').barriers));
   check('model provenance manifest', 'node scripts/build-model-provenance.mjs --check', () => execFileSync(process.execPath, ['scripts/build-model-provenance.mjs', '--check'], { cwd: directory, stdio: 'pipe' }));
   check('fabrication readiness manifest', 'node scripts/check-fabrication-readiness.mjs --check', () => execFileSync(process.execPath, ['scripts/check-fabrication-readiness.mjs', '--check'], { cwd: directory, stdio: 'pipe' }));
   check('asset hashes', 'verify-release asset hash check', () => {
@@ -90,7 +114,7 @@ export function verifyRelease(directory = root, { targetVersion = JSON.parse(rea
   let inventory=[];  check('claims-language scan', 'scanClaims', () => { const r = scanClaims(directory); if (r.findings.length) throw Error('Claims scan findings: ' + JSON.stringify(r.findings)); });
   check('authoring-isolation static checks', 'checkAuthoringIsolation', () => { const r = checkAuthoringIsolation(directory); if (r.failures.length) throw Error('Authoring isolation failures: ' + JSON.stringify(r.failures)); });
   check('allowlisted inventory','collectReleaseInventory',()=>{inventory=collectReleaseInventory(directory);});
-  return { schema:'bioprinting-workbench/release-verification/1',generatedAt:new Date().toISOString(),targetVersion,candidateCommit:null,checks,inventory,knownLimitations:['Local uncommitted candidate, not a manufacturing or biological release.','Prior claims scan has a reviewed HIGH footer-disclosure false positive; not a clean scan.','Pages main/root pushes may publish automatically; pushing and publication remain unauthorized.'] };
+  return { schema:'bioprinting-workbench/release-verification/1',generatedAt:new Date().toISOString(),targetVersion,candidateCommit:null,checks,inventory,knownLimitations:['Local uncommitted candidate, not a manufacturing or biological release.','In-repo claims-language scan is a scripted heuristic over src/*.js, index.html, README.md and public docs/*.md; not a substitute for independent review.','Pages main/root pushes may publish automatically until switched to the allowlisted GitHub Actions Pages workflow; pushing and publication remain unauthorized.'] };
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args=process.argv.slice(2);if(args.length && (args[0]!=='--out'||args.length!==2))throw Error('Usage: node scripts/verify-release.mjs [--out path]');

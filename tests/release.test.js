@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { collectReleaseInventory, PLANNING_ARCHIVES, EXTERNAL_NOT_RUN_GATES, externalNotRunChecks } from '../scripts/verify-release.mjs';
+import { collectReleaseInventory, PLANNING_ARCHIVES, NON_BROWSER_MODULES, NON_WEB_RECEIPTS, EXTERNAL_NOT_RUN_GATES, externalNotRunChecks } from '../scripts/verify-release.mjs';
 import { validateRepairResearchCatalog, getRepairResearchCatalog } from '../src/repair-research.js';
 import { validateRecipeCatalog, getRecipeCatalog } from '../src/method-recipes.js';
 import { validateMechanismCatalog, getMechanismCatalog } from '../src/acceleration-theory.js';
@@ -41,6 +41,15 @@ test('external gates remain not-run and never masquerade as executed checks',()=
   const checks=externalNotRunChecks();
   assert.equal(checks.length,EXTERNAL_NOT_RUN_GATES.length);
   for(const c of checks){assert.ok(EXTERNAL_NOT_RUN_GATES.includes(c.name));assert.equal(c.status,'not-run');assert.match(c.notes,/neither claims nor performs/);}
+  const blenderGate = EXTERNAL_NOT_RUN_GATES.find(name => name.includes('live Blender isolation checks'));
+  assert.ok(blenderGate?.includes('docs/blender-isolation-run-2026-11-02.json'));
+  assert.ok(blenderGate?.includes('docs/blender-isolation-run-2026-11-02-pump.json'));
+});
+test('release inventory excludes non-browser portfolio/CLI modules and verification receipt artifacts',()=>{
+  const paths = new Set(getInventory().map(r => r.path));
+  assert.ok(NON_BROWSER_MODULES.includes('src/settlement-intake.js'));
+  for (const mod of NON_BROWSER_MODULES) assert.ok(!paths.has(mod), `non-browser module leaked into release inventory: ${mod}`);
+  for (const receipt of NON_WEB_RECEIPTS) assert.ok(!paths.has(receipt), `receipt artifact leaked into release inventory: ${receipt}`);
 });
 test('authored research and recipe catalogs validate for the release contract', () => {
   validateRepairResearchCatalog(getRepairResearchCatalog());

@@ -1,0 +1,31 @@
+{
+  "author": {
+    "handle": "local-owner",
+    "mode": "single_user"
+  },
+  "contribution_id": "example-bp-extrusion-001",
+  "created_at": "2026-12-06T22:00:00Z",
+  "direction": "extrusion_parameter_sweep",
+  "human_review_required": true,
+  "manufacturing_release": false,
+  "metrics": {
+    "biologicalMaterialPresent": false,
+    "biome_id": "earth_underground_fl",
+    "claimsPrintability": false,
+    "claimsTissueViability": false,
+    "clinicalOrSurgicalRelease": false,
+    "day_count": 4,
+    "nozzle_pressure_kpa": 65.0,
+    "printhead_temp_c": 37.0,
+    "publicationReviewStatus": "not-approved",
+    "source_surface": "living_settlement_sim",
+    "uv_crosslink_mw_cm2": 18.0
+  },
+  "notes": "Synthetic reference fixture for bioprinting-workbench settlement-sim/contribution/1 intake validation.",
+  "physical_operation_authorized": false,
+  "repo_sha": "cce5fa6000000000000000000000000000000001",
+  "save_id": "save7-day004-bp0001",
+  "schema": "settlement-sim/contribution/1",
+  "sim_sha": "87af7ee000000000000000000000000000000001",
+  "simulation_only": true
+}
