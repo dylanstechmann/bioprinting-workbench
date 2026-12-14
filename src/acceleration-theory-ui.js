@@ -18,13 +18,27 @@ export function createExpansionTheoryUI({ elements: $, onStateChange }) {
     li.append(a, element('small', ` ${c.locator} · ${c.supportStatus}, agent-source-reading`));
     return li;
   }
+  const MECHANISM_INPUT_BY_ID = Object.freeze({ 'attrition-rescue': 'expansion-rescued', 'medium-formulation': 'expansion-medium', 'fork-speed-push': 'expansion-fork' });
   const cards = $('expansion-mechanisms');
+  cards.replaceChildren();
   for (const m of catalog) {
     const card = document.createElement('article');
     const label = document.createElement('label');
     const cb = document.createElement('input'); cb.type = 'checkbox'; cb.id = `expansion-mech-${m.id}`;
     if (!m.selectable) { cb.disabled = true; label.className = 'excluded-lever'; }
-    else { cb.addEventListener('change', proposeFromInputs); listeners.push(() => cb.removeEventListener('change', proposeFromInputs)); checkboxes.set(m.id, cb); }
+    else {
+      const handleToggle = () => {
+        if (disposed) return;
+        if (!cb.checked) {
+          const linkedInputId = MECHANISM_INPUT_BY_ID[m.id];
+          if (linkedInputId) $(linkedInputId).value = '';
+        }
+        proposeFromInputs();
+      };
+      cb.addEventListener('change', handleToggle);
+      listeners.push(() => cb.removeEventListener('change', handleToggle));
+      checkboxes.set(m.id, cb);
+    }
     label.append(cb, element('span', m.selectable ? m.label : `${m.label} — shown, never selectable`));
     card.append(label, element('p', m.measuredSummary), element('small', m.theoryNote));
     const anchors = document.createElement('ul');
@@ -38,8 +52,9 @@ export function createExpansionTheoryUI({ elements: $, onStateChange }) {
     if (disposed) return;
     const optional = id => $(id).value.trim() === '' ? null : Number($(id).value);
     const selectedMechanismIds = [...checkboxes.entries()].filter(([, cb]) => cb.checked).map(([id]) => id);
-    $('expansion-status').textContent = 'Simulation-theory inputs proposed. Hypothetical arithmetic only — no laboratory action, treatment or safety assessment.';
-    onStateChange({ expansionTheory: { startCells: optional('expansion-start'), targetCells: optional('expansion-target'), doublingHours: optional('expansion-doubling'), overheadHours: optional('expansion-overhead'), splitRatio: optional('expansion-split'), attritionFraction: optional('expansion-attrition'), attritionRescuedFraction: optional('expansion-rescued'), mediumPdtMultiplier: optional('expansion-medium'), forkCycleMultiplier: optional('expansion-fork'), selectedMechanismIds } });
+    const outcome = onStateChange({ expansionTheory: { startCells: optional('expansion-start'), targetCells: optional('expansion-target'), doublingHours: optional('expansion-doubling'), overheadHours: optional('expansion-overhead'), splitRatio: optional('expansion-split'), attritionFraction: optional('expansion-attrition'), attritionRescuedFraction: optional('expansion-rescued'), mediumPdtMultiplier: optional('expansion-medium'), forkCycleMultiplier: optional('expansion-fork'), selectedMechanismIds } });
+    if (outcome?.ok === false) $('expansion-status').textContent = `Previous inputs retained. ${outcome.error}`;
+    else $('expansion-status').textContent = 'Simulation-theory inputs updated. Hypothetical arithmetic only — no laboratory action, treatment or safety assessment.';
   }
   function formatResult(r, theory) {
     const n = v => v.toLocaleString('en-US', { maximumFractionDigits: 2 });

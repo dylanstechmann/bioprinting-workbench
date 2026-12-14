@@ -35,6 +35,8 @@ test('tissue-atlas UI renders targets, keeps the aspiration unselectable and the
   assert.ok($('atlas-result').textContent.includes('select targets'));
   const aspiration = $('atlas-target-elite-muscle-architecture');
   assert.equal(aspiration.disabled, true);
+  const aspirationCard = $('atlas-targets').children.find(c => c.children[0]?.children?.[0] === aspiration);
+  assert.equal(aspirationCard.children[0].className, 'excluded-lever');
   $('atlas-target-lung-alveoli').checked = true;
   $('atlas-target-lung-alveoli').listeners.change();
   assert.deepEqual(patch.tissueAtlas, { selectedTargetIds: ['lung-alveoli'] });

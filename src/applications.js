@@ -88,11 +88,11 @@ export function evaluateApplicationsTheory(settings) {
   const parsed = validateApplicationsPerspective(settings);
   const result = { status: 'unconfigured', assumptionOrigin: 'user-hypothetical-simulation', retainedVolumeML: null, fatSessions: null, implantInterventions: null, approachEffects: [], anchorSummaries: [], adverseSummaries: [], notices: NOTICES };
   if (parsed.plannedFatVolumeML !== null && parsed.resorptionFraction !== null) {
-    result.status = 'calculated';
     result.retainedVolumeML = parsed.plannedFatVolumeML * (1 - parsed.resorptionFraction);
   }
   if (parsed.fatRetouchYears !== null && parsed.planningHorizonYears !== null) result.fatSessions = Math.ceil(parsed.planningHorizonYears / parsed.fatRetouchYears);
   if (parsed.implantReplacementYears !== null && parsed.planningHorizonYears !== null) result.implantInterventions = Math.ceil(parsed.planningHorizonYears / parsed.implantReplacementYears);
+  if (result.retainedVolumeML !== null || result.fatSessions !== null || result.implantInterventions !== null) result.status = 'calculated';
   for (const id of parsed.selectedApproachIds) {
     const approach = APPROACHES.find(a => a.id === id);
     let note = approach.theoryNote;

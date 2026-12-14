@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { scanText, scanClaims, CLAIM_PATTERNS } from '../scripts/scan-claims.mjs';
 
 test('claims scanner flags synthetic overclaims and spares honest negations', () => {
@@ -35,4 +38,28 @@ test('the real authored sources scan clean', () => {
   assert.equal(result.findings.length, 0);
   assert.ok(result.summary.includes('unreviewed finding(s)'));
   assert.ok(result.summary.startsWith('Scanned '));
+});
+
+test('scanClaims does not silently bypass index.html and scans non-archive docs/*.md', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'claims-scan-test-'));
+  try {
+    mkdirSync(join(dir, 'src'), { recursive: true });
+    mkdirSync(join(dir, 'docs'), { recursive: true });
+    writeFileSync(join(dir, 'src/clean.js'), 'export const note = "Model output only.";\n');
+    writeFileSync(
+      join(dir, 'index.html'),
+      '<!doctype html><noscript>This interactive scene needs JavaScript to draw.</noscript><p>This construct is clinically proven to regenerate whole organs.</p>\n',
+    );
+    writeFileSync(join(dir, 'README.md'), '# Clean readme\n');
+    writeFileSync(join(dir, 'docs/guide.md'), 'Our printed graft guarantees repair in humans.\n');
+    writeFileSync(join(dir, 'docs/IMPLEMENTATION_PLAN_ARCHIVE_2026-11-04.md'), 'Archive text: clinically proven.\n');
+
+    const result = scanClaims(dir);
+    assert.equal(result.reviewed.length, 0, 'index.html must not be whole-file allowlisted');
+    assert.ok(result.findings.some(f => f.file === 'index.html'), 'expected finding in index.html');
+    assert.ok(result.findings.some(f => f.file === 'docs/guide.md'), 'expected finding in non-archive docs/guide.md');
+    assert.ok(!result.findings.some(f => f.file.includes('ARCHIVE')), 'archive docs remain excluded');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

@@ -82,7 +82,8 @@ export function createLab(canvas) {
   const physical = (color, opts = {}) => new THREE.MeshPhysicalMaterial({ color, metalness: opts.metalness ?? 0, roughness: opts.roughness ?? .45, transparent: (opts.opacity ?? 1) < 1, opacity: opts.opacity ?? 1, depthWrite: (opts.opacity ?? 1) === 1, clearcoat: opts.clearcoat ?? 0, clearcoatRoughness: opts.clearcoatRoughness ?? .3, transmission: opts.transmission ?? 0, thickness: opts.thickness ?? 0, ior: opts.ior ?? 1.45, map: opts.map ?? null });
   const white = physical('#e4ebe8', { metalness: .08, clearcoat: .35, clearcoatRoughness: .3 });
   const metal = physical('#b6c1bb', { metalness: .8, roughness: .3, map: brushedTex });
-  const dark = mat('#344b49', .35), teal = mat('#397d77', .15), glass = mat('#b2d6cf', .1, .12, .13), pink = mat('#e7a5b5', 0, .26, .62);
+  const dark = mat('#344b49', .35), teal = mat('#397d77', .15), glass = mat('#b2d6cf', .1, .12, .13), dishWallGlass = mat('#b2d6cf', .1, .12, .13), pink = mat('#e7a5b5', 0, .26, .62);
+  dishWallGlass.side = THREE.DoubleSide;
   const enclosureGlass = physical('#dcefe9', { transmission: .92, roughness: .05, metalness: 0, thickness: .06, ior: 1.45 });
   const mesh = (g, m, pos, parent = scene) => { const o = new THREE.Mesh(g, m); o.position.set(...pos); o.castShadow = m.opacity === 1; o.receiveShadow = true; parent.add(o); return o; };
   const box = (size, pos, m, parent, radius = 0) => mesh(radius > 0 ? new RoundedBoxGeometry(size[0], size[1], size[2], 2, Math.min(radius, Math.min(size[0], size[1], size[2]) / 2 - 1e-3)) : new THREE.BoxGeometry(...size), m, pos, parent);
@@ -118,7 +119,7 @@ export function createLab(canvas) {
   // Dishes with translucent walls and medium.
   function dish(x, z, radius = .72) {
     cyl(radius, .055, [x, .04, z], glass);
-    const wall = mesh(new THREE.CylinderGeometry(radius, radius, .18, 64, 1, true), glass, [x, .14, z]); wall.material.side = THREE.DoubleSide;
+    const wall = mesh(new THREE.CylinderGeometry(radius, radius, .18, 64, 1, true), dishWallGlass, [x, .14, z]);
     cyl(radius * .94, .035, [x, .09, z], pink);
     const rim = mesh(new THREE.TorusGeometry(radius, .024, 8, 64), glass, [x, .24, z]); rim.rotation.x = Math.PI / 2;
   }
@@ -194,7 +195,7 @@ export function createLab(canvas) {
     'perfusion-pump': { parent: pumpMount, fallback: pumpFallback },
   }, { load: url => loader.loadAsync(url) });
   // Refit the lab overview once real equipment replaces procedural fallbacks, unless the user is orbiting.
-  equipment.ready.then(() => { if (!disposed && !userOrbited && currentView === 'lab') view('lab'); }).catch(() => {});
+  equipment.ready.then(() => { if (!disposed && !userOrbited && presentationScale === 'laboratory' && currentView === 'lab') view('lab'); }).catch(() => {});
   let flowResult = null;
   // Tissue model re-parented by stage. Cell coordinates have a fixed seed.
   const construct = new THREE.Group(); scene.add(construct);
@@ -249,8 +250,9 @@ export function createLab(canvas) {
   function labArtworkBounds() {
     const box = new THREE.Box3();
     const background = environment.root();
+    const overlayRoot = typeof presentation !== 'undefined' ? presentation.group : null;
     for (const child of scene.children) {
-      if (child === background || !child.visible) continue;
+      if (child === background || child === overlayRoot || !child.visible) continue;
       expandVisibleBounds(box, child);
     }
     if (box.isEmpty()) return null;
@@ -258,11 +260,16 @@ export function createLab(canvas) {
   }
   function view(name) {
     if (disposed) return;
-    const aspect = canvas.clientHeight > 0 ? canvas.clientWidth / canvas.clientHeight : 1;
+    currentView = name;
+    if (presentationScale !== 'laboratory') {
+      fitPresentationCamera();
+      return;
+    }
+    const aspect = canvas.clientHeight > 0 ? canvas.clientWidth / canvas.clientHeight : (lastAspect || 1);
     const pose = getCameraPose(name, { stage: currentStage, constructPosition: construct.position.toArray(), aspect, bounds: name === 'lab' ? labArtworkBounds() : null });
     controls.target.fromArray(pose.target);
     camera.position.fromArray(pose.target).add(new THREE.Vector3(...pose.offset));
-    currentView = name; previousConstructPosition.copy(construct.position);
+    previousConstructPosition.copy(construct.position);
     controls.maxDistance = Math.max(CAMERA_LIMITS.defaultMaxDistance, Math.hypot(...pose.offset) * 1.05);
     controls.update();
   }
@@ -277,7 +284,11 @@ export function createLab(canvas) {
       frozenClock = null;
     }
     if (disposed) return 0;
-    if (presentationScale !== 'laboratory') return 0;
+    if (presentationScale !== 'laboratory') {
+      rebuild(p);
+      currentStage = s.stage;
+      return Math.floor(lineData.length * s.printed);
+    }
     if (prefersReducedMotion) clock = 0;
     const stageChanged = currentStage !== s.stage;
     environment.update(clock);
@@ -339,7 +350,10 @@ export function createLab(canvas) {
     if (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(h * renderer.getPixelRatio())) renderer.setSize(w, h, false);
     if (Math.abs(aspect - lastAspect) > 1e-6) {
       camera.aspect = aspect; camera.updateProjectionMatrix();
-      if (lastAspect) view(currentView);
+      if (lastAspect) {
+        if (presentationScale === 'laboratory') view(currentView);
+        else fitPresentationCamera();
+      }
       lastAspect = aspect;
     }
     hideLabForPresentation();
@@ -362,8 +376,22 @@ export function createLab(canvas) {
     sun.shadow.map?.dispose(); sun.shadow.map = null;
     controls.dispose(); renderer.renderLists.dispose(); renderer.dispose();
   }
-  const presentation = createScientificViews({ THREE, parent: scene });
-  const presentationOverlays = createScientificOverlays({ THREE, parent: presentation.group });
+  // In laboratory scale, mount overlays cleanly above the bioprinter enclosure so transparent
+  // field slices are never occluded by the transmissive glass door and stay visually separate.
+  const LAB_OVERLAY_OFFSET = Object.freeze([0.1, 3.15, -0.6]);
+  const presentation = createScientificViews({
+    THREE,
+    parent: scene,
+    getLaboratoryBounds: () => ({
+      min: [LAB_OVERLAY_OFFSET[0] - 1.9, LAB_OVERLAY_OFFSET[1] + 0.2, LAB_OVERLAY_OFFSET[2] - 0.8],
+      max: [LAB_OVERLAY_OFFSET[0] + 1.9, LAB_OVERLAY_OFFSET[1] + 2.1, LAB_OVERLAY_OFFSET[2] + 0.8],
+    }),
+  });
+  const overlayAnchor = new THREE.Group();
+  overlayAnchor.name = 'presentation-overlays';
+  overlayAnchor.position.set(...LAB_OVERLAY_OFFSET);
+  presentation.group.add(overlayAnchor);
+  const presentationOverlays = createScientificOverlays({ THREE, parent: overlayAnchor });
   const constructBounds = () => {
     const box = new THREE.Box3().setFromObject(construct);
     if (box.isEmpty()) return { min: [-1, 0, -1], max: [1, 1.2, 1] };
@@ -381,24 +409,41 @@ export function createLab(canvas) {
       if (child.visible) { hiddenLabObjects.set(child, child.visible); child.visible = false; }
     }
   }
+  function fitPresentationCamera() {
+    const aspect = canvas.clientHeight > 0 ? canvas.clientWidth / canvas.clientHeight : (lastAspect || 1);
+    const pose = fitCameraToBounds(presentation.bounds(), { aspect, fovDegrees: CAMERA_LIMITS.fovDegrees, padding: 1.2 });
+    controls.target.fromArray(pose.target);
+    camera.position.fromArray(pose.target).add(new THREE.Vector3(...pose.offset));
+    controls.maxDistance = Math.max(CAMERA_LIMITS.defaultMaxDistance, Math.hypot(...pose.offset) * 1.05);
+    controls.update();
+  }
   function setPresentationScale(scale) {
     const spec = presentation.setScale(scale);
     presentationScale = scale;
     if (scale === 'laboratory') {
+      overlayAnchor.position.set(...LAB_OVERLAY_OFFSET);
       for (const [child, visible] of hiddenLabObjects) child.visible = visible;
       hiddenLabObjects.clear();
       view(currentView);
     } else {
+      overlayAnchor.position.set(0, 0, 0);
       hideLabForPresentation();
-      const aspect = canvas.clientHeight > 0 ? canvas.clientWidth / canvas.clientHeight : 1;
-      const pose = fitCameraToBounds(presentation.bounds(), { aspect, fovDegrees: CAMERA_LIMITS.fovDegrees, padding: 1.2 });
-      controls.target.fromArray(pose.target);
-      camera.position.fromArray(pose.target).add(new THREE.Vector3(...pose.offset));
-      controls.maxDistance = Math.max(CAMERA_LIMITS.defaultMaxDistance, Math.hypot(...pose.offset) * 1.05);
-      controls.update();
+      fitPresentationCamera();
     }
+    const activePlane = presentation.diagnostics().cutPlane;
+    if (activePlane) applyCutPlane(activePlane);
     return spec;
   }
+  function applyCutPlane(plane) {
+    const previousEnabled = renderer.localClippingEnabled;
+    try {
+      presentation.setCutPlane(plane);
+      renderer.localClippingEnabled = plane !== null;
+    } catch (error) {
+      renderer.localClippingEnabled = previousEnabled;
+      throw error;
+    }
+  }
   view('lab');
-  return { update, draw, view, setQuality, presentation: { setScale: setPresentationScale, setOverlay: (id, data) => presentationOverlays.setOverlay(id, data), clearOverlays: () => presentationOverlays.clear(), legend: () => presentationOverlays.getLegend(), scale: () => presentationScale, setRepresentation: rep => presentation.setRepresentation(rep), setCutPlane: plane => { const previousEnabled = renderer.localClippingEnabled; try { presentation.setCutPlane(plane); renderer.localClippingEnabled = plane !== null; } catch (error) { renderer.localClippingEnabled = previousEnabled; throw error; } }, setMotion: mode => { presentation.setMotion(mode); motionMode = mode; }, state: () => presentation.diagnostics() }, setEnvironment: id => environment.setEnvironment(id), setMagnified: on => magnifiedViewport.setEnabled(on), setFlowResult(result) { flowResult = result; }, dispose, diagnostics: () => ({ webgl: true, disposed, renderedFrames, quality, pixelRatio: renderer.getPixelRatio(), shadowMapSize: sun.shadow.mapSize.x, reducedMotion: prefersReducedMotion, stage: currentStage, cameraMode: currentView, cameraPosition: camera.position.toArray(), cameraTarget: controls.target.toArray(), presentationScale, presentationState: presentation.diagnostics(), activeOverlays: presentationOverlays.active(), instances: { constructCells: 360, dishCells: 140, tracers: tracers.length }, filamentCount: lineData.length, geometries: renderer.info.memory.geometries, calls: frameRenderStats.totalCalls, frameRenderStats: { ...frameRenderStats }, environment: environment.diagnostics(), textures: renderer.info.memory.textures, printerAsset: ({ loading: 'procedural', loaded: 'glb-loaded', fallback: 'procedural-fallback' })[equipment.diagnostics().bioprinter.status], equipment: equipment.diagnostics(), printheadPosition: head.position.toArray(), tracerModel: flowResult ? 'network-relative-illustration' : 'scripted', magnified: magnifiedViewport.diagnostics() }) };
+  return { update, draw, view, setQuality, presentation: { setScale: setPresentationScale, setOverlay: (id, data) => { presentationOverlays.setOverlay(id, data); const activePlane = presentation.diagnostics().cutPlane; if (activePlane) applyCutPlane(activePlane); }, clearOverlays: () => presentationOverlays.clear(), legend: () => presentationOverlays.getLegend(), scale: () => presentationScale, setRepresentation: rep => presentation.setRepresentation(rep), setCutPlane: applyCutPlane, setMotion: mode => { presentation.setMotion(mode); motionMode = mode; }, state: () => presentation.diagnostics() }, setEnvironment: id => environment.setEnvironment(id), setMagnified: on => magnifiedViewport.setEnabled(on), setFlowResult(result) { flowResult = result; }, dispose, diagnostics: () => ({ webgl: true, disposed, renderedFrames, quality, pixelRatio: renderer.getPixelRatio(), shadowMapSize: sun.shadow.mapSize.x, reducedMotion: prefersReducedMotion, stage: currentStage, cameraMode: currentView, cameraPosition: camera.position.toArray(), cameraTarget: controls.target.toArray(), presentationScale, presentationState: presentation.diagnostics(), activeOverlays: presentationOverlays.active(), instances: { constructCells: 360, dishCells: 140, tracers: tracers.length }, filamentCount: lineData.length, geometries: renderer.info.memory.geometries, calls: frameRenderStats.totalCalls, frameRenderStats: { ...frameRenderStats }, environment: environment.diagnostics(), textures: renderer.info.memory.textures, printerAsset: ({ loading: 'procedural', loaded: 'glb-loaded', fallback: 'procedural-fallback' })[equipment.diagnostics().bioprinter.status], equipment: equipment.diagnostics(), printheadPosition: head.position.toArray(), tracerModel: flowResult ? 'network-relative-illustration' : 'scripted', magnified: magnifiedViewport.diagnostics() }) };
 }

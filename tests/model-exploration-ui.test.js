@@ -87,8 +87,8 @@ test('the exploration UI drives registered models, two axes and bounded comparis
       client,
       getInputs: () => ({ modelId: $('sweep-model').value, baseInputs: { demand: 1, points: 21 } }),
     });
-    // Registered models populate the model selector; numeric axes populate both axis selectors.
-    assert.equal($('sweep-model').children.length, 7);
+    // Registered sweep-capable models populate the model selector; numeric axes populate both axis selectors.
+    assert.equal($('sweep-model').children.length, 6);
     assert.ok($('sweep-axis').children.length >= 2);
     assert.ok($('sweep-axis2').children.length >= 1);
     await $('sweep-run').listeners.get('click')();
@@ -148,6 +148,67 @@ test('the exploration UI surfaces spec errors without touching results', async (
     assert.match($('sweep-status').textContent, /ghost|values/);
     assert.equal(ui.getLastResult(), null);
     ui.dispose();
+  } finally {
+    globalThis.document = original;
+  }
+});
+
+test('exploration UI syncs axis2 on axis1 change, rejects empty/trailing sweep values, disables zero-axis models, fixes 2-axis summary, and disposes client', async () => {
+  const original = globalThis.document;
+  const { $ } = stubEnv();
+  globalThis.document = { createElement: () => ({ children: [], textContent: '', value: '', append(...n) { this.children.push(...n); }, replaceChildren(...n) { this.children = n; } }) };
+  let cancelled = 0, disposedClient = 0;
+  const client = {
+    async run(spec) {
+      return {
+        spec,
+        status: 'succeeded',
+        points: [{ index: 0, values: { demand: 0, points: 21 }, status: 'succeeded', run: { quantities: { center: { value: 1, unit: '1' } } }, error: null }],
+        summary: {
+          ranges: [{ path: 'center', unit: '1', min: 1, max: 1, count: 1 }],
+          sensitivities: [{ axisPath: 'demand', outputPath: 'center', unit: '1', slope: null, pointsUsed: 0 }],
+          notice: 'Ranges only.',
+        },
+      };
+    },
+    cancel() { cancelled++; },
+    dispose() { disposedClient++; },
+  };
+  try {
+    $('sweep-model').value = 'slab-oxygen';
+    const ui = createModelExplorationUI({
+      elements: $,
+      client,
+      getInputs: () => ({ modelId: $('sweep-model').value, baseInputs: { demand: 1, points: 21 } }),
+    });
+    // Sync axis2 when axis1 changes
+    $('sweep-axis2').value = 'points';
+    $('sweep-axis').value = 'points';
+    $('sweep-axis').listeners.get('change')();
+    assert.equal($('sweep-axis2').value, '', 'axis2 clears when colliding with axis1');
+    assert.ok(!$('sweep-axis2').children.some(opt => opt.value === 'points'));
+    // Reject empty and trailing-comma values instead of coercing to 0
+    $('sweep-axis').value = 'demand';
+    $('sweep-axis').listeners.get('change')();
+    $('sweep-values').value = '';
+    await $('sweep-run').listeners.get('click')();
+    assert.match($('sweep-status').textContent, /empty/i);
+    $('sweep-values').value = '0, 1, ';
+    await $('sweep-run').listeners.get('click')();
+    assert.match($('sweep-status').textContent, /trailing comma|empty/i);
+    // 2-axis sweep with null slopes must not claim computed finite-difference slopes
+    $('sweep-values').value = '0, 1';
+    $('sweep-axis2').value = 'points';
+    $('sweep-values2').value = '21, 41';
+    await $('sweep-run').listeners.get('click')();
+    assert.match($('sweep-summary').textContent, /not computed/i);
+    // Zero-numeric-axis model disables #sweep-run
+    $('sweep-model').value = 'flow-resistance';
+    $('sweep-model').listeners.get('change')();
+    assert.equal($('sweep-run').disabled, true);
+    ui.dispose();
+    assert.equal(cancelled, 1);
+    assert.equal(disposedClient, 1);
   } finally {
     globalThis.document = original;
   }

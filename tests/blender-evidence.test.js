@@ -61,24 +61,3 @@ test('the pump live Blender run is recorded as passing evidence and matches the 
   for (const name of ['Pump_Base', 'Pump_Head', 'Pump_Reservoir']) assert.ok(shipped.requiredNodes.includes(name));
   assert.equal(evidence.stagingFetch.staleModulePurge.includes('authoring_common'), true);
 });
-
-test('the pump live Blender run is recorded as passing evidence and matches the manifest', () => {
-  const evidence = JSON.parse(readFileSync(resolve(root, 'docs/blender-isolation-run-2026-11-02-pump.json'), 'utf8'));
-  assert.equal(evidence.schema, 'bioprinting-workbench/blender-isolation-run/1');
-  assert.equal(evidence.result, 'AUTHORING_CHECKS_PASSED');
-  assert.ok(evidence.blenderVersion.startsWith('Blender '));
-  for (const value of Object.values(evidence.checks)) assert.equal(value, true);
-  assert.equal(evidence.transfer.listenerShutdown, true);
-  assert.equal(evidence.export.asset, 'perfusion-pump');
-  const manifest = JSON.parse(readFileSync(resolve(root, 'assets/manifest.json'), 'utf8'));
-  const shipped = manifest.assets.find(a => a.id === 'perfusion-pump');
-  assert.ok(shipped, 'pump missing from the manifest');
-  assert.equal(shipped.bytes, evidence.export.bytes);
-  assert.equal(shipped.sha256, evidence.export.sha256);
-  assert.equal(shipped.meshes, evidence.export.meshes);
-  assert.equal(shipped.materials, evidence.export.materials);
-  assert.equal(shipped.triangles, evidence.export.triangles);
-  assert.deepEqual(shipped.blenderBounds, evidence.export.blenderBounds);
-  for (const name of ['Pump_Base', 'Pump_Head', 'Pump_Reservoir']) assert.ok(shipped.requiredNodes.includes(name));
-  assert.equal(evidence.stagingFetch.staleModulePurge.includes('authoring_common'), true);
-});

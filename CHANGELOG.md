@@ -3,6 +3,50 @@
 Personal hobby and learning project, AI-assisted. Agent-run software/source checks are
 not biological validation or independent scientific review.
 
+## Local 0.25.0-dev — full-scope remediation, release-gate hardening & m11 intake (uncommitted wave)
+
+- **3D presentation, overlays, camera & WebGL fallback**: restored visible `'laboratory'`-scale 3D
+  overlays elevated clear of the bioprinter's transmissive glass door with non-coplanar `DoubleSide`
+  field layers, connected solved `flow-network` branch arches, and matching laboratory cut-plane
+  bounds; applied active cut planes after overlay/scale updates; surfaced unavailable-field reasons
+  for `box-oxygen-slice` and disabled-channel `flow-network`; preserved presentation camera framing
+  across resizes and `[data-camera]` clicks and accurate `#filaments` off-laboratory scale; stopped
+  mutating shared glass material; unified `#view-label`; disabled `#magnify-construct` and
+  `#presentation-*` with clear notices when WebGL is unavailable.
+- **UI controller lifecycles & teardown**: added `dispose()` to `vascular-supply-ui`, removed listener
+  leaks in `analysis-ui`, `scientific-view-ui`, `research-cockpit-ui`, and `model-exploration-ui`,
+  reverted all three 3D oxygen inputs on validation errors, revoked superseded Blob URLs in
+  `convergence-study-ui`, prevented mount duplication on re-init across all 9 affected controllers, and
+  wired `pagehide` teardown in `src/app.js`.
+- **Research library UX, SVG layout & routing**: displayed validation errors on the active card without
+  optimistic `"proposed"` status (including dedicated `#genome-restore-status` on Card 13); fixed the
+  `acceleration-theory` checkbox-uncheck trap; added Card 5 local status feedback (`#comparison-status`)
+  and cleared stale method status; surfaced implant-only, regraft-only, and organ-schedule calculations;
+  unified `.excluded-lever` styling including atlas aspiration entries; fixed unknown-hash and
+  descendant-hash routing; closed the missing `</article>` tag in `index.html` Models grid; fixed SVG
+  clipping and label overlaps in `#hardware-cost-chart`, `#nozzle-chart` (plus `blur` error preservation),
+  and `#vascular-cross-sections`.
+- **Exploration, cockpit, drafts & data integrity**: synchronized `#sweep-axis` / `#sweep-axis2`,
+  removed `'sweep'` from `flow-resistance`, rejected empty/trailing sweep values and non-integer values
+  on integer axes, fixed 2-axis slope summary, allowed comparing runs with differing `baseInputs`;
+  preserved cockpit previews/artifacts/downloads/native selections across draft syncs and checkbox
+  toggles, showed native runs when zero hypotheses exist, handled `id: null` foreign runs safely,
+  reset `#cockpit-artifacts` value; cleared stale draft `editBaseline` on ID change, labelled
+  alternative inputs, set `type="button"`; fixed `periodic-write-back` `claimCount` (`4 -> 5`) with
+  validator enforcement, validated `tissue-atlas` `relatedIds` against real program/application IDs,
+  enforced strict UTC calendar dates in `run-records`, and unified timestamps in `slab-measurement`.
+- **Release gate, claims scanner, Blender isolation, harnesses, CI & `m11` intake**: removed the
+  whole-file `index.html` claims allowlist trap and extended claims scanning to `index.html`,
+  `README.md`, and public non-archive `docs/*.md`; added `perfusion-pump` (`Pump_`) to static and live
+  Blender isolation checks with real broken-fixture negative tests; removed the duplicate pump evidence
+  test; added the 4 omitted catalog validators and pump evidence path to `verify-release`; excluded
+  non-browser CLI/portfolio JS modules and verification receipts from the web candidate inventory and
+  added a manual allowlisted Pages workflow; fixed `browser-roundtrip`, `browser-resource-matrix`,
+  `browser-exchange-regression`, and `browser-smoke-measurement`; expanded GitHub Actions CI and
+  `package.json` settlement scripts; integrated `settlement-sim/contribution/1` intake with pure
+  browser-safe ESM in `src/settlement-intake.js` and symlink/size-guarded filesystem auditing in
+  `scripts/audit-settlement-run.mjs`.
+
 ## Local 0.24.0-dev - verification close-out + magnified viewport (committed 2026-11-03 on owner instruction; not deployed)
 
 - Cross-language golden fixture digests pinned byte-identically on both exchange-adapter

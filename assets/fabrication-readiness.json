@@ -1,0 +1,85 @@
+{
+  "schema": "bioprinting-workbench/fabrication-readiness/1",
+  "repository": "bioprinting-workbench",
+  "projectNature": "personal-hobby-learning-ai-assisted",
+  "ceilingLevel": "R0",
+  "released": false,
+  "summary": "All five Blender GLB bench assets are illustrative scene artwork in arbitrary units; R0 visual-asset ceiling only, not printable, not hardware-calibrated, and not a sterile fluid path.",
+  "siblings": {
+    "openPerfusionRigUrl": "https://github.com/dylanstechmann/open-perfusion-rig",
+    "openConstructionEquipmentUrl": "https://github.com/dylanstechmann/open-construction-equipment",
+    "linkOnly": true
+  },
+  "assets": [
+    {
+      "id": "bioprinter",
+      "file": "assets/bioprinter.glb",
+      "bytes": 176096,
+      "sha256": "c46fc85329426a85c75096ab2c450d7de01ff6adfbb1ec9b2e8ec017dfc83de6",
+      "level": "R0",
+      "released": false,
+      "printability": "non_printable_illustrative_artwork",
+      "units": "arbitrary_illustrative_scene_units",
+      "slicing_applicable": false,
+      "sterile_fluid_path": false,
+      "referenceOnlyUrl": "https://github.com/dylanstechmann/open-perfusion-rig",
+      "rationale": "Illustrative Blender GLB artwork in arbitrary scene units; not printable geometry, no motion control, and no extrusion calibration."
+    },
+    {
+      "id": "incubator",
+      "file": "assets/incubator.glb",
+      "bytes": 124960,
+      "sha256": "48d11c071e70df7df2f065cda1760cb63940b8d18a411b54c60a6366931254ff",
+      "level": "R0",
+      "released": false,
+      "printability": "non_printable_illustrative_artwork",
+      "units": "arbitrary_illustrative_scene_units",
+      "slicing_applicable": false,
+      "sterile_fluid_path": false,
+      "referenceOnlyUrl": "https://github.com/dylanstechmann/open-perfusion-rig",
+      "rationale": "Illustrative Blender GLB scene furniture in arbitrary scene units; not printable hardware and models no thermal, gas, or humidity control."
+    },
+    {
+      "id": "microscope",
+      "file": "assets/microscope.glb",
+      "bytes": 88156,
+      "sha256": "01d2baca8fa23144b372df8b8f7be7cee11b8391f6d253c4b67cb727c96ee492",
+      "level": "R0",
+      "released": false,
+      "printability": "non_printable_illustrative_artwork",
+      "units": "arbitrary_illustrative_scene_units",
+      "slicing_applicable": false,
+      "sterile_fluid_path": false,
+      "referenceOnlyUrl": "https://github.com/dylanstechmann/open-perfusion-rig",
+      "rationale": "Illustrative Blender GLB visual prop in arbitrary scene units; not printable hardware and not an optical or imaging instrument model."
+    },
+    {
+      "id": "perfusion-chamber",
+      "file": "assets/perfusion_chamber.glb",
+      "bytes": 67756,
+      "sha256": "b33afb6bb71fcd0ae7b571e99f4b800f5cc44159c2ca5f78d8d96a3246ecd7a6",
+      "level": "R0",
+      "released": false,
+      "printability": "non_printable_illustrative_artwork",
+      "units": "arbitrary_illustrative_scene_units",
+      "slicing_applicable": false,
+      "sterile_fluid_path": false,
+      "referenceOnlyUrl": "https://github.com/dylanstechmann/open-perfusion-rig",
+      "rationale": "Illustrative Blender GLB chamber artwork in arbitrary scene units; not printable, not fluid-solved, and not a sterile fluid path."
+    },
+    {
+      "id": "perfusion-pump",
+      "file": "assets/perfusion_pump.glb",
+      "bytes": 108588,
+      "sha256": "63af27c04703529275e7464bf39de5889124578f6bbb78bc115f783b8242fa4a",
+      "level": "R0",
+      "released": false,
+      "printability": "non_printable_illustrative_artwork",
+      "units": "arbitrary_illustrative_scene_units",
+      "slicing_applicable": false,
+      "sterile_fluid_path": false,
+      "referenceOnlyUrl": "https://github.com/dylanstechmann/open-perfusion-rig",
+      "rationale": "Illustrative Blender GLB pump artwork in arbitrary scene units; not printable, no serial or motor control, and not a sterile fluid path."
+    }
+  ]
+}

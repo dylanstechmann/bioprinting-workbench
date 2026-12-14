@@ -1,0 +1,60 @@
+name: Deploy allowlisted Pages artifact (manual)
+
+# Ready-to-enable allowlisted GitHub Pages workflow.
+# Live GitHub Pages currently publishes from branch `main / /`; this workflow stays
+# manual (`workflow_dispatch`) until the owner switches Pages source to GitHub Actions.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify release gate before staging
+        run: npm run verify:release
+      - name: Stage allowlisted web files only
+        run: |
+          node --input-type=module -e "
+          import { mkdirSync, copyFileSync, rmSync } from 'node:fs';
+          import { dirname, resolve } from 'node:path';
+          import { collectReleaseInventory } from './scripts/verify-release.mjs';
+          const out = resolve('_site');
+          rmSync(out, { recursive: true, force: true });
+          const inventory = collectReleaseInventory(process.cwd());
+          for (const entry of inventory) {
+            const dest = resolve(out, entry.path);
+            mkdirSync(dirname(dest), { recursive: true });
+            copyFileSync(resolve(entry.path), dest);
+          }
+          console.log('Staged ' + inventory.length + ' allowlisted web files into _site/');
+          "
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-24.04
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

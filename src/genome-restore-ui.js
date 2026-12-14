@@ -10,6 +10,7 @@ export function createGenomeRestoreUI({ elements: $, onStateChange }) {
   const catalog = getGenomeRestoreCatalog();
   const boxes = new Map();
   const list = $('genome-restore-steps');
+  list.replaceChildren();
   for (const step of GENOME_RESTORE_STEPS) {
     const label = document.createElement('label');
     const cb = document.createElement('input'); cb.type = 'checkbox'; cb.id = `genome-step-${step.id}`; cb.value = step.id;
@@ -19,6 +20,7 @@ export function createGenomeRestoreUI({ elements: $, onStateChange }) {
   }
   const evidence = $('genome-restore-evidence');
   if (evidence) {
+    evidence.replaceChildren();
     const byId = new Map(catalog.sources.map(x => [x.id, x]));
     for (const c of catalog.claims.filter(x => x.step === 'context')) {
       const source = byId.get(c.sourceId);
@@ -29,7 +31,13 @@ export function createGenomeRestoreUI({ elements: $, onStateChange }) {
   }
   function propose() {
     if (disposed) return;
-    onStateChange({ genomeRestoreIdea: { selectedStepIds: [...boxes.entries()].filter(([, cb]) => cb.checked).map(([id]) => id) } });
+    const outcome = onStateChange({ genomeRestoreIdea: { selectedStepIds: [...boxes.entries()].filter(([, cb]) => cb.checked).map(([id]) => id) } });
+    const statusEl = $('genome-restore-status');
+    if (statusEl) {
+      statusEl.textContent = outcome?.ok === false
+        ? `Previous inputs retained. ${outcome.error}`
+        : 'Idea-desk step selection updated. Research-maturity summary only — not a procedure or safety claim.';
+    }
   }
   function render(state) {
     if (disposed) return;

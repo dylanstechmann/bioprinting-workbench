@@ -16,11 +16,12 @@ export function createTissueAtlasUI({ elements: $, onStateChange }) {
   const sources = new Map([...getEvidenceCatalog().sources, ...getAgingEvidenceCatalog().sources, ...getApplicationsEvidenceCatalog().sources, ...getGeroscienceEvidenceCatalog().sources, ...getTissueEvidenceCatalog().sources].map(s => [s.id, s]));
   const checkboxes = new Map();
   const box = $('atlas-targets');
+  box.replaceChildren();
   for (const t of getTissueTargets()) {
     const card = document.createElement('article');
     const label = document.createElement('label');
     const cb = document.createElement('input'); cb.type = 'checkbox'; cb.id = `atlas-target-${t.id}`;
-    if (t.status === 'aspiration') { cb.disabled = true; }
+    if (t.status === 'aspiration') { cb.disabled = true; label.className = 'excluded-lever'; }
     else { cb.addEventListener('change', proposeFromInputs); listeners.push(() => cb.removeEventListener('change', proposeFromInputs)); }
     checkboxes.set(t.id, cb);
     label.append(cb, element('span', `${t.label} — ${t.region} · tier: ${t.status}`));
@@ -53,6 +54,7 @@ export function createTissueAtlasUI({ elements: $, onStateChange }) {
   secondCard.append(element('small', secondIdea.notices.join(' ')));
   box.append(secondCard);
   const methodsBox = $('atlas-methods');
+  methodsBox.replaceChildren();
   for (const m of getScaffoldMethods()) {
     const card = document.createElement('article');
     card.append(element('h3', `${m.label} — ${m.maturity}`));
@@ -63,8 +65,9 @@ export function createTissueAtlasUI({ elements: $, onStateChange }) {
   function proposeFromInputs() {
     if (disposed) return;
     const selectedTargetIds = [...checkboxes.entries()].filter(([, cb]) => cb.checked).map(([id]) => id);
-    $('atlas-status').textContent = 'Atlas selection proposed. Simulation-labeled teaching view — never a clinical readiness claim.';
-    onStateChange({ tissueAtlas: { selectedTargetIds } });
+    const outcome = onStateChange({ tissueAtlas: { selectedTargetIds } });
+    if (outcome?.ok === false) $('atlas-status').textContent = `Previous inputs retained. ${outcome.error}`;
+    else $('atlas-status').textContent = 'Atlas selection updated. Simulation-labeled teaching view — never a clinical readiness claim.';
   }
   function render(state) {
     if (disposed) return;

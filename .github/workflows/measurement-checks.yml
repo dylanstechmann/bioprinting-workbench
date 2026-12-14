@@ -3,7 +3,7 @@ name: Workbench checks
 on:
   pull_request:
   push:
-    branches: [main, continuation/2026-11-04-versioning]
+    branches: [main, continuation/2026-11-04-versioning, 'wave/**']
 
 permissions:
   contents: read
@@ -18,6 +18,47 @@ jobs:
           persist-credentials: false
       - run: npm test
       - run: npm run check
+      - run: npm run provenance:check
+      - run: npm run readiness:check
+      - run: node scripts/scan-claims.mjs
+      - run: node scripts/check-authoring-isolation.mjs
+      - name: Check settlement-003..005 emitted contributions byte-identically
+        run: |
+          node --input-type=module -e "
+          import { execFileSync } from 'node:child_process';
+          import { readFileSync } from 'node:fs';
+          for (const [script, expected] of [
+            ['scripts/emit-settlement-003.mjs', 'examples/settlement-003/operations-contribution.json'],
+            ['scripts/emit-settlement-004.mjs', 'examples/settlement-004/operations-contribution.json'],
+            ['scripts/emit-settlement-005.mjs', 'examples/settlement-005/operations-contribution.json'],
+          ]) {
+            const actual = execFileSync(process.execPath, [script], { encoding: 'utf8' });
+            const disk = readFileSync(expected, 'utf8');
+            if (actual !== disk) throw new Error(script + ' output drifted from ' + expected);
+          }
+          console.log('settlement-003..005 emitters match committed JSON byte-for-byte.');
+          "
+      - run: node scripts/emit-settlement-006.mjs --check
+      - run: node scripts/emit-settlement-007.mjs --check
+      - run: npm run audit:settlement-intake
+      - run: npm run verify:release
+  python:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Syntax-check Blender authoring and isolation scripts
+        run: python3 -B -m py_compile tests/blender_authoring_check.py assets/author_*.py assets/authoring_common.py
+      - name: Validate settlement-003..007 contracts and S3 worksheet
+        run: |
+          python3 -B scripts/settlement_operations.py validate-contribution --scenario examples/settlement-003/scenario.json examples/settlement-003/operations-contribution.json
+          python3 -B scripts/settlement_004_contract.py validate-contribution --scenario examples/settlement-004/scenario.json examples/settlement-004/operations-contribution.json
+          python3 -B scripts/settlement_005_contract.py validate-contribution --scenario examples/settlement-005/scenario.json examples/settlement-005/operations-contribution.json
+          python3 -B scripts/settlement_006_contract.py validate-contribution --scenario examples/settlement-006/scenario.json examples/settlement-006/operations-contribution.json
+          python3 -B scripts/settlement_006_contract.py validate-worksheet examples/settlement-006/owner-s3-worksheet.json
+          python3 -B scripts/settlement_007_contract.py validate-contribution --scenario examples/settlement-007/scenario.json examples/settlement-007/operations-contribution.json
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -27,5 +68,7 @@ jobs:
           persist-credentials: false
       - name: Install the browser driver outside the application
         run: npm install --prefix "$RUNNER_TEMP/workbench-browser" --no-save --no-package-lock playwright-core@1.65.1
-      - name: Check measurement imports and fit application with and without WebGL
+      - name: Check measurement imports, fit application, and fresh-page exchange with and without WebGL
         run: NODE_PATH="$RUNNER_TEMP/workbench-browser/node_modules" node scripts/browser-smoke-measurement.cjs
+      - name: Run isolated presentation and exchange regression with and without WebGL
+        run: PW_CORE="$RUNNER_TEMP/workbench-browser/node_modules/playwright-core" CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)" node scripts/browser-exchange-regression.mjs

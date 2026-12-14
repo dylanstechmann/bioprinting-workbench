@@ -92,8 +92,10 @@ export function createWorkspaceShell({ root = document, onAreaChange = () => {} 
     if (!id) { activate('studio'); return; }
     if (normalizeWorkspaceArea(id)) { activate(id); return; }
     const target = root.getElementById(id), area = target?.closest?.('[data-workspace-area]')?.dataset.workspaceArea;
-    if (!area) return;
-    if (cards.some(card => card.id === id)) showResearchCard(id);
+    if (!area) { activate('studio'); return; }
+    const containingCard = cards.find(card => card === target || card.id === id || card.contains?.(target))
+      ?? target?.closest?.('.learning > article.panel');
+    if (containingCard && cards.includes(containingCard)) showResearchCard(containingCard.id);
     activate(area);
   }
   if (globalThis.addEventListener) listen(globalThis, 'hashchange', activateFromHash);

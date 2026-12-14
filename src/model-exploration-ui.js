@@ -46,8 +46,13 @@ export function createModelExplorationUI({ elements: $, client, getInputs, onRun
         : point.error;
       tbody.append(row([point.index, JSON.stringify(point.values), point.status, summary]));
     }
+    const computedSlopes = result.summary
+      ? result.summary.sensitivities.filter(entry => typeof entry.slope === 'number' && Number.isFinite(entry.slope)).length
+      : 0;
     $('sweep-summary').textContent = result.summary
-      ? `${result.summary.notice} Ranges reported for ${result.summary.ranges.length} outputs; ${result.summary.sensitivities.length} finite-difference slopes.`
+      ? computedSlopes > 0
+        ? `${result.summary.notice} Ranges reported for ${result.summary.ranges.length} outputs; ${computedSlopes} finite-difference slopes.`
+        : `${result.summary.notice} Ranges reported for ${result.summary.ranges.length} outputs; finite-difference slopes not computed for multi-axis grids or single-point slices.`
       : '';
   }
   function renderCompareSelectors() {
@@ -68,20 +73,32 @@ export function createModelExplorationUI({ elements: $, client, getInputs, onRun
     }
     if (!select.value) select.value = select.children[0]?.value ?? '';
   }
-  function populateAxes({ reset = false } = {}) {
-    const definition = getDomainModel($('sweep-model').value);
-    const axes = numericAxes(definition);
+  function currentNumericAxes() {
+    const modelId = $('sweep-model').value;
+    if (!modelId) return [];
+    return numericAxes(getDomainModel(modelId));
+  }
+  function syncSecondAxis({ reset = false } = {}) {
+    const axes = currentNumericAxes();
     const axis1 = $('sweep-axis'), axis2 = $('sweep-axis2');
+    const previous = reset ? '' : axis2.value;
+    const candidates = axes.filter(({ path }) => path !== axis1.value);
+    axis2.replaceChildren(option('', 'none (single axis)'), ...candidates.map(({ path }) => option(path, path)));
+    axis2.value = candidates.some(({ path }) => path === previous) ? previous : '';
+  }
+  function populateAxes({ reset = false } = {}) {
+    const axes = currentNumericAxes();
+    const axis1 = $('sweep-axis');
     if (reset) axis1.value = '';
     axis1.replaceChildren(...axes.map(({ path, def }) => option(path, `${path} (${def.unit ?? 'no unit'})`)));
     if (!axis1.value) axis1.value = axes[0]?.path ?? '';
-    if (reset) axis2.value = '';
-    axis2.replaceChildren(option('', 'none (single axis)'), ...axes.filter(({ path }) => path !== axis1.value).map(({ path }) => option(path, path)));
-    if (axis2.value === axis1.value) axis2.value = '';
+    syncSecondAxis({ reset });
+    $('sweep-run').disabled = axes.length === 0;
     if (!axes.length) status(`${$('sweep-model').value} has no registered numeric axes; sweeps are unavailable for it.`);
   }
 
   on($('sweep-model'), 'change', () => {
+    if (disposed) return;
     try {
       const definition = getDomainModel($('sweep-model').value);
       populateAxes({ reset: true });
@@ -90,13 +107,29 @@ export function createModelExplorationUI({ elements: $, client, getInputs, onRun
       status(error.message);
     }
   });
+  on($('sweep-axis'), 'change', () => {
+    if (disposed) return;
+    try { syncSecondAxis(); } catch (error) { status(error.message); }
+  });
 
   on($('sweep-run'), 'click', async () => {
+    if (disposed) return;
     const token = ++runToken;
     try {
       const { modelId, baseInputs } = getInputs();
       const definition = getDomainModel(modelId);
-      const parseValues = raw => raw.split(',').map(v => Number(v.trim()));
+      if (!numericAxes(definition).length) throw new RangeError(`${definition.id} has no registered numeric axes; sweeps are unavailable for it.`);
+      const parseValues = raw => {
+        const trimmed = String(raw ?? '').trim();
+        if (!trimmed) throw new RangeError('Sweep values cannot be empty');
+        return trimmed.split(',').map(part => {
+          const item = part.trim();
+          if (!item) throw new RangeError('Sweep values contain an empty entry or trailing comma');
+          const value = Number(item);
+          if (!Number.isFinite(value)) throw new RangeError(`Sweep value "${item}" must be finite`);
+          return value;
+        });
+      };
       const axes = [{ path: $('sweep-axis').value, values: parseValues($('sweep-values').value) }];
       if ($('sweep-axis2').value) axes.push({ path: $('sweep-axis2').value, values: parseValues($('sweep-values2').value) });
       const spec = validateSweepSpec({ modelId, baseInputs, axes, seed: 1 });
@@ -119,16 +152,21 @@ export function createModelExplorationUI({ elements: $, client, getInputs, onRun
       if (!disposed && token === runToken) status(error.name === 'AbortError' ? 'Sweep cancelled. No scenario values were changed.' : error.message);
     } finally {
       if (!disposed && token === runToken) {
-        $('sweep-run').disabled = false;
+        let canRun = false;
+        try { canRun = currentNumericAxes().length > 0; } catch { canRun = false; }
+        $('sweep-run').disabled = !canRun;
         $('sweep-cancel').disabled = true;
       }
     }
   });
   on($('sweep-cancel'), 'click', () => {
+    if (disposed) return;
     runToken++;
     client.cancel();
     status('Sweep cancelled. No scenario values were changed.');
-    $('sweep-run').disabled = false;
+    let canRun = false;
+    try { canRun = currentNumericAxes().length > 0; } catch { canRun = false; }
+    $('sweep-run').disabled = !canRun;
     $('sweep-cancel').disabled = true;
   });
   on($('sweep-compare-run'), 'click', () => {
@@ -157,10 +195,13 @@ export function createModelExplorationUI({ elements: $, client, getInputs, onRun
     getLastResult: () => lastResult,
     getCompletedRuns: () => completedRuns.map(entry => structuredClone(entry)),
     dispose() {
+      if (disposed) return;
       disposed = true;
       runToken++;
+      client.cancel?.();
+      client.dispose?.();
       completedRuns.length = 0;
-      for (const [target, name, fn] of listeners) target.removeEventListener(name, fn);
+      for (const [target, name, fn] of listeners) target.removeEventListener?.(name, fn);
       listeners.length = 0;
     },
   };

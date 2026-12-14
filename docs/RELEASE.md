@@ -41,6 +41,6 @@ scripts or temporary reports should be published. Preserve project and vendored 
 
 Only after authorization, finalize versions/notes and reviewed commit, verify Pages source
 and publish within granted scope. Confirm deployed revision and live subpath worker,
-four assets, evidence panels, recipe cards, /4 download/restore and old-version migration. Reverting or
+five assets, evidence panels, recipe cards, /13 download/restore and old-version migration. Reverting or
 redeploying the recorded prior revision is also a publication action needing permission.
-Never claim the published v0.3 site changed based on local tests alone.
+Never claim the published GitHub Pages site changed based on local tests alone.

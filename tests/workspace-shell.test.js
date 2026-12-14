@@ -78,3 +78,31 @@ test('shell hides inactive areas, navigates research and restores content on dis
   assert.ok(tabs.every(tab => tab.listeners.size === 0));
   assert.throws(() => shell.activate('studio'), /disposed/);
 });
+
+test('unrecognized hash falls back to studio and descendant hash opens containing research card', () => {
+  const originalLocation = globalThis.location;
+  try {
+    const { root, panels, cards } = harness();
+    const descendant = new FakeElement();
+    descendant.id = 'inner-control';
+    descendant.area = panels[2];
+    cards[1].contains = node => node === descendant;
+    const origGetById = root.getElementById.bind(root);
+    root.getElementById = id => id === 'inner-control' ? descendant : origGetById(id);
+
+    globalThis.location = { hash: '#nonexistent-anchor', pathname: '/', search: '' };
+    const shell1 = createWorkspaceShell({ root });
+    assert.equal(shell1.getState().activeArea, 'studio');
+    assert.deepEqual(panels.map(p => p.hidden), [false, true, true, true], 'unrecognized hash must not leave all panels visible');
+    shell1.dispose();
+
+    globalThis.location = { hash: '#inner-control', pathname: '/', search: '' };
+    const shell2 = createWorkspaceShell({ root });
+    assert.equal(shell2.getState().activeArea, 'research');
+    assert.equal(shell2.getState().activeResearchCardId, cards[1].id);
+    assert.deepEqual(cards.map(c => c.hidden), [true, false], 'containing research card is revealed');
+    shell2.dispose();
+  } finally {
+    globalThis.location = originalLocation;
+  }
+});

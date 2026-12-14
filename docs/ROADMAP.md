@@ -159,15 +159,6 @@ were already tiered in the 0.14 atlas, so this milestone delivered the genome-ba
 module: four selectable steps, computed verdicts from four fetched open-access sources, the
 mosaicism no-single-original finding, scenario /11, and the v4-warning honesty fix.
 
-## Local 0.19.0-dev follow-on - the write path
-
-Owner instruction (2026-11-02): update ourselves on the latest in bioprinting and what may be
-helpful, including DNA editing (restore a cell's DNA to the original by recording it on a
-computer and fetching it back), differentiation and the 3D physical setups. The frontier tissues
-were already tiered in the 0.14 atlas, so this milestone delivered the genome-backup-and-restore
-module: four selectable steps, computed verdicts from four fetched open-access sources, the
-mosaicism no-single-original finding, scenario /11, and the v4-warning honesty fix.
-
 ## Local 0.20.0-dev follow-on - the physical setups
 
 The peristaltic perfusion-pump circuit is now a genuine Blender-authored GLB (25 meshes, 2,876
@@ -175,14 +166,6 @@ triangles), exported from the owner's live Blender 5.1.2 with all ten authoring-
 passed and the owner's own scene untouched and unsaved. The fifth asset mounts at the procedural
 pump's bench position with the procedural pump as its fallback; the dated evidence file
 pins the run, and the asset tests cover five GLBs. No scenario schema change.
-
-## Local 0.21.0-dev follow-on - the 200-micron wall
-
-The second physics-anchored teaching model: an idealized Krogh-cylinder oxygen-supply reference
-in physical units with hypothetical inputs, the cited 100-200 um band as context (two agreeing
-verbatim anchors or the validator refuses the band), and the printed-channel reality quoted
-beside it (extrusion reaches 100-300 um channels, capillaries 10-50 um poorly; anastomosis
-mechanisms uncertain). Scenario /12; 158 tests.
 
 ## Local 0.21.0-dev follow-on - the 200-micron wall
 
@@ -211,17 +194,6 @@ competing alternatives; and a preview-first file exchange with the sibling Resea
 AI-assisted on a personal hobby/learning project; software checks only, not scientific
 validation.
 
-## Local 0.25.0-dev follow-on — not released
-
-Registered-model sweeps with a bounded same-unit side-by-side comparison; native fit/model/sweep/
-convergence-study run records with inspectable downloadable artifacts; hypothesis/query draft
-editing that never upgrades review status; presentation representation/cut-plane/motion wiring;
-strict cross-language ISO-instant parity with an extended shared corpus; durable fsync-then-rename
-export publication with a hostile-writer regression; bounded download-failure messages; and the
-two-application browser roundtrip adapter. AI-assisted on a personal hobby/learning project;
-software checks only, not scientific validation. Not committed, pushed or published by this
-continuation; see RELEASE.md.
-
 ## Local 0.24.0-dev follow-on - verification close-out and the magnified viewport
 
 The pending verification landed in bounded browser runs (multiscale/overlay/sweep-cancel/
@@ -233,3 +205,14 @@ WebGL-context presentation pass) and three explanatory vascular cross-sections w
 resolution bands (extrusion 100-300 um; capillaries 10-50 um) and the connection gap kept
 explicit. Committed on owner instruction 2026-11-03; not deployed. Owner visual review,
 citation/scientific review and any live-provider demonstration remain separate not-run gates.
+
+## Local 0.25.0-dev follow-on — not released
+
+Registered-model sweeps with a bounded same-unit side-by-side comparison; native fit/model/sweep/
+convergence-study run records with inspectable downloadable artifacts; hypothesis/query draft
+editing that never upgrades review status; presentation representation/cut-plane/motion wiring;
+strict cross-language ISO-instant parity with an extended shared corpus; durable fsync-then-rename
+export publication with a hostile-writer regression; bounded download-failure messages; and the
+two-application browser roundtrip adapter. AI-assisted on a personal hobby/learning project;
+software checks only, not scientific validation. Not committed, pushed or published by this
+continuation; see RELEASE.md.

@@ -87,7 +87,7 @@ function buildGroup(THREE, scale) {
 
 /** createScientificViews owns its groups under `parent`; dispose removes and disposes them.
  * The renderer/context stays the caller's single WebGL owner. */
-export function createScientificViews({ THREE, parent }) {
+export function createScientificViews({ THREE, parent, getLaboratoryBounds = null }) {
   if (!THREE || !parent) throw new TypeError('THREE and parent are required');
   const root = new THREE.Group();
   root.name = 'presentation-root';
@@ -118,7 +118,7 @@ export function createScientificViews({ THREE, parent }) {
       const spec = presentationSpec(scale); // throws on unknown scales
       current = scale;
       for (const [id, group] of groups) group.visible = id === scale;
-      root.visible = scale !== 'laboratory';
+      root.visible = true;
       return spec;
     },
     bounds() {
@@ -140,7 +140,9 @@ export function createScientificViews({ THREE, parent }) {
         if (typeof plane.fraction !== 'number' || !Number.isFinite(plane.fraction) || plane.fraction < 0 || plane.fraction > 1) throw new RangeError('cutPlane.fraction must be in [0, 1]');
         normalized = { axis: plane.axis, fraction: plane.fraction };
       }
-      const bounds = presentationSpec(current).bounds ?? { min: [-2, -2, -2], max: [2, 2, 2] };
+      const bounds = presentationSpec(current).bounds
+        ?? (typeof getLaboratoryBounds === 'function' ? getLaboratoryBounds() : null)
+        ?? { min: [-2, -2, -2], max: [2, 2, 2] };
       const axisIndex = normalized ? ['x', 'y', 'z'].indexOf(normalized.axis) : 0;
       const position = normalized ? bounds.min[axisIndex] + normalized.fraction * (bounds.max[axisIndex] - bounds.min[axisIndex]) : 0;
       const normals = { x: [-1, 0, 0], y: [0, -1, 0], z: [0, 0, -1] };

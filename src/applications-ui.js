@@ -19,6 +19,7 @@ export function createApplicationsUI({ elements: $, onStateChange }) {
     return li;
   }
   const ledgerBox = $('applications-ledger');
+  ledgerBox.replaceChildren();
   for (const entry of getApplicationsLedger()) {
     const card = document.createElement('article');
     card.append(element('h3', `${entry.label} · ${entry.status}`), element('p', entry.summary), element('small', entry.caveat));
@@ -29,6 +30,7 @@ export function createApplicationsUI({ elements: $, onStateChange }) {
     ledgerBox.append(card);
   }
   const approachBox = $('breast-approaches');
+  approachBox.replaceChildren();
   for (const a of getApproachCatalog()) {
     const card = document.createElement('article');
     const label = document.createElement('label');
@@ -48,8 +50,9 @@ export function createApplicationsUI({ elements: $, onStateChange }) {
     if (disposed) return;
     const optional = id => $(id).value.trim() === '' ? null : Number($(id).value);
     const selectedApproachIds = [...checkboxes.entries()].filter(([, cb]) => cb.checked).map(([id]) => id);
-    $('applications-status').textContent = 'Simulation-theory inputs proposed. Hypothetical arithmetic only — no laboratory action, treatment or safety assessment.';
-    onStateChange({ applicationsPerspective: { plannedFatVolumeML: optional('apps-fat-volume'), resorptionFraction: optional('apps-resorption'), fatRetouchYears: optional('apps-fat-retouch'), implantReplacementYears: optional('apps-implant-years'), planningHorizonYears: optional('apps-horizon'), selectedApproachIds } });
+    const outcome = onStateChange({ applicationsPerspective: { plannedFatVolumeML: optional('apps-fat-volume'), resorptionFraction: optional('apps-resorption'), fatRetouchYears: optional('apps-fat-retouch'), implantReplacementYears: optional('apps-implant-years'), planningHorizonYears: optional('apps-horizon'), selectedApproachIds } });
+    if (outcome?.ok === false) $('applications-status').textContent = `Previous inputs retained. ${outcome.error}`;
+    else $('applications-status').textContent = 'Simulation-theory inputs updated. Hypothetical arithmetic only — no laboratory action, treatment or safety assessment.';
   }
   function formatResult(r, theory) {
     const n = v => v.toLocaleString('en-US', { maximumFractionDigits: 2 });
@@ -68,7 +71,7 @@ export function createApplicationsUI({ elements: $, onStateChange }) {
     for (const [id, cb] of checkboxes) cb.checked = theory.selectedApproachIds.includes(id);
     const r = evaluateApplicationsTheory(theory);
     $('applications-result').textContent = r.status === 'unconfigured'
-      ? `Hypothetical applications comparison: enter a planned fat-graft volume and a hypothetical resorption fraction to compute one-pass retention and intervention counts. ${r.notices[0]}`
+      ? `Hypothetical applications comparison: enter a planned fat-graft volume and resorption fraction, or a planning horizon with regraft/implant cadence, to compute retention or intervention counts. ${r.notices[0]}`
       : formatResult(r, theory);
   }
   return { render, dispose() { if (!disposed) { disposed = true; listeners.forEach(remove => remove()); } } };

@@ -47,3 +47,31 @@ test('explicit fit application records the applied value without mutating the fi
   assert.equal(jobs.length, 2);
   ui.dispose();
 });
+
+test('analysis UI reverts invalid resolution/boundary inputs and removes all listeners on dispose', () => {
+  const nodes = new Map();
+  const $ = id => {
+    if (!nodes.has(id)) {
+      nodes.set(id, {
+        value: id === 'oxygen3d-demand' ? '1' : id === 'oxygen3d-resolution' ? '17' : id === 'oxygen3d-boundary' ? 'all-faces' : '1',
+        textContent: '', disabled: false, hidden: false, listeners: new Map(),
+        addEventListener(e, fn) { this.listeners.set(e, fn); },
+        removeEventListener(e, fn) { if (this.listeners.get(e) === fn) this.listeners.delete(e); },
+        replaceChildren() {},
+      });
+    }
+    return nodes.get(id);
+  };
+  const client = { invalidate() {}, dispose() {}, request() { return new Promise(() => {}); } };
+  const ui = createAnalysisUI({ elements: $, client });
+  $('oxygen3d-resolution').value = '999';
+  $('oxygen3d-resolution').listeners.get('change')();
+  assert.equal($('oxygen3d-resolution').value, 17, 'invalid resolution reverts');
+  $('oxygen3d-boundary').value = 'bogus-boundary';
+  $('oxygen3d-boundary').listeners.get('change')();
+  assert.equal($('oxygen3d-boundary').value, 'all-faces', 'invalid boundary reverts');
+  const trackedIds = ['oxygen3d-demand', 'oxygen3d-resolution', 'oxygen3d-boundary', 'oxygen3d-solve', 'oxygen3d-axis', 'oxygen3d-slice', 'fit3d-file', 'fit3d-example', 'fit3d-clear', 'fit3d-run', 'fit3d-apply', 'flow-r0', 'flow-r1', 'flow-r2'];
+  assert.equal(trackedIds.filter(id => $(id).listeners.size > 0).length, 14);
+  ui.dispose();
+  for (const id of trackedIds) assert.equal($(id).listeners.size, 0, `${id} listener leaked after dispose`);
+});

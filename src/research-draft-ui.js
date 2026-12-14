@@ -22,6 +22,7 @@ function immutableClone(value) {
 export function createResearchDraftUI({ elements: $, workspace, onChange = () => {} }) {
   const container = $('draft-editor'), status = $('draft-status'), cards = $('draft-cards');
   if (!container || typeof container.append !== 'function') throw new TypeError('draft editor container missing');
+  container.replaceChildren?.();
   const fields = {};
   const alternativeRows = [];
   const listeners = [];
@@ -90,6 +91,15 @@ export function createResearchDraftUI({ elements: $, workspace, onChange = () =>
   addInput('parentHypothesisIds', 'Parent hypothesis ids (comma separated)');
   addInput('providerIds', 'Provider ids for query plans (comma separated)', 'pubmed');
 
+  const clearStaleBaseline = () => {
+    if (editBaseline && fields.id.value.trim() !== editBaseline.id) {
+      editBaseline = null;
+      populatedListSerializations.clear();
+    }
+  };
+  on(fields.id, 'input', clearStaleBaseline);
+  on(fields.id, 'change', clearStaleBaseline);
+
   const altContainer = document.createElement('div');
   container.append(altContainer);
   function addAlternative() {
@@ -97,11 +107,27 @@ export function createResearchDraftUI({ elements: $, workspace, onChange = () =>
     const number = alternativeRows.length + 1;
     const row = { id: document.createElement('input'), prediction: document.createElement('input'), falsifier: document.createElement('input') };
     row.id.id = row.id.name = `draft-alt-${number}-id`;
+    row.id.placeholder = `Alternative ${number} id`;
+    row.id.setAttribute?.('aria-label', `Alternative ${number} id`);
     row.prediction.id = row.prediction.name = `draft-alt-${number}-prediction`;
+    row.prediction.placeholder = 'Observable prediction';
+    row.prediction.setAttribute?.('aria-label', `Alternative ${number} prediction`);
     row.falsifier.id = row.falsifier.name = `draft-alt-${number}-falsifier`;
+    row.falsifier.placeholder = 'What would falsify it';
+    row.falsifier.setAttribute?.('aria-label', `Alternative ${number} falsifier`);
     row.wrap = document.createElement('div');
+    const makeAltLabel = (labelText, input) => {
+      const label = document.createElement('label');
+      label.textContent = labelText;
+      label.append(input);
+      return label;
+    };
     row.wrap.textContent = `Alternative ${number}`;
-    row.wrap.append(row.id, row.prediction, row.falsifier);
+    row.wrap.append(
+      makeAltLabel('Id', row.id),
+      makeAltLabel('Prediction', row.prediction),
+      makeAltLabel('Falsifier', row.falsifier),
+    );
     altContainer.append(row.wrap);
     alternativeRows.push(row);
     return true;
@@ -115,8 +141,12 @@ export function createResearchDraftUI({ elements: $, workspace, onChange = () =>
   addAlternative();
   addAlternative();
 
+  function activeBaseline() {
+    return editBaseline && editBaseline.id === fields.id.value.trim() ? editBaseline : null;
+  }
   function listField(name, parse) {
-    if (editBaseline && populatedListSerializations.get(name) === fields[name].value) return structuredClone(editBaseline[name]);
+    const baseline = activeBaseline();
+    if (baseline && populatedListSerializations.get(name) === fields[name].value) return structuredClone(baseline[name]);
     return parse(fields[name].value);
   }
   function editableFields() {
@@ -135,16 +165,17 @@ export function createResearchDraftUI({ elements: $, workspace, onChange = () =>
     };
   }
   function collectCard() {
+    const baseline = activeBaseline();
     return {
-      ...(editBaseline ? structuredClone(editBaseline) : {}),
+      ...(baseline ? structuredClone(baseline) : {}),
       ...editableFields(),
       authorship: {
-        ...(editBaseline?.authorship ?? {}),
-        createdBy: editBaseline?.authorship.createdBy ?? fields.authorshipCreatedBy.value,
+        ...(baseline?.authorship ?? {}),
+        createdBy: baseline?.authorship.createdBy ?? fields.authorshipCreatedBy.value,
         method: fields.authorshipMethod.value,
-        reviewedBy: editBaseline?.authorship.reviewedBy ?? null,
+        reviewedBy: baseline?.authorship.reviewedBy ?? null,
       },
-      reviewStatus: editBaseline?.reviewStatus ?? 'unreviewed',
+      reviewStatus: baseline?.reviewStatus ?? 'unreviewed',
     };
   }
   function renderCards() {
@@ -225,12 +256,14 @@ export function createResearchDraftUI({ elements: $, workspace, onChange = () =>
   function save() {
     if (disposed) return;
     try {
+      clearStaleBaseline();
+      const baseline = activeBaseline();
       const candidate = collectCard();
       const existing = workspace.get(candidate.id);
-      if (editBaseline && existing && JSON.stringify(existing) !== JSON.stringify(editBaseline)) {
+      if (baseline && existing && JSON.stringify(existing) !== JSON.stringify(baseline)) {
         throw new RangeError(`Save conflict for ${candidate.id}: the current workspace record differs from the loaded baseline. Reload the current record before saving; nothing was overwritten.`);
       }
-      const target = existing ?? editBaseline;
+      const target = existing ?? baseline;
       const changed = !target || JSON.stringify(editableProjection(target)) !== JSON.stringify(editableProjection(candidate));
       const card = {
         ...(target ? structuredClone(target) : {}),
@@ -271,19 +304,24 @@ export function createResearchDraftUI({ elements: $, workspace, onChange = () =>
   }
 
   const addAlternativeButton = document.createElement('button');
+  addAlternativeButton.type = 'button';
   addAlternativeButton.textContent = 'Add competing alternative';
   on(addAlternativeButton, 'click', () => { if (!addAlternative()) status.textContent = 'Alternatives are bounded at 8.'; });
   const removeAlternativeButton = document.createElement('button');
+  removeAlternativeButton.type = 'button';
   removeAlternativeButton.textContent = 'Remove last alternative';
   on(removeAlternativeButton, 'click', () => { if (!removeAlternative()) status.textContent = 'At least 2 competing alternatives are required.'; });
   const saveButton = document.createElement('button');
+  saveButton.type = 'button';
   saveButton.textContent = 'Save draft';
   on(saveButton, 'click', save);
   const queryButton = document.createElement('button');
+  queryButton.type = 'button';
   queryButton.textContent = 'Generate local query plans';
   on(queryButton, 'click', generateQueries);
   container.append(addAlternativeButton, removeAlternativeButton, saveButton, queryButton);
   on(cards, 'click', event => {
+    if (disposed) return;
     const id = event.target?.id;
     if (typeof id === 'string' && id.startsWith('draft-edit-')) loadCard(id.slice('draft-edit-'.length));
   });
@@ -294,6 +332,7 @@ export function createResearchDraftUI({ elements: $, workspace, onChange = () =>
       const target = fields[name];
       if (!target) throw new RangeError(`Unknown draft field ${name}`);
       target.value = String(value);
+      if (name === 'id') clearStaleBaseline();
     },
     setAlternative(index, values) {
       const row = alternativeRows[index];

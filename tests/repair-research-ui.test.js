@@ -77,3 +77,25 @@ test('research UI requires proposal callbacks and ignores change events after di
   handler();
   assert.equal(proposed, null);
 });
+
+test('selecting a method clears stale status and comparison inputs update local comparison-status', () => {
+  const { $ } = harness();
+  let comparisonOutcome = { ok: true };
+  const ui = createRepairResearchUI({
+    elements: $,
+    onSelectionChange: () => ({ ok: true }),
+    onComparisonChange: () => comparisonOutcome,
+  });
+  ui.render(defaultLearningState());
+  $('research-system').value = 'human-msc';
+  $('research-system').listeners.change();
+  assert.match($('research-status').textContent, /cleared/i);
+  $('research-method').value = 'bhat-media-expansion';
+  $('research-method').listeners.change();
+  assert.match($('research-status').textContent, /Method comparison updated/i);
+  comparisonOutcome = { ok: false, error: 'baselineHours out of range' };
+  $('comparison-baseline').value = '-5';
+  $('comparison-baseline').listeners.change();
+  assert.match($('comparison-status').textContent, /Previous inputs retained.*baselineHours/i);
+  ui.dispose();
+});

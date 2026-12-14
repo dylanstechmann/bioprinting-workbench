@@ -13,6 +13,9 @@ test('run records validate identity, kind and status without relabelling anythin
   assert.throws(() => createRunRecord({ ...base, kind: 'ghost-kind' }), RangeError);
   assert.throws(() => createRunRecord({ ...base, status: 'bogus' }), RangeError);
   assert.throws(() => createRunRecord({ ...base, createdAt: 'not-a-timestamp' }), TypeError);
+  assert.throws(() => createRunRecord({ ...base, createdAt: '2026-02-30T00:00:00Z' }), TypeError);
+  assert.throws(() => createRunRecord({ ...base, createdAt: '2026-04-31T00:00:00Z' }), TypeError);
+  assert.throws(() => createRunRecord({ ...base, createdAt: '2026-01-01T24:00:00Z' }), TypeError);
   const record = createRunRecord({ ...base, status: 'unidentifiable', datasetRecordId: 'dataset-1' });
   assert.equal(record.status, 'unidentifiable'); // fit-specific status preserved, never coerced to failed
   assert.equal(record.datasetRecordId, 'dataset-1');

@@ -1,3 +1,55 @@
+# Agent-run verification — full-scope hardening wave, December 13, 2026
+
+AI-assisted software verification on a personal hobby/learning project (branch `wave/release-gate-harden-2026-12-08`, starting from HEAD `9acf22c`). These are agent-run local software checks only; they do not establish biological, clinical, printability, safety, owner-review or publication approval.
+
+## Scope verified
+
+All seven tracks of the release-gate and workbench hardening wave were implemented and verified locally:
+
+1. **3D presentation, overlays, framing & WebGL fallback**: `'laboratory'`-scale 3D overlays mount on an elevated `overlayAnchor` clear of the bioprinter's transmissive glass door (visually verified in headless Chromium screenshots) with non-coplanar `DoubleSide` field layers, connected solved `flow-network` branch arches, and matching world-space laboratory cut-plane bounds; active cut planes reapply after overlay/scale updates; unsolved `box-oxygen-slice` and disabled-channel `flow-network` surface real unavailable reasons; `#filaments` remains accurate off-laboratory scale; resize and `[data-camera]` clicks preserve non-laboratory presentation framing; shared glass material is no longer mutated; `#view-label` is unified; `--disable-webgl` disables `#magnify-construct` and all five `#presentation-*` controls with explicit unavailable copy.
+2. **UI controller lifecycle & teardown**: added `dispose()`, listener tracking, disposal guards, worker teardown, superseded Blob URL revocation, and mount-duplication guards across UI controllers, plus `pagehide` teardown in `src/app.js` and full 3D-oxygen invalid-input reversion in `src/analysis-ui.js`.
+3. **Research library UX, validation & routing**: active-card validation errors (no silent Card-2-only writes or premature optimistic status; dedicated `#genome-restore-status` on Card 13 without wiping `#genome-restore-result`), checkbox-uncheck clearing on linked expansion inputs, `#comparison-status` feedback on Card 5, calculated results for implant-only/regraft-only Applications and organ-schedule Longevity Theory inputs, consistent `.excluded-lever` styling, unknown `#hash` fallback to `studio`, and descendant `#hash` card reveal.
+4. **SVG layout & Models grid fixes**: closed the missing `</article>` tag after the Resistance Network panel in `index.html`, updated `#hardware-cost-chart`, `#nozzle-chart` (plus `sourcesById` lookup and `change`/`blur` revert that preserves error status without firing spurious updates), and `#vascular-cross-sections` capillary SVG + CSS override so live Chromium `getBBox()` and rendered screenshots confirm zero viewBox clipping and zero label overlap across desktop and mobile viewports.
+5. **Model exploration, cockpit, drafts & catalog validation**: removed `'sweep'` from `flow-resistance`, synchronized `#sweep-axis`/`#sweep-axis2`, rejected empty/trailing sweep values and non-integers on integer axes, allowed differing-`baseInputs` comparisons on matching model/axes, exposed native runs with zero hypotheses in Research Cockpit, split import/export generations, non-destructive `syncDrafts`, safe anonymous foreign-run handling, stale edit-baseline clearing in `research-draft-ui`, `periodic-write-back` `claimCount` enforcement (`5`), real `tissue-atlas` `relatedIds` validation, strict UTC date parsing in `run-records`, and deterministic `finishedAt = importedAt` in `slab-measurement`.
+6. **Release gate, claims scanner, Blender isolation, browser harnesses & CI**: removed the whole-file `index.html` allowlist bypass in `scripts/scan-claims.mjs` and extended scanning to `index.html`, `README.md`, and public `docs/*.md`; added `perfusion-pump` (`Pump_`) to `check-authoring-isolation.mjs` and `blender_authoring_check.py`; replaced tautological isolation test with broken-fixture tests; added four missing catalog validators and `NON_BROWSER_MODULES`/`NON_WEB_RECEIPTS` inventory filtering to `verify-release.mjs`; fixed `browser-roundtrip.js`, `browser-resource-matrix.js`, `browser-exchange-regression.mjs`, and `browser-smoke-measurement.cjs`; expanded `.github/workflows/measurement-checks.yml` and added manual allowlisted `.github/workflows/pages-allowlist.yml`.
+7. **Docs & `feat/m11-settlement-intake` integration**: folded `m11` with pure browser-safe ESM `src/settlement-intake.js` and Node-only I/O + `lstatSync`/size guards in `scripts/audit-settlement-run.mjs`; rebuilt `assets/model-provenance.json` for edited research/domain modules in the provenance closure and updated the two-line `src/genome-restore.js` `receipt_pin` in `examples/settlement-006/owner-s3-worksheet.json` (new SHA-256 `98f70d3f4931b1e7cc6aa818d2a1973ce5844d903c19ce4ad144e94f6700bfc0`; `operations-contribution.json` and `scenario.json` unchanged).
+
+## Observed automated Node & Python gates
+
+| Check | Observed result |
+|---|---|
+| `npm test` | 475 tests: 473 pass, 0 fail, 2 skipped (sibling repo not present) |
+| `npm run check` | 227 project modules syntax checked |
+| `npm run provenance:check` | PASS (`assets/model-provenance.json` matches implementation closure) |
+| `npm run readiness:check` | PASS (R0 ceiling verified for 5 GLB assets) |
+| `npm run verify:exchange-parity` | 22/22 PASS against `regen-workbench` |
+| `node scripts/scan-claims.mjs` | 0 unreviewed findings, 0 reviewed across 147 authored source and public doc files |
+| `node scripts/check-authoring-isolation.mjs` | 43 invariants across `authoring_common.py` and 5 author scripts, 0 failures |
+| `emit-settlement-003..005` byte check | Byte-exact match (6,788 / 8,418 / 17,176 bytes) |
+| `emit-settlement-006 --check` & `emit-settlement-007 --check` | PASS (006 worksheet SHA-256 `98f70d3f...`; 007 bundle & 4 fixtures match) |
+| Python `settlement_operations.py` & `settlement_004..007_contract.py` | All 5 contribution validators + 006 S3 worksheet validator PASS (`python3 -B`) |
+| `npm run audit:settlement-intake` & directory audit | PASS (`status: verified`, 1 example contribution) |
+| `python3 -B -m py_compile tests/blender_authoring_check.py assets/author_*.py assets/authoring_common.py` | PASS |
+| `npm run verify:release` | All local checks PASS, 6 explicit `NOT-RUN` gates, 162 candidate files (29 non-browser modules/receipts excluded) |
+| `git diff --check` | PASS (0 whitespace diagnostics) |
+
+## Observed live headless Chromium checks
+
+Executed offline against loopback static server (`127.0.0.1`) using cached Playwright (`playwright-core`) and headless Chromium `153.0.8010.12` (no packages installed, no external network requests):
+
+| Browser harness / matrix | Viewports & graphics modes | Observed result |
+|---|---|---|
+| `npm run verify:browser-exchange` (`browser-exchange-regression.mjs`) | 1280×720, ANGLE/SwiftShader & `--disable-webgl` (isolated fresh pages) | PASS (archived 3,889-byte bundle `ef4319aa...` & 25-byte sidecar `91f6a1f8...`, `slab-fit-1` `webgl`/`fallback`, 0 page errors, 0 external requests; `--disable-webgl` presentation properly `blocked`) |
+| `node scripts/browser-smoke-measurement.cjs` | WebGL active & `--disable-webgl` | PASS (measurement fit + fresh-page exchange both pass in both modes) |
+| `scripts/browser-verification-suite.js` (all 6 parts: `presentation`, `exchange`, `convergence`, `provenance`, `exploration`, `drafts`) | 1280×720 & 390×844 WebGL; plus `--disable-webgl` (`presentation` blocked, `exchange`/`exploration`/`drafts` pass) | PASS (0 page errors, `0px` horizontal overflow) |
+| Direct live DOM / 3D / SVG `getBBox()` & screenshot inspection | 1280×720 & 390×844, WebGL & `--disable-webgl` | PASS (rendered screenshots confirmed unobstructed `'laboratory'`-scale 3D overlays above bioprinter + `x=0.5` cut-plane slicing + live `flow-r0` arch shift, exact camera invariance on `[data-camera]` clicks in `'construct'` scale, fixed `index.html` Models `<article>` siblings, `nozzle-shear` blur error preservation, staged 162-file allowlisted `_site/` with 0 failed requests, **0 clipping & 0 text overlap** in `#hardware-cost-chart`, `#nozzle-chart`, and all 3 `#vascular-cross-sections` SVGs, 0 page errors, `0px` overflow) |
+| `scripts/browser-resource-matrix.js` (`m1`, GLB-settled & frame-synchronized cycles 0–2) | 1280×720 WebGL | PASS (12 settled rows after all 5 GLBs settled; `lab/low` documented `+1` texture warmup `15→16` and `treedome/balanced` `+1` initial geometry warmup `290→291`, all other configs identical between cycle 0 and cycle 1; settled-cycle counts only, not a GPU-leak certificate) |
+| `scripts/browser-roundtrip.js` (`export`, `desk`, `return`, `desk-controls`) against loopback `regen-workbench/tests/browser_exchange_server.py` (mocked provider, temp store) | 1280×720 WebGL | PASS (all 4 parts, 7 checks, scenario fingerprint invariant, idempotent re-import, bounded Desk error matrix, `regen-workbench` working tree untouched) |
+
+## Standing not-run gates
+
+Live Blender 5.1.2 execution (Blender is not installed in this Linux container), Firefox/WebKit/Safari and physical-device/GPU checks, assistive-technology traversal, independent citation/scientific review, external claims review, live-provider credentials demo, owner visual acceptance, owner release approval, and deployment remain **not-run**.
+
 # Agent-run verification — native capture provenance, November 27, 2026
 
 This uncommitted continuation is based on HEAD 6fb7c382468d4fbbfbe5601202f23714127e8c85. The prepared patch passed git apply --check before application. Existing dirty-tree changes were retained, including the prior untracked docs/browser-exchange-2026-11-27.json (11,436 bytes; SHA-256 45e776f1a6b64fdfff7f0a21328a553551eb01130b90de761715ee5dcb0c4e73, unchanged).

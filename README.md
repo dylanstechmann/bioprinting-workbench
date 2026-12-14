@@ -95,6 +95,33 @@ equipment, patient records or experimental measurements are connected.
 - `src/oxygen-handoff.js`: bounded `synthetic-oxygen-profile/1` export of the slab or
   Krogh planar limit for later cross-model comparison (see
   [handoff contract](docs/OXYGEN_HANDOFF.md)); synthetic serialization, not calibration.
+- `src/settlement-contribution.js`, `scripts/export-settlement-contribution.mjs`: synthetic
+  daily print-run resource estimator and deterministic `settlement-contribution/1` exporter
+  for the cross-portfolio `settlement-001` scenario (`examples/settlement-001/contribution.json`,
+  see [settlement-001 notes](docs/settlement-001.md)); illustrative only, `BG-001..015`
+  unresolved and `sustainability` `not_assessed`.
+- `src/settlement-multisite.js`, `scripts/export-settlement-002.mjs`: synthetic 7-site
+  microgravity/subsurface bio-lab batch & robot-tending scheduler, deterministic
+  `settlement-contribution/2` exporter (`examples/settlement-002/contribution.json`), and
+  Research Desk `settlement-desk-handoff/1` handoff (`examples/settlement-002/desk-handoff.json`,
+  see [settlement-002 notes](docs/settlement-002.md)); illustrative only, `BG-001..015`
+  unresolved, `deep-space-ship` deferred, and `sustainability` `not_assessed`.
+- `src/settlement-operations.js`, `scripts/emit-settlement-003.mjs`: synthetic `bio-lab`
+  weekly task demand and Krogh/slab vascular diffusion & construct-geometry longevity links
+  (`operations-contribution/1` at `examples/settlement-003/operations-contribution.json`,
+  validated by vendored `scripts/settlement_operations.py`; see
+  [settlement-003 notes](docs/settlement-003.md)); illustrative and evidence-only,
+  `BG-001..015` unresolved, `deep-space-ship` `exploratory_deferred`, and `sustainability`
+  `not_assessed`.
+- `src/settlement-004.js`, `scripts/emit-settlement-004.mjs`: synthetic `settlement-004`
+  `bio-lab` contribution (`operations-contribution/2` at
+  `examples/settlement-004/operations-contribution.json`, validated by vendored
+  `scripts/settlement_004_contract.py`; see [settlement-004 notes](docs/settlement-004.md)),
+  adding `evidence_depth` grades across Krogh/1D-slab/3D-box (`src/vascular-supply.js`,
+  `src/oxygen.js`, `src/oxygen3d.js`, `src/oxygen-handoff.js`) links and a software-only
+  `S0_software_only` `deep-space-ship` microgravity transport boundary-comparison run;
+  illustrative and evidence-only, `BG-001..015` unresolved, `sustainability` `not_assessed`,
+  `physical_flight_ready=false`, and `habitability_assessed=false`.
 - `src/repair-research.js`, `src/method-recipes.js`, `src/planning-comparison.js`:
   species-separated method evidence, provenance-bound recipe cards and user-hypothetical
   arithmetic (see [methods](docs/REPAIR_METHODS.md), [recipes](docs/METHOD_RECIPES.md)).
@@ -138,7 +165,7 @@ See [methods](docs/METHODS.md), [sources](docs/SOURCES.md),
 [assets and Blender/CAD extension path](docs/ASSETS.md) and [roadmap](docs/ROADMAP.md).
 This first release prioritizes coherent interactive equipment and inspectable geometry;
 it is a real-time illustrative 3D scene, not a photorealistic or physically validated digital twin.
-The printer, incubator, microscope and perfusion chamber have original **Blender-authored
+The printer, incubator, microscope, perfusion chamber and perfusion pump have original **Blender-authored
 GLBs**, independently loaded with procedural fallbacks; the animated printhead and dynamic
 storyboard content remain procedural. See
 [asset provenance and regeneration](docs/ASSETS.md).
@@ -162,8 +189,8 @@ Original project source is MIT licensed. Scientific ideas and third-party softwa
 their original attribution; no independent scientific review or physical validation is implied.
 ## Development history and publication status
 
-The site is published from this repository's main branch and was serving **v0.17.0-dev** at the
-last recorded live check (v0.18.0-dev follows the same publish-then-verify pattern; see
+The site is published from this repository's main branch (`main / /`) and was serving **v0.25.0-dev** at the
+last recorded live check (see
 [VERIFICATION.md](docs/VERIFICATION.md)). Every milestone since 0.10 is in the repository
 history and [CHANGELOG.md](CHANGELOG.md); the sections below keep the early working-tree
 notes that once described pre-publication work, edited only where they contradicted the

@@ -84,10 +84,12 @@ export function createScientificOverlays({ THREE, parent, registry = OVERLAY_DEF
         const box = definition.coordinateSpace === 'normalized-box';
         const geometry = new THREE.PlaneGeometry(box ? 1.6 : 1.8, box ? 1.6 : 0.9);
         resources.push(geometry);
-        const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, opacity: 0.85 });
+        const materialOpts = { map: texture, transparent: true, opacity: 0.85 };
+        if (THREE.DoubleSide !== undefined) materialOpts.side = THREE.DoubleSide;
+        const material = new THREE.MeshBasicMaterial(materialOpts);
         resources.push(material);
         object = new THREE.Mesh(geometry, material);
-        object.position.set(0, box ? 1.2 : 1.1, 0);
+        object.position.set(0, box ? 1.2 : 1.1, box ? 0.04 : -0.04);
       } else if (definition.representation === 'network') {
         const edges = Array.isArray(data.edges) ? data.edges.slice(0, 256) : [];
         const points = [];
@@ -109,7 +111,8 @@ export function createScientificOverlays({ THREE, parent, registry = OVERLAY_DEF
         const material = new THREE.MeshStandardMaterial({ color: 0xe7d9a8, roughness: 0.8 });
         resources.push(material);
         object = new THREE.Mesh(geometry, material);
-        object.position.set(0, 1.15, 0);
+        const panelX = id === 'nozzle-shear-reference' ? -0.9 : id === 'vascular-supply-reference' ? 0.9 : 0;
+        object.position.set(panelX, 1.15, 0.14);
       }
       object.userData.overlayId = id;
       parent.add(object);

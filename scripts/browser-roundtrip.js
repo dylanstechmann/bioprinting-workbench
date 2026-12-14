@@ -123,7 +123,7 @@ async function scenarioFingerprint(page) {
     const values = {};
     for (const id of ['spacing', 'layers', 'population', 'perfusion', 'channels', 'recipient', 'demand']) {
       const element = document.getElementById(id);
-      values[id] = element ? element.value : null;
+      values[id] = element ? (element.type === 'checkbox' ? element.checked : element.value) : null;
     }
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(values)));
     return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
@@ -316,6 +316,7 @@ async function runReturnPart({ browser, page, desk, checkpoint, captureError, ch
       const mapped = expected.status === 'complete' ? 'succeeded' : expected.status;
       if (!run || run.status !== mapped) throw new Error(`Desk run status was not preserved for ${expected.id}: expected ${mapped}, got ${run?.status ?? 'missing'}`);
     }
+    await page.getByRole('tab', { name: 'Research library', exact: true }).click();
     await page.locator('#cockpit-import').setInputFiles({ name: 'bioprint-results.json', mimeType: 'application/json', buffer: Buffer.from(manifestText) });
     await page.waitForFunction(() => !document.getElementById('cockpit-apply').disabled);
     await page.locator('#cockpit-apply').click();
@@ -334,6 +335,7 @@ async function runReturnPart({ browser, page, desk, checkpoint, captureError, ch
     const after = await scenarioFingerprint(page);
     if (after !== before) throw new Error('Return import mutated scenario state');
     // Idempotence: re-importing the same manifest must not duplicate or drop records.
+    await page.getByRole('tab', { name: 'Research library', exact: true }).click();
     await page.locator('#cockpit-import').setInputFiles({ name: 'bioprint-results.json', mimeType: 'application/json', buffer: Buffer.from(manifestText) });
     await page.waitForFunction(() => !document.getElementById('cockpit-apply').disabled);
     await page.locator('#cockpit-apply').click();

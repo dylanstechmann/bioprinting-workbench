@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createResearchCockpitUI } from '../src/research-cockpit-ui.js';
 import { emptyExchangeState } from '../src/research-exchange.js';
 import { createRunRegistry } from '../src/run-records.js';
@@ -159,4 +160,91 @@ test('optional cockpit edit hands off the latest defensive card clone without ot
     listener({ target: button });
     assert.equal(edited.length, 1, 'disposed handoff is inert');
   } finally { globalThis.document = original; }
+});
+
+test('replacing an unreadable sidecar clears the previous verified export and its bytes', async () => {
+  const original = globalThis.document;
+  const { $ } = stubEnv();
+  globalThis.document = { createElement: () => stubEnv().$('row') };
+  const ui = createResearchCockpitUI({ elements: $ });
+  try {
+    const fixture = name => readFileSync(new URL('./fixtures/research-exchange/' + name, import.meta.url));
+    await $('cockpit-import').listeners.get('change')({
+      target: { files: [{ text: async () => fixture('roundtrip.json').toString('utf8') }] },
+    });
+    await $('cockpit-apply').listeners.get('click')();
+    const select = file => $('cockpit-artifacts').listeners.get('change')({ target: { files: [file] } });
+    const exportFiles = $('cockpit-export').listeners.get('click');
+    const bytes = fixture('synthetic.json');
+    await select({ name: 'synthetic.json', size: bytes.length, arrayBuffer: async () => bytes });
+    await exportFiles();
+    assert.equal($('cockpit-downloads').children.length, 2);
+    await select({ name: 'synthetic.json', size: bytes.length, arrayBuffer: async () => { throw new Error('read failed'); } });
+    assert.equal($('cockpit-export-output').value, '');
+    await exportFiles();
+    assert.match($('cockpit-status').textContent, /Artifact bytes unavailable/);
+    assert.equal($('cockpit-downloads').children.length, 0);
+  } finally {
+    ui.dispose();
+    globalThis.document = original;
+  }
+});
+
+test('cockpit displays native runs without hypotheses, preserves preview on toggle, resets artifacts input, handles anonymous foreign runs, syncs drafts non-destructively, and cleans up dynamic listeners', async () => {
+  const original = globalThis.document;
+  const { $ } = stubEnv();
+  const createdInputs = [];
+  const make = tag => {
+    const el = {
+      tag, children: [], value: '', textContent: '', className: '', disabled: false, checked: false, type: '', listeners: new Map(),
+      append(...nodes) { this.children.push(...nodes); },
+      replaceChildren(...nodes) { this.children = nodes; },
+      addEventListener(name, fn) { this.listeners.set(name, fn); },
+      removeEventListener(name, fn) { if (this.listeners.get(name) === fn) this.listeners.delete(name); },
+    };
+    if (tag === 'input') createdInputs.push(el);
+    return el;
+  };
+  globalThis.document = { createElement: make };
+  const registry = createRunRegistry();
+  registry.add({ id: 'native-run-1', kind: 'sweep-run', modelId: 'slab-oxygen', status: 'succeeded', createdAt: '2026-11-04T00:00:00Z', payload: { spec: {}, points: [] }, artifactFileName: 'native-run-1.json' });
+  const ui = createResearchCockpitUI({ elements: $, runRegistry: registry });
+  try {
+    // Native runs visible even with zero hypotheses
+    assert.ok($('cockpit-cards').children.some(n => n.textContent.includes('native-run-1')));
+    // Load pending import preview, then toggle export checkbox -> preview must stay intact
+    await $('cockpit-import').listeners.get('change')({ target: { files: [{ text: async () => minimalBundleText }], value: 'a.json' } });
+    assert.equal($('cockpit-apply').disabled, false);
+    const nativeCheckbox = createdInputs.find(el => el.type === 'checkbox');
+    assert.ok(nativeCheckbox);
+    nativeCheckbox.checked = false;
+    nativeCheckbox.listeners.get('change')();
+    assert.equal($('cockpit-apply').disabled, false, 'toggling export checkbox preserves pending import preview');
+    // Selecting artifact files resets event.target.value
+    const artifactTarget = { files: [{ name: 'synthetic.json', size: 2, arrayBuffer: async () => new Uint8Array([123, 125]) }], value: 'C:\\synthetic.json' };
+    await $('cockpit-artifacts').listeners.get('change')({ target: artifactTarget });
+    assert.equal(artifactTarget.value, '', '#cockpit-artifacts resets input value');
+    // syncDrafts preserves pending preview and unchecked native run selection
+    const draftCard = JSON.parse(minimalBundleText).hypotheses[0];
+    ui.syncDrafts({ hypotheses: [{ ...draftCard, id: 'local-draft' }], queries: [] });
+    assert.equal($('cockpit-apply').disabled, false, 'syncDrafts preserves pending import preview');
+    const nativeLabelAfterSync = $('cockpit-selection').children.find(l => l.children.some(c => (c.textContent || '').includes('native-run-1')));
+    assert.equal(nativeLabelAfterSync.children[0].checked, false, 'syncDrafts does not auto-reselect unchecked native runs');
+    // Anonymous foreign run (id: null) renders disabled and does not break export
+    const anonBundle = JSON.parse(minimalBundleText);
+    anonBundle.modelRuns = [{ modelId: 'external-model', id: null, status: 'succeeded', note: 'anon', queryPlanId: null, deskRunId: null }];
+    ui.setState({ ...emptyExchangeState(), hypotheses: anonBundle.hypotheses, modelRuns: anonBundle.modelRuns });
+    const anonLabel = $('cockpit-selection').children.find(l => l.children.some(c => (c.textContent || '').includes('anonymous')));
+    assert.ok(anonLabel && anonLabel.children[0].disabled === true);
+    await $('cockpit-export').listeners.get('click')();
+    assert.ok($('cockpit-export-output').value.includes('"hyp-x"'), 'export succeeds despite anonymous foreign run');
+    // Dynamic selection checkbox listeners are cleaned up on dispose
+    const activeCheckboxes = $('cockpit-selection').children.map(l => l.children[0]).filter(cb => !cb.disabled);
+    assert.ok(activeCheckboxes.length >= 1 && activeCheckboxes.every(cb => cb.listeners.size === 1));
+    ui.dispose();
+    assert.ok(activeCheckboxes.every(cb => cb.listeners.size === 0), 'selection checkbox listeners removed on dispose');
+  } finally {
+    ui.dispose();
+    globalThis.document = original;
+  }
 });

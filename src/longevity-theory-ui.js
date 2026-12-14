@@ -22,6 +22,7 @@ export function createLongevityTheoryUI({ elements: $, onStateChange }) {
     return li;
   }
   const cards = $('longevity-barriers');
+  cards.replaceChildren();
   for (const b of catalog) {
     const card = document.createElement('article');
     const label = document.createElement('label');
@@ -41,14 +42,17 @@ export function createLongevityTheoryUI({ elements: $, onStateChange }) {
     if (disposed) return;
     const optional = id => $(id).value.trim() === '' ? null : Number($(id).value);
     const selectedBarrierIds = [...checkboxes.entries()].filter(([, cb]) => cb.checked).map(([id]) => id);
-    $('longevity-status').textContent = 'Simulation-theory inputs proposed. Hypothetical arithmetic only — no laboratory action, treatment or safety assessment.';
-    onStateChange({ longevityPerspective: { singleOrganFailureFraction: optional('longevity-fraction'), replacedOrganCount: optional('longevity-organs'), replacementCadenceYears: optional('longevity-cadence'), planningHorizonYears: optional('longevity-horizon'), selectedBarrierIds } });
+    const outcome = onStateChange({ longevityPerspective: { singleOrganFailureFraction: optional('longevity-fraction'), replacedOrganCount: optional('longevity-organs'), replacementCadenceYears: optional('longevity-cadence'), planningHorizonYears: optional('longevity-horizon'), selectedBarrierIds } });
+    if (outcome?.ok === false) $('longevity-status').textContent = `Previous inputs retained. ${outcome.error}`;
+    else $('longevity-status').textContent = 'Simulation-theory inputs updated. Hypothetical arithmetic only — no laboratory action, treatment or safety assessment.';
   }
   function formatResult(r, theory) {
     const n = v => v.toLocaleString('en-US', { maximumFractionDigits: 4 });
     const lines = [];
-    lines.push(`Addressable ceiling: ${n(r.addressableCeiling)} of deaths — an absolute best case even if every printed-organ transplant worked perfectly and forever.`);
-    lines.push(`Untouched in principle: ${n(r.unaffectedShare)} — systemic aging, multi-organ failure, neurodegeneration and cancer are not addressed by replacing single organs.`);
+    if (r.addressableCeiling !== null) {
+      lines.push(`Addressable ceiling: ${n(r.addressableCeiling)} of deaths — an absolute best case even if every printed-organ transplant worked perfectly and forever.`);
+      lines.push(`Untouched in principle: ${n(r.unaffectedShare)} — systemic aging, multi-organ failure, neurodegeneration and cancer are not addressed by replacing single organs.`);
+    }
     if (r.totalReplacements !== null) lines.push(`Hypothetical schedule: ${theory.replacedOrganCount} organs × ${r.replacementsPerOrgan} replacements each = ${n(r.totalReplacements)} printed-organ transplants across ${n(theory.planningHorizonYears)} years (~${n(r.replacementsPerPersonYear)} per person-year). That is a factory plan, not a rejuvenation plan.`);
     for (const e of r.barrierEffects) lines.push(`${e.label}: ${e.note}`);
     lines.push(...r.notices);
@@ -61,7 +65,7 @@ export function createLongevityTheoryUI({ elements: $, onStateChange }) {
     for (const [id, cb] of checkboxes) cb.checked = theory.selectedBarrierIds.includes(id);
     const r = evaluateLongevityTheory(theory);
     $('longevity-result').textContent = r.status === 'unconfigured'
-      ? `Hypothetical longevity theory: enter a hypothetical single-organ-failure fraction to compute the ceiling decomposition. ${r.notices[0]}`
+      ? `Hypothetical longevity theory: enter a hypothetical single-organ-failure fraction or complete organ-schedule inputs to compute the decomposition. ${r.notices[0]}`
       : formatResult(r, theory);
   }
   return { render, dispose() { if (!disposed) { disposed = true; listeners.forEach(remove => remove()); } } };

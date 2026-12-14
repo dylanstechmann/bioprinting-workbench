@@ -62,11 +62,15 @@ export function validateBarrierCatalog(barrers, evidenceCatalog, agingCatalog) {
 export function evaluateLongevityTheory(settings) {
   const parsed = validateLongevityPerspective(settings);
   const result = { status: 'unconfigured', assumptionOrigin: 'user-hypothetical-simulation', addressableCeiling: null, unaffectedShare: null, replacementsPerOrgan: null, totalReplacements: null, replacementsPerPersonYear: null, barrierEffects: [], anchorSummaries: [], adverseSummaries: [], notices: NOTICES };
-  if (parsed.singleOrganFailureFraction === null) return result;
+  const hasCeiling = parsed.singleOrganFailureFraction !== null;
+  const hasSchedule = parsed.replacedOrganCount !== null && parsed.replacementCadenceYears !== null && parsed.planningHorizonYears !== null;
+  if (!hasCeiling && !hasSchedule) return result;
   result.status = 'calculated';
-  result.addressableCeiling = parsed.singleOrganFailureFraction;
-  result.unaffectedShare = 1 - parsed.singleOrganFailureFraction;
-  if (parsed.replacedOrganCount !== null && parsed.replacementCadenceYears !== null && parsed.planningHorizonYears !== null) {
+  if (hasCeiling) {
+    result.addressableCeiling = parsed.singleOrganFailureFraction;
+    result.unaffectedShare = 1 - parsed.singleOrganFailureFraction;
+  }
+  if (hasSchedule) {
     result.replacementsPerOrgan = Math.ceil(parsed.planningHorizonYears / parsed.replacementCadenceYears);
     result.totalReplacements = parsed.replacedOrganCount * result.replacementsPerOrgan;
     result.replacementsPerPersonYear = result.totalReplacements / parsed.planningHorizonYears;
@@ -74,7 +78,7 @@ export function evaluateLongevityTheory(settings) {
   for (const id of parsed.selectedBarrierIds) {
     const barrier = BARRIERS.find(b => b.id === id);
     let note = barrier.theoryNote;
-    if (id === 'single-organ-ceiling') note = `At your hypothetical fraction ${parsed.singleOrganFailureFraction}, single-organ replacement addresses at most ${parsed.singleOrganFailureFraction} of deaths; ${result.unaffectedShare} remains untouched in principle.`;
+    if (id === 'single-organ-ceiling' && hasCeiling) note = `At your hypothetical fraction ${parsed.singleOrganFailureFraction}, single-organ replacement addresses at most ${parsed.singleOrganFailureFraction} of deaths; ${result.unaffectedShare} remains untouched in principle.`;
     if (id === 'no-printed-solid-organ') note = 'The ceiling assumes a human organ-printing capability that no reviewed source demonstrates; treat every number here as theory.';
     if (id === 'systemic-aging-environment' && parsed.replacedOrganCount !== null) note = `Even replacing ${parsed.replacedOrganCount} organs on schedule leaves the systemic hallmarks in place; parts replacement does not reset the aged environment (theory).`;
     if (id === 'partial-reprogramming-lever') note = 'Mouse-only anchor: no human in-vivo reprogramming result is reviewed; this lever is independent of bioprinting and unproven in humans.';

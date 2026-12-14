@@ -36,7 +36,8 @@ def run_checks(root):
     specs = [('bioprinter', 'author_bioprinter', 'Printer_', ['Printer_Base', 'Printer_TopCap', 'Printer_BuildPlate', 'Printer_Glass_Door']),
              ('incubator', 'author_incubator', 'Incubator_', ['Incubator_Base', 'Incubator_Glass_Door']),
              ('microscope', 'author_microscope', 'Microscope_', ['Microscope_Base', 'Microscope_Stage', 'Microscope_Objective_1']),
-             ('perfusion-chamber', 'author_perfusion_chamber', 'Chamber_', ['Chamber_Base', 'Chamber_Glass_Lid'])]
+             ('perfusion-chamber', 'author_perfusion_chamber', 'Chamber_', ['Chamber_Base', 'Chamber_Glass_Lid']),
+             ('perfusion-pump', 'author_perfusion_pump', 'Pump_', ['Pump_Base', 'Pump_Head', 'Pump_Reservoir'])]
     for ident, module_name, prefix, required in specs:
         module = importlib.import_module(module_name)
         path = root / 'assets' / (module_name.replace('author_', '') + '.glb')

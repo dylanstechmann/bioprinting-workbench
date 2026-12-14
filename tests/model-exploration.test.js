@@ -158,3 +158,17 @@ test('identical inputs give identical outputs and summaries carry no ranking cla
   assert.match(summary.notice, /No probability, causal effect, viability or efficacy/);
   for (const entry of summary.sensitivities) assert.ok(!('ranking' in entry));
 });
+
+test('validateSweepSpec enforces integer axes and rejects non-sweepable flow-resistance; compareSweepRuns compares differing baseInputs', async () => {
+  assert.throws(() => validateSweepSpec({ modelId: 'slab-oxygen', baseInputs: { demand: 1, points: 21 }, axes: [{ path: 'points', values: [21, 21.5] }], seed: 1 }), /integer/i);
+  assert.throws(() => validateSweepSpec({ modelId: 'flow-resistance', baseInputs: { network: { model: 'dimensionless-linear-resistance-network', nodes: [], edges: [] } }, axes: [{ path: 'network.nodes', values: [1, 2] }], seed: 1 }), /sweep support/i);
+  const evaluate = inputs => evaluateDomainModel('nozzle-shear', inputs);
+  const baseA = { settings: { diameterUm: 400, flowMm3PerS: 10, viscosityMode: 'hypothetical-constant', viscosityPas: 1 }, densityKgPerM3: 1000 };
+  const baseB = { settings: { diameterUm: 400, flowMm3PerS: 10, viscosityMode: 'hypothetical-constant', viscosityPas: 2 }, densityKgPerM3: 1000 };
+  const runA = await runParameterSweep({ modelId: 'nozzle-shear', baseInputs: baseA, axes: [{ path: 'settings.flowMm3PerS', values: [5, 10] }], seed: 1 }, { evaluate });
+  const runB = await runParameterSweep({ modelId: 'nozzle-shear', baseInputs: baseB, axes: [{ path: 'settings.flowMm3PerS', values: [5, 10] }], seed: 1 }, { evaluate });
+  const comparison = compareSweepRuns(runA, runB, { idA: 'mu=1', idB: 'mu=2' });
+  const shearRows = comparison.deltas.filter(r => r.path === 'wallShearStressPa');
+  assert.equal(shearRows.length, 2);
+  assert.ok(shearRows.every(r => Number.isFinite(r.delta) && r.delta < 0), 'differing baseInputs produce real non-zero deltas');
+});

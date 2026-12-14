@@ -136,3 +136,62 @@ test('the presentation UI drives state changes and renders inert text legends', 
     globalThis.document = original;
   }
 });
+
+test('laboratory scale keeps presentation root visible for overlays and honors custom lab cut-plane bounds', () => {
+  const parent = new FakeTHREE.Group();
+  const views = createScientificViews({
+    THREE: FakeTHREE,
+    parent,
+    getLaboratoryBounds: () => ({ min: [-1.8, 3.35, -1.4], max: [2.0, 5.25, 0.2] }),
+  });
+  views.setScale('construct');
+  assert.equal(views.group.visible, true);
+  assert.equal(views.group.children.find(g => g.name === 'presentation-construct').visible, true);
+  views.setScale('laboratory');
+  assert.equal(views.group.visible, true, 'root stays visible so active overlays render in laboratory scale');
+  for (const child of views.group.children) assert.equal(child.visible, false, `${child.name} hidden in laboratory scale`);
+  const overlayMesh = new FakeTHREE.Mesh(new FakeTHREE.PlaneGeometry(1.6, 1.6), new FakeTHREE.MeshBasicMaterial({}));
+  views.group.add(overlayMesh);
+  views.setCutPlane({ axis: 'y', fraction: 0.5 });
+  assert.equal(overlayMesh.material.clippingPlanes.length, 1);
+  assert.ok(Math.abs(overlayMesh.material.clippingPlanes[0].constant - 4.3) < 1e-6, 'cut plane uses laboratory overlay world-space bounds');
+  views.dispose();
+});
+
+test('presentation UI detaches overlay checkbox listeners on setState and dispose', () => {
+  const original = globalThis.document;
+  const createdInputs = [];
+  const make = tag => {
+    const el = {
+      tag, children: [], value: '', checked: false, textContent: '', className: '', type: '', listeners: new Map(),
+      append(...nodes) { this.children.push(...nodes); },
+      replaceChildren(...nodes) { this.children = nodes; },
+      addEventListener(name, fn) { this.listeners.set(name, fn); },
+      removeEventListener(name, fn) { if (this.listeners.get(name) === fn) this.listeners.delete(name); },
+    };
+    if (tag === 'input') createdInputs.push(el);
+    return el;
+  };
+  const nodes = new Map();
+  const $ = id => { if (!nodes.has(id)) nodes.set(id, make('div')); return nodes.get(id); };
+  globalThis.document = { createElement: make };
+  try {
+    let emitted = 0;
+    const ui = createScientificViewUI({ elements: $, onStateChange: () => { emitted++; } });
+    const firstBatch = [...createdInputs];
+    assert.equal(firstBatch.length, 5);
+    assert.ok(firstBatch.every(input => input.listeners.size === 1));
+    ui.setState({ ...defaultScientificViewState(), scale: 'construct' });
+    assert.ok(firstBatch.every(input => input.listeners.size === 0), 'old overlay checkbox listeners detached on rebuild');
+    const secondBatch = createdInputs.slice(5);
+    assert.equal(secondBatch.length, 5);
+    const scaleHandler = $('presentation-scale').listeners.get('change');
+    ui.dispose();
+    assert.ok(secondBatch.every(input => input.listeners.size === 0), 'current overlay checkbox listeners detached on dispose');
+    assert.equal($('presentation-scale').listeners.size, 0);
+    scaleHandler();
+    assert.equal(emitted, 0, 'disposed UI ignores stale handlers');
+  } finally {
+    globalThis.document = original;
+  }
+});

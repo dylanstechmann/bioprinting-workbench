@@ -52,8 +52,11 @@ test('the study UI retains bounded history and exposes artifact downloads', asyn
     await $('convergence-download').listeners.get('click')();
     assert.equal(downloads.length, 1);
     assert.match(downloads[0].download, /convergence-study/);
+    await $('convergence-download').listeners.get('click')();
+    assert.equal(downloads.length, 2);
+    assert.deepEqual(revoked, ['blob:0'], 'second download revokes the superseded Blob URL immediately');
     ui.dispose();
-    assert.ok(revoked.length >= 1, 'dispose revokes object URLs');
+    assert.deepEqual(revoked, ['blob:0', 'blob:1'], 'dispose revokes the active object URL');
   } finally { globalThis.document = original; globalThis.URL = originalUrl; }
 });
 

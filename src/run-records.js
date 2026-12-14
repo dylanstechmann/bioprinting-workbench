@@ -38,6 +38,12 @@ function snapshotValidatedPayload(value) {
   return snapshot;
 }
 
+function isStrictUtcIsoInstant(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/.test(value)) return false;
+  const instant = new Date(value);
+  return Number.isFinite(instant.getTime()) && instant.getUTCFullYear() >= 1 && instant.toISOString().slice(0, 19) === value.slice(0, 19);
+}
+
 export function createRunRecord(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw) || Object.getPrototypeOf(raw) !== Object.prototype) throw new TypeError('runRecord must be a plain object');
   for (const key of Object.keys(raw)) if (['__proto__', 'prototype', 'constructor'].includes(key)) throw new TypeError(`runRecord.${key} is forbidden`);
@@ -46,7 +52,7 @@ export function createRunRecord(raw) {
   if (typeof raw.id !== 'string' || !idPattern.test(raw.id)) throw new TypeError('runRecord.id must be a lower-case id');
   if (!RUN_RECORD_KINDS.includes(raw.kind)) throw new RangeError('runRecord.kind unsupported');
   if (!RUN_RECORD_STATUSES.includes(raw.status)) throw new RangeError('runRecord.status unsupported');
-  if (typeof raw.createdAt !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/.test(raw.createdAt) || !Number.isFinite(Date.parse(raw.createdAt))) throw new TypeError('runRecord.createdAt must be a UTC ISO instant');
+  if (!isStrictUtcIsoInstant(raw.createdAt)) throw new TypeError('runRecord.createdAt must be a real UTC ISO calendar instant');
   const payload = raw.payload;
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new TypeError('runRecord.payload must be a record');
   const payloadSnapshot = snapshotValidatedPayload(payload);
