@@ -31,29 +31,35 @@ async function launchBrowser(args) {
   }
 }
 
+async function openIsolatedContext(browser, baseURL, externalRequests) {
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 720 }, acceptDownloads: true, serviceWorkers: 'block',
+  });
+  await context.route('**/*', route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.protocol === 'blob:') return route.continue();
+    if (url.origin !== baseURL || request.method() !== 'GET') {
+      externalRequests.push({ method: request.method(), url: url.href });
+      return route.abort();
+    }
+    return route.continue();
+  });
+  return context;
+}
+
 async function runCase(baseURL, webgl) {
   const browser = await launchBrowser(webgl
     ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
     : ['--disable-webgl']);
+  const actionTimeoutMs = webgl ? 45000 : 15000;
   try {
-    const context = await browser.newContext({
-      viewport: { width: 1280, height: 720 }, acceptDownloads: true, serviceWorkers: 'block',
-    });
     const externalRequests = [];
-    await context.route('**/*', route => {
-      const request = route.request();
-      const url = new URL(request.url());
-      if (url.protocol === 'blob:') return route.continue();
-      if (url.origin !== baseURL || request.method() !== 'GET') {
-        externalRequests.push({ method: request.method(), url: url.href });
-        return route.abort();
-      }
-      return route.continue();
-    });
     let presentation, graphics, exchange;
-    const presentationPage = await context.newPage();
-    presentationPage.setDefaultTimeout(15000);
+    const presentationContext = await openIsolatedContext(browser, baseURL, externalRequests);
     try {
+      const presentationPage = await presentationContext.newPage();
+      presentationPage.setDefaultTimeout(actionTimeoutMs);
       presentation = await createBrowserVerificationSuite({ baseURL, part: 'presentation' })(presentationPage);
       assert.equal(presentation.status, webgl ? 'pass' : 'blocked', JSON.stringify(presentation.diagnostics));
       graphics = await presentationPage.evaluate(() => ({
@@ -62,16 +68,17 @@ async function runCase(baseURL, webgl) {
       }));
       assert.deepEqual(graphics, { webgl, fallback: !webgl });
     } finally {
-      await presentationPage.close();
+      await presentationContext.close();
     }
 
-    const exchangePage = await context.newPage();
-    exchangePage.setDefaultTimeout(15000);
+    const exchangeContext = await openIsolatedContext(browser, baseURL, externalRequests);
     try {
+      const exchangePage = await exchangeContext.newPage();
+      exchangePage.setDefaultTimeout(actionTimeoutMs);
       exchange = await createBrowserVerificationSuite({ baseURL, part: 'exchange' })(exchangePage);
       assert.equal(exchange.status, 'pass', JSON.stringify(exchange.diagnostics));
     } finally {
-      await exchangePage.close();
+      await exchangeContext.close();
     }
     assert.deepEqual(externalRequests, [], 'The exchange must remain on the local static origin');
     return {

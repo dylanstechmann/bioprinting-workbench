@@ -108,7 +108,7 @@ export function verifyRelease(directory = root, { targetVersion = JSON.parse(rea
       const data=readFileSync(resolve(directory,asset.file));if(data.length!==asset.bytes || data.length>asset.maxBytes || createHash('sha256').update(data).digest('hex')!==asset.sha256) throw Error(`Asset mismatch: ${asset.file}`);
     }
   });
-  check('whitespace', 'git diff --check', () => execFileSync('git',['diff','--check'],{cwd:directory,stdio:'pipe'}));
+  check('whitespace', 'git diff --check', () => execFileSync('git',['-c',`safe.directory=${resolve(directory)}`,'diff','--check'],{cwd:directory,stdio:'pipe'}));
   for (const [name, command] of [['unit tests','npm test'],['syntax','npm run check']]) check(name,command,()=>execFileSync('npm',command.split(' ').slice(1),{cwd:directory,stdio:'pipe',timeout:240000}));
   checks.push(...externalNotRunChecks());
   let inventory=[];  check('claims-language scan', 'scanClaims', () => { const r = scanClaims(directory); if (r.findings.length) throw Error('Claims scan findings: ' + JSON.stringify(r.findings)); });
@@ -119,7 +119,7 @@ export function verifyRelease(directory = root, { targetVersion = JSON.parse(rea
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args=process.argv.slice(2);if(args.length && (args[0]!=='--out'||args.length!==2))throw Error('Usage: node scripts/verify-release.mjs [--out path]');
   const report=verifyRelease();if(args[0]==='--out')writeFileSync(resolve(args[1]),JSON.stringify(report,null,2)+'\n');
-  for(const c of report.checks)console.log(`${c.status.toUpperCase()}: ${c.name}`);
+  for(const c of report.checks)console.log(c.status==='fail'?`FAIL: ${c.name} — ${c.notes}`:`${c.status.toUpperCase()}: ${c.name}`);
   console.log(`Inventoried ${report.inventory.length} candidate files. No commit, upload or deployment performed.`);
   if(report.checks.some(c=>c.status==='fail'))process.exitCode=1;
 }

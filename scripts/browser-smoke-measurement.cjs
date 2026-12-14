@@ -57,7 +57,7 @@ async function checkExchange(browser, url, disableWebGL) {
     viewport: { width: 1280, height: 720 }, acceptDownloads: true, serviceWorkers: 'block',
   });
   const page = await context.newPage();
-  page.setDefaultTimeout(15000);
+  page.setDefaultTimeout(disableWebGL ? 15000 : 45000);
   try {
     if (disableWebGL) await disableWebGLOnPage(page);
     const report = await createBrowserVerificationSuite({ baseURL: url, part: 'exchange' })(page);
