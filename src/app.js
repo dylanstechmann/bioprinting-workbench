@@ -27,6 +27,15 @@ import { createRunRegistry } from './run-records.js';
 import { serializeStudyArtifact } from './convergence-study.js';
 import { createHypothesisWorkspace } from './hypothesis-workspace.js';
 import { createResearchDraftUI } from './research-draft-ui.js';
+import { createTradeoffExplorerUI } from './tradeoff-explorer-ui.js';
+import { cutPlaneSliceIndex } from './layer-cut-readout.js';
+import { createLayerCutReadoutUI } from './layer-cut-readout-ui.js';
+import { extractOxygenSlice } from './oxygen3d.js';
+import { defaultScientificViewState } from './scientific-view-state.js';
+import { createResearchProgramGraphUI } from './research-program-graph-ui.js';
+import { createEvidenceLedgerUI } from './evidence-ledger-ui.js';
+import { createScenarioPresetsUI } from './scenario-presets-ui.js';
+import { createShortcutsDrawerUI } from './shortcuts-drawer-ui.js';
 
 const $ = id => document.getElementById(id);
 let parameters = { ...DEFAULTS }, time = 0, playing = false, last = 0, lab = null;
@@ -37,7 +46,9 @@ let cameraView = 'lab', environmentTheme = 'lab', analysisUI = null;
 let importGeneration = 0, calibrationGeneration = 0;
 let crossRefUI = null, activeWorkspaceArea = 'studio', workspaceShell = null;
 let presentationUI = null, refreshScientificOverlays = () => {};
-const learningUI = createCellLearningUI({ elements: $ });
+let layerCutReadoutUI = null, tradeoffExplorerUI = null, programGraphUI = null;
+let scenarioPresetsUI = null, shortcutsDrawerUI = null, evidenceLedgerUI = null;
+const learningUI = createCellLearningUI({ elements: $, onStateChange: () => { scenarioPresetsUI?.clearActive?.(); programGraphUI?.render?.(); } });
 // Bounded in-memory capture of native fit/model/sweep/study work for inspectable history and
 // explicit exchange export. Nothing here is auto-applied, uploaded or validated scientifically.
 const runRegistry = createRunRegistry();
@@ -79,8 +90,9 @@ function drawOxygen() {
   $('oxygen-line').setAttribute('points', result.profile.map(p => `${20 + 360 * (p.x + 1) / 2},${110 - 90 * p.concentration}`).join(' '));
   $('oxygen-graph').setAttribute('aria-label', `Illustrative oxygen profile. Dimensionless center concentration ${result.center.toFixed(2)}, boundary concentration 1.`);
   refreshScientificOverlays();
+  layerCutReadoutUI?.refresh?.();
 }
-$('demand').addEventListener('input', drawOxygen);
+$('demand').addEventListener('input', () => { scenarioPresetsUI?.clearActive?.(); drawOxygen(); });
 drawOxygen();
 const stageButtons = STAGES.map((stage, index) => {
   const b = document.createElement('button'); b.innerHTML = `<span class="stage-number">0${index + 1}</span>${stage.short}`;
@@ -151,9 +163,11 @@ if (lab) {
           unavailableNotes.push(`box-oxygen-slice unavailable: ${fieldSnapshot?.reason || 'No solved box field yet.'}`);
           continue;
         }
-        const n = fieldSnapshot.snapshot.settings.resolution, k = Math.floor(n / 2);
-        const values = Float64Array.from({ length: n * n }, (_, i) => fieldSnapshot.snapshot.values[i + n * n * k]);
-        lab.presentation.setOverlay(id, { values, width: n, height: n }, { applyClip: false });
+        const n = fieldSnapshot.snapshot.settings.resolution;
+        const sliceAxis = state.cutPlane?.axis ?? 'z';
+        const sliceIndex = cutPlaneSliceIndex(n, state.cutPlane);
+        const slice = extractOxygenSlice(fieldSnapshot.snapshot, sliceAxis, sliceIndex);
+        lab.presentation.setOverlay(id, { values: slice.values, width: n, height: n }, { applyClip: false });
         activeIds.push(id);
       } else if (id === 'slab-profile') {
         const profile = oxygenProfile(Number($('demand').value), 33).profile.map(point => point.concentration);
@@ -177,6 +191,7 @@ if (lab) {
     if (activeIds.length) parts.push(`Overlays active: ${activeIds.join(', ')}. Legends state each layer's limits.`);
     if (unavailableNotes.length) parts.push(unavailableNotes.join(' '));
     $('presentation-selection').textContent = parts.join(' ');
+    layerCutReadoutUI?.refresh?.();
   };
   presentationUI = createScientificViewUI({
     elements: $,
@@ -243,14 +258,15 @@ researchDraftUI = createResearchDraftUI({
 for (const key of ['spacing', 'layers', 'population', 'perfusion', 'channels', 'recipient']) {
   $(key).addEventListener('input', () => {
     parameters[key] = key === 'channels' ? $(key).checked : key === 'recipient' ? $(key).value : Number($(key).value);
+    scenarioPresetsUI?.clearActive?.();
     crossRefUI?.refresh();
     render();
   });
 }
-$('timeline').addEventListener('input', () => { time = clampTime(procedureState, Number($('timeline').value)); pause(); render(); });
+$('timeline').addEventListener('input', () => { scenarioPresetsUI?.clearActive?.(); time = clampTime(procedureState, Number($('timeline').value)); pause(); render(); });
 $('play').addEventListener('click', () => { if (time >= 4.999) time = 0; playing = !playing; $('play').textContent = playing ? 'Pause sequence' : 'Play sequence'; });
-$('reset').addEventListener('click', () => { time = 0; pause(); render(); });
-$('cutaway').addEventListener('change', render);
+$('reset').addEventListener('click', () => { scenarioPresetsUI?.clearActive?.(); time = 0; pause(); render(); });
+$('cutaway').addEventListener('change', () => { scenarioPresetsUI?.clearActive?.(); render(); });
 function syncViewLabelAndCameras() {
   const activeScale = lab?.presentation?.scale?.() ?? 'laboratory';
   const inLab = activeScale === 'laboratory';
@@ -261,13 +277,14 @@ function syncViewLabelAndCameras() {
 }
 function updateCameraButtons() { syncViewLabelAndCameras(); }
 document.querySelectorAll('[data-camera]').forEach(b => b.addEventListener('click', () => {
+  scenarioPresetsUI?.clearActive?.();
   cameraView = b.dataset.camera;
   lab?.view(cameraView);
   syncViewLabelAndCameras();
 }));
 updateCameraButtons();
 const environmentAttribution = id => getEnvironmentSpecs().find(s => s.id === id)?.attribution || '';
-$('environment').addEventListener('change', event => { environmentTheme = event.target.value; lab?.setEnvironment(environmentTheme); $('environment-attribution').textContent = environmentAttribution(environmentTheme); });
+$('environment').addEventListener('change', event => { scenarioPresetsUI?.clearActive?.(); environmentTheme = event.target.value; lab?.setEnvironment(environmentTheme); $('environment-attribution').textContent = environmentAttribution(environmentTheme); });
 $('environment-attribution').textContent = environmentAttribution('lab');
 $('magnify-construct').addEventListener('change', event => { lab?.setMagnified(event.target.checked); $('magnifier-frame').hidden = !event.target.checked || !lab; });
 const disposeCrossSections = renderCrossSections($('vascular-cross-sections'));
@@ -286,8 +303,8 @@ const gateControls = document.createElement('span'); gateControls.className = 'g
 gateControls.innerHTML = '<label class="gate-toggle"><input id="free-exploration" type="checkbox"> Free exploration</label>';
 const restartButton = document.createElement('button'); restartButton.id = 'restart-walkthrough'; restartButton.type = 'button'; restartButton.textContent = 'Restart walkthrough';
 gateControls.append(restartButton); $('gate-strip').append(gateControls);
-restartButton.addEventListener('click', () => { procedureState = setMode(createProcedureState(), procedureState.mode); time = 0; pause(); render(); });
-$('free-exploration').addEventListener('change', event => { procedureState = setMode(procedureState, event.target.checked ? 'free' : 'gated'); time = clampTime(procedureState, time); render(); });
+restartButton.addEventListener('click', () => { scenarioPresetsUI?.clearActive?.(); procedureState = setMode(createProcedureState(), procedureState.mode); time = 0; pause(); render(); });
+$('free-exploration').addEventListener('change', event => { scenarioPresetsUI?.clearActive?.(); procedureState = setMode(procedureState, event.target.checked ? 'free' : 'gated'); time = clampTime(procedureState, time); render(); });
 const stepCards = PROCEDURE_STEPS.map(step => {
   const li = document.createElement('li'); li.className = 'procedure-step';
   const head = document.createElement('div'); head.className = 'step-head';
@@ -304,7 +321,7 @@ const stepCards = PROCEDURE_STEPS.map(step => {
   const inputs = step.virtualChecks.map(check => {
     const label = document.createElement('label'); label.className = 'step-check';
     const input = document.createElement('input'); input.type = 'checkbox'; input.dataset.checkId = check.id;
-    input.addEventListener('change', () => { procedureState = toggleCheck(procedureState, check.id); render(); });
+    input.addEventListener('change', () => { scenarioPresetsUI?.clearActive?.(); procedureState = toggleCheck(procedureState, check.id); render(); });
     label.append(input, ` ${check.label}`); checks.append(label); return input;
   });
   li.append(checks);
@@ -382,7 +399,7 @@ $('load-example').addEventListener('click', async () => {
 });
 $('clear-calibration').addEventListener('click', () => { calibrationGeneration++; calibration = { ...NO_CALIBRATION }; showCalibration(); });
 showCalibration();
-analysisUI = createAnalysisUI({ elements: $, onFlow: result => { lab?.setFlowResult(result); refreshScientificOverlays(); }, onFieldChange: () => refreshScientificOverlays(),
+analysisUI = createAnalysisUI({ elements: $, onFlow: result => { lab?.setFlowResult(result); refreshScientificOverlays(); }, onFieldChange: () => { refreshScientificOverlays(); layerCutReadoutUI?.refresh?.(); },
   onFitRun: record => captureRun({
     id: `box-${record.id}${record.application ? '-applied' : ''}`, kind: 'fit-run', modelId: 'box-oxygen', status: record.status,
     createdAt: record.application ? record.application.appliedAt : record.finishedAt,
@@ -398,10 +415,43 @@ const convergenceStudyUI = createConvergenceStudyUI({ elements: $, getSettings: 
       artifactFileName: `convergence-study-study-${studyRunCounter}.json`,
     });
   } });
-const nozzleUI = createNozzleShearUI({ elements: $, onStateChange: () => crossRefUI?.refresh() });
-const vascularUI = createVascularSupplyUI({ elements: $, onStateChange: () => crossRefUI?.refresh() });
+const nozzleUI = createNozzleShearUI({ elements: $, onStateChange: () => { scenarioPresetsUI?.clearActive?.(); crossRefUI?.refresh(); tradeoffExplorerUI?.refresh?.(); } });
+const vascularUI = createVascularSupplyUI({ elements: $, onStateChange: () => { scenarioPresetsUI?.clearActive?.(); crossRefUI?.refresh(); tradeoffExplorerUI?.refresh?.(); } });
 crossRefUI = createCrossReferenceUI({ elements: $, onStateChange: () => {}, getStoryboard: () => ({ ...parameters }), getNozzle: () => nozzleUI.getState(), getVascular: () => vascularUI.getState() });
+tradeoffExplorerUI = createTradeoffExplorerUI({
+  elements: $,
+  getNozzleState: () => nozzleUI.getState(),
+  getVascularState: () => vascularUI.getState(),
+});
+layerCutReadoutUI = createLayerCutReadoutUI({
+  elements: $,
+  getParameters: () => ({ ...parameters }),
+  getPresentationState: () => presentationUI?.getState?.() ?? defaultScientificViewState(),
+  getBoxSnapshot: () => analysisUI?.getFieldSnapshot?.() ?? { snapshot: null, reason: null },
+  getSlabDemand: () => Number($('demand').value),
+  onLayerScrubChange: summary => {
+    lab?.presentation?.setConstructBuild?.(parameters, summary.visibleLayers);
+  },
+  webglAvailable: Boolean(lab),
+});
 workspaceShell = createWorkspaceShell({ root: document, onAreaChange: area => { activeWorkspaceArea = area; if (area !== 'studio' && playing) pause(); } });
+programGraphUI = createResearchProgramGraphUI({
+  elements: $,
+  getSelectedBuildIds: () => learningUI.getState().researchProgram.selectedNodeIds,
+  onToggleBuildNode: nodeId => {
+    const cb = $(`program-node-${nodeId}`);
+    if (!cb) return;
+    cb.checked = !cb.checked;
+    cb.dispatchEvent(new Event('change'));
+  },
+  onOpenAtlasTarget: targetId => {
+    const atlasPanel = $('atlas-targets')?.closest?.('.learning > article.panel');
+    if (atlasPanel?.id && workspaceShell) workspaceShell.openResearchCard(atlasPanel.id, { updateHash: true, scroll: true });
+    const targetInput = $(`atlas-target-${targetId}`);
+    targetInput?.focus?.();
+  },
+});
+evidenceLedgerUI = createEvidenceLedgerUI({ elements: $ });
 analysisUI.setState({ ...defaultAnalyses(parameters), dataset: null });
 function prepareScenarioApplication(raw) {
   const scenario = parseScenario(JSON.stringify(raw)).scenario;
@@ -416,7 +466,8 @@ function commitScenarioApplication({ scenario, nextCalibration }) {
   updateCameraButtons();
   environmentTheme = scenario.view.environment; $('environment').value = environmentTheme; lab?.setEnvironment(environmentTheme); $('environment-attribution').textContent = environmentAttribution(environmentTheme);
   learningUI.setState(scenario.learning);
-  analysisUI.setState({ ...scenario.analyses, dataset: scenario.datasets.oxygen3d }); nozzleUI.setState(scenario.analyses.nozzleShear); vascularUI.setState(scenario.analyses.vascularSupply); crossRefUI.setState(scenario.analyses.crossReference); showCalibration(); render();
+  programGraphUI?.render?.();
+  analysisUI.setState({ ...scenario.analyses, dataset: scenario.datasets.oxygen3d }); nozzleUI.setState(scenario.analyses.nozzleShear); vascularUI.setState(scenario.analyses.vascularSupply); crossRefUI.setState(scenario.analyses.crossReference); tradeoffExplorerUI?.refresh?.(); layerCutReadoutUI?.setVisibleLayers?.(null); showCalibration(); render();
 }
 function applyScenario(scenario) {
   return applyScenarioTransaction(scenario, {
@@ -425,6 +476,57 @@ function applyScenario(scenario) {
     commit: commitScenarioApplication,
   });
 }
+scenarioPresetsUI = createScenarioPresetsUI({
+  elements: $,
+  onApplyScenario: scenario => applyScenario(scenario),
+});
+shortcutsDrawerUI = createShortcutsDrawerUI({
+  elements: $,
+  actions: {
+    activateArea: area => workspaceShell?.activate?.(area, { updateHash: true }),
+    togglePlay: () => {
+      if (activeWorkspaceArea !== 'studio') return false;
+      $('play').click();
+      return true;
+    },
+    resetTimeline: () => {
+      if (activeWorkspaceArea !== 'studio') return false;
+      $('reset').click();
+      return true;
+    },
+    stepTimeline: delta => {
+      if (activeWorkspaceArea !== 'studio') return false;
+      scenarioPresetsUI?.clearActive?.();
+      time = clampTime(procedureState, Math.max(0, Math.min(4.999, time + delta)));
+      pause();
+      render();
+      return true;
+    },
+    setCamera: cam => {
+      if (activeWorkspaceArea !== 'studio' || !lab) return false;
+      scenarioPresetsUI?.clearActive?.();
+      cameraView = cam;
+      lab.view(cameraView);
+      syncViewLabelAndCameras();
+      return true;
+    },
+    toggleCutaway: () => {
+      if (activeWorkspaceArea !== 'studio') return false;
+      scenarioPresetsUI?.clearActive?.();
+      $('cutaway').checked = !$('cutaway').checked;
+      render();
+      return true;
+    },
+    toggleMagnify: () => {
+      if (activeWorkspaceArea !== 'studio' || !lab) return false;
+      const box = $('magnify-construct');
+      box.checked = !box.checked;
+      lab.setMagnified(box.checked);
+      $('magnifier-frame').hidden = !box.checked;
+      return true;
+    },
+  },
+});
 async function importScenarioFile(file) {
   const current = ++importGeneration;
   try {
@@ -434,6 +536,7 @@ async function importScenarioFile(file) {
     // Validate derived slab arithmetic before committing any UI state.
     if (imported.scenario.datasets.slab) fitSlabDemand(imported.scenario.datasets.slab);
     applyScenario(imported.scenario);
+    scenarioPresetsUI?.clearActive?.();
     $('scenario-status').textContent = imported.warnings.join(' ') || 'Scenario inputs, learning selections and self-reported walkthrough progress restored. Derived analyses recomputed; provenance remains unverified.';
   } catch (error) {
     if (current !== importGeneration) return;
@@ -467,6 +570,7 @@ function render() {
   updateTimeDisplay(s);
   $('occupancy').textContent = `${Math.round(s.occupancy * 100)}%`;
   $('warning').textContent = s.stage === 4 ? `${parameters.recipient === 'human' ? 'Human' : 'Animal'} context only. Integration is not simulated or established.` : s.stage === 3 ? parameters.channels ? 'Designed channels ≠ functional blood vessels.' : 'Channels disabled: no illustrative perfusion.' : 'Synthetic progression · no biological timescale.';
+  layerCutReadoutUI?.refresh?.();
   updateScene();
 }
 let rafId = 0, appDisposed = false;
@@ -475,6 +579,12 @@ function disposeApp() {
   appDisposed = true;
   if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
   if (exportUrl) { URL.revokeObjectURL(exportUrl); exportUrl = null; }
+  shortcutsDrawerUI?.dispose?.();
+  scenarioPresetsUI?.dispose?.();
+  evidenceLedgerUI?.dispose?.();
+  programGraphUI?.dispose?.();
+  layerCutReadoutUI?.dispose?.();
+  tradeoffExplorerUI?.dispose?.();
   presentationUI?.dispose?.();
   modelExplorationUI?.dispose?.();
   convergenceStudyUI?.dispose?.();

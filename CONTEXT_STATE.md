@@ -1,15 +1,26 @@
-# Working context state (updated 2026-12-26, `/review-team` hardening wave)
+# Working context state (updated 2026-12-26, Wave 5 & Wave 6 `v0.26.0-dev`)
 
 Private agent working note — supersedes stale current-status claims below while retaining them as
 history. Not a release artifact (root-level file; outside the release inventory walk).
 
 ## Current observed state
 
-- Repository: `/workspace/bioprinting-workbench`; branch `wave/review-team-hardening-2026-12-26` off
-  `origin/main` (`e0868a5`, PR #4 merged 2026-12-14). Local `main` fast-forwarded to `e0868a5`;
-  superseded `m11-wt-bioprinting-workbench` worktree pruned. Live GitHub Pages runs
-  `build_type: workflow` via manual `workflow_dispatch` on `.github/workflows/pages-allowlist.yml`
-  serving only the 162 allowlisted web files.
+- Repository: `/workspace/bioprinting-workbench`; branch `wave/v0.26-new-features-2026-12-26` off
+  Wave 5 (`c8a6a09`, branch `wave/review-team-hardening-2026-12-26`, PR #5 `6/6` CI green, queued for merge to `main`).
+  Local `main` is at `e0868a5` (PR #4 merged 2026-12-14); superseded `m11-wt-bioprinting-workbench`
+  worktree pruned. Live GitHub Pages runs `build_type: workflow` via manual `workflow_dispatch` on
+  `.github/workflows/pages-allowlist.yml` serving only `collectReleaseInventory()` web files (173 files on `v0.26.0-dev`).
+  Untracked `COLAB_COMPUTE_SUGGESTIONS.md` is intentionally kept unstaged/uncommitted and outside Pages.
+- Wave 5 (`c8a6a09`, PR #5) resolved all 35 findings (10 High, 13 Medium, 12 Low) from the 11-lens `/review-team` audit:
+  - Static server path traversal & security headers (`scripts/serve.mjs`), deploy-scoped Pages permissions + SHA-pinned Node-24-compatible actions + job timeouts (`.github/workflows/pages-allowlist.yml`, `.github/workflows/measurement-checks.yml`), settlement intake realpath/depth/size guards (`scripts/audit-settlement-run.mjs`), WebGL fallback/disposal/lifecycle hardening, accessibility semantics, and CI/release hardening.
+- Wave 6 (`v0.26.0-dev` on `wave/v0.26-new-features-2026-12-26`) implemented and verified all 5 planned features:
+  1. Interactive Parameter-Space Tradeoff Explorer (`src/tradeoff-explorer.js`, `src/tradeoff-explorer-ui.js`: `9×7` nozzle-shear + `9×7` Krogh-oxygen SVG heatmaps).
+  2. 3D Construct Layer Scrub & Cut-Plane Readout (`src/layer-cut-readout.js`, `src/layer-cut-readout-ui.js`, `src/scene.js`).
+  3. Interactive 13-Node Research Program DAG & Searchable 94-Entry Evidence Ledger (`src/research-program-graph{,-ui}.js`, `src/evidence-ledger{,-ui}.js`).
+  4. Synthetic Scenario Preset Gallery & Keyboard Shortcuts `<dialog>` (`src/scenario-presets{,-ui}.js`, `src/shortcuts-drawer-ui.js`).
+  5. Expanded 21-invariant Citation Metadata Gate (`scripts/check-citation-ledger.mjs`, wired into `scripts/verify-release.mjs` across 9 catalogs, 62 sources, 94 claims, 59 unique DOIs).
+- Observed gates (2026-12-26, `v0.26.0-dev`): `npm test` 500 total (498 pass, 0 fail, 2 skipped — sibling `base-editing` repo absent); `npm run check` 246 modules; `provenance:check` PASS (unchanged closure); `readiness:check` PASS; `verify:exchange-parity` 22/22 PASS; `scan-claims.mjs` 0 findings; `check-citation-ledger.mjs` 21/21 PASS; `check-authoring-isolation.mjs` 43/43 PASS; `audit:settlement-intake` PASS; `verify:release` 30/30 local checks PASS (6 explicit NOT-RUN gates, 173 allowlisted candidate files); `git diff --check` clean; `0` `node:*` imports in `src/`; `0` `innerHTML` in new `src/` modules.
+- Observed live headless browsers (2026-12-26, offline loopback `127.0.0.1`, cached `playwright-core`): `browser-smoke-measurement.cjs` 4/4 PASS, `browser-exchange-regression.mjs` PASS (WebGL + `--disable-webgl`), all 6 `browser-verification-suite.js` parts PASS, plus Chromium/WebKit/Firefox `v0.26.0-dev` interactive verification (5 presets, `?` shortcuts `<dialog>`, 63+63 tradeoff cells, 13 DAG nodes, 94-entry ledger with `TP53` filter `94 -> 1`, 15-cycle WebGL soak with 0 leaks, 0 clipped/overlapping SVGs, `0px` mobile overflow, 0 page errors, 0 external requests).
 - Wave 4 (`9acf22c..e0868a5`, PR #4) landed and merged:
   - Track 1: `'laboratory'`-scale 3D overlays remain visible; cut planes reapply after overlay updates; unsolved `box-oxygen-slice` and disabled `flow-network` surface real unavailable notices; `#filaments` stays accurate off-laboratory scale; resize preserves presentation framing; shared glass side untouched; `#view-label` unified; `!lab` disables `#magnify-construct` and all 5 `#presentation-*` controls with explicit copy.
   - Track 2: `dispose()`, listener cleanup, disposal guards, worker teardown, superseded Blob URL revocation, and mount-duplication prevention across UI controllers; `pagehide` teardown in `src/app.js`; full 3D-oxygen invalid-input revert in `src/analysis-ui.js`.

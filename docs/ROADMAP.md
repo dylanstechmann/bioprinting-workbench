@@ -216,3 +216,15 @@ export publication with a hostile-writer regression; bounded download-failure me
 two-application browser roundtrip adapter. AI-assisted on a personal hobby/learning project;
 software checks only, not scientific validation. Not committed, pushed or published by this
 continuation; see RELEASE.md.
+
+## Local 0.26.0-dev follow-on — not released
+
+Interactive engineering & research explorer milestone built strictly inside the pure browser-ESM,
+zero-external-request, synthetic/educational workbench boundary (scenario schema `/13` preserved):
+- **Interactive Bioprinting Tradeoff Explorer** (`src/tradeoff-explorer.js`, `src/tradeoff-explorer-ui.js`): side-by-side 2D SVG maps for idealized laminar nozzle wall shear (with cited context bands and Reynolds laminar ceiling) and idealized Krogh-cylinder oxygen supply (with the 100–200 µm teaching band), clicking or keyboard-activating points for local read-only previews without silently mutating scenario controls or coupling the models.
+- **Interactive 3D Construct Layer Scrub & Cut-Plane Field Readout** (`src/layer-cut-readout.js`, `src/layer-cut-readout-ui.js`, `src/scientific-views.js`, `src/scene.js`): presentation-only layer-by-layer filament stack scrubbing matching current spacing and layer count, paired with a live numeric readout and SVG mini-profile synced to the active 3D cut-plane for `box-oxygen-slice` and `slab-profile`.
+- **Interactive 13-Node Research Program DAG & Searchable Evidence Ledger** (`src/research-program-graph.js`, `src/research-program-graph-ui.js`, `src/evidence-ledger.js`, `src/evidence-ledger-ui.js`): keyboard-accessible SVG dependency graph highlighting upstream prerequisites, downstream dependents, first-order inferences, program evidence floor, and linked Tissue Atlas targets; client-side filterable/searchable ledger across all nine authored evidence catalogs rendered strictly via `textContent`.
+- **Synthetic Scenario Preset Gallery & Keyboard Shortcuts Drawer** (`src/scenario-presets.js`, `src/scenario-presets-ui.js`, `src/shortcuts-drawer-ui.js`): curated synthetic teaching presets validated through canonical schema `/13` roundtrip, plus an accessible native `<dialog>` keyboard shortcuts reference drawer (`?` toggle) and guarded global keyboard shortcuts.
+- **Expanded Citation Metadata Verification & Release-Gate Integration** (`scripts/check-citation-ledger.mjs`, `scripts/verify-release.mjs`): scripted cross-catalog DOI/HTTPS URL, full-text license, locator, audit-JSON parity, and cross-reference consistency check wired into `npm run verify:release` and `npm run citations:check`.
+
+AI-assisted on a personal hobby/learning project; software checks only, not scientific validation or clinical readiness. Not pushed or published by this milestone; see RELEASE.md.

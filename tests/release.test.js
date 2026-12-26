@@ -64,3 +64,28 @@ test('authored research and recipe catalogs validate for the release contract', 
     for (const step of r.steps) for (const p of step.parameters) assert.ok(p.locator.length > 8);
   }
 });
+
+test('v0.26 browser modules are in the web inventory while citation script stays excluded and src/ has zero node:* imports', () => {
+  const paths = new Set(getInventory().map(r => r.path));
+  for (const mod of [
+    'src/tradeoff-explorer.js',
+    'src/tradeoff-explorer-ui.js',
+    'src/layer-cut-readout.js',
+    'src/layer-cut-readout-ui.js',
+    'src/research-program-graph.js',
+    'src/research-program-graph-ui.js',
+    'src/evidence-ledger.js',
+    'src/evidence-ledger-ui.js',
+    'src/scenario-presets.js',
+    'src/scenario-presets-ui.js',
+    'src/shortcuts-drawer-ui.js',
+  ]) {
+    assert.ok(paths.has(mod), `missing v0.26 browser module from release inventory: ${mod}`);
+  }
+  assert.ok(!paths.has('scripts/check-citation-ledger.mjs'), 'CLI check script must stay out of web inventory');
+  const srcFiles = readdirSync(new URL('../src', import.meta.url)).filter(f => f.endsWith('.js'));
+  for (const file of srcFiles) {
+    const content = readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
+    assert.ok(!/from\s+['"]node:|import\s*\(\s*['"]node:/.test(content), `src/${file} must not import node:* modules`);
+  }
+});

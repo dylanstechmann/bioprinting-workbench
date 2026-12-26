@@ -24,6 +24,7 @@ import { getVascularSupplyCatalog, validateVascularSupplyCatalog } from '../src/
 import { getOrganResearchSummary, validateOrganBarriers } from '../src/organ-research.js';
 import { PLANNING_ARCHIVES, scanClaims } from './scan-claims.mjs';
 import { checkAuthoringIsolation } from './check-authoring-isolation.mjs';
+import { checkCitationLedger } from './check-citation-ledger.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 export { PLANNING_ARCHIVES };
@@ -111,6 +112,7 @@ export function verifyRelease(directory = root, { targetVersion = JSON.parse(rea
   for (const [name, command] of [['unit tests','npm test'],['syntax','npm run check']]) check(name,command,()=>execFileSync('npm',command.split(' ').slice(1),{cwd:directory,stdio:'pipe',timeout:240000}));
   checks.push(...externalNotRunChecks());
   let inventory=[];  check('claims-language scan', 'scanClaims', () => { const r = scanClaims(directory); if (r.findings.length) throw Error('Claims scan findings: ' + JSON.stringify(r.findings)); });
+  check('citation-ledger consistency', 'checkCitationLedger', () => { const r = checkCitationLedger(directory); if (!r.ok) throw Error('Citation-ledger failures: ' + JSON.stringify(r.failures)); });
   check('authoring-isolation static checks', 'checkAuthoringIsolation', () => { const r = checkAuthoringIsolation(directory); if (r.failures.length) throw Error('Authoring isolation failures: ' + JSON.stringify(r.failures)); });
   check('allowlisted inventory','collectReleaseInventory',()=>{inventory=collectReleaseInventory(directory);});
   return { schema:'bioprinting-workbench/release-verification/1',generatedAt:new Date().toISOString(),targetVersion,candidateCommit:null,checks,inventory,knownLimitations:['Local candidate verification only, not a manufacturing or biological release.','In-repo claims-language scan is a scripted heuristic over src/*.js, index.html, README.md and public docs/*.md; not a substitute for independent review.','GitHub Pages uses the allowlisted workflow (build_type: workflow, manual workflow_dispatch on main); pushing and publication still require owner authorization.'] };
