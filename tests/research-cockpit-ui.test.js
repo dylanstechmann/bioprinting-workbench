@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createResearchCockpitUI } from '../src/research-cockpit-ui.js';
 import { emptyExchangeState } from '../src/research-exchange.js';
-import { createRunRegistry } from '../src/run-records.js';
+import { createHypothesisWorkspace } from '../src/hypothesis-workspace.js';
+import { createRunRegistry, toForeignRun } from '../src/run-records.js';
 
 function stubEnv() {
   const make = () => ({
@@ -243,6 +244,70 @@ test('cockpit displays native runs without hypotheses, preserves preview on togg
     assert.ok(activeCheckboxes.length >= 1 && activeCheckboxes.every(cb => cb.listeners.size === 1));
     ui.dispose();
     assert.ok(activeCheckboxes.every(cb => cb.listeners.size === 0), 'selection checkbox listeners removed on dispose');
+  } finally {
+    ui.dispose();
+    globalThis.document = original;
+  }
+});
+
+test('cockpit invalidates stale exports on syncDrafts, handles native vs imported run id collisions, clears failed stale apply, and syncs workspace on setState', async () => {
+  const original = globalThis.document;
+  const { $ } = stubEnv();
+  const make = tag => ({
+    tag, children: [], value: '', textContent: '', className: '', disabled: false, checked: false, type: '', listeners: new Map(),
+    append(...nodes) { this.children.push(...nodes); },
+    replaceChildren(...nodes) { this.children = nodes; },
+    addEventListener(name, fn) { this.listeners.set(name, fn); },
+    removeEventListener(name, fn) { if (this.listeners.get(name) === fn) this.listeners.delete(name); },
+  });
+  globalThis.document = { createElement: make };
+  const workspace = createHypothesisWorkspace();
+  const registry = createRunRegistry();
+  const { record: nativeRun } = registry.add({
+    id: 'slab-fit-1', kind: 'fit-run', modelId: 'slab-oxygen', status: 'succeeded',
+    createdAt: '2026-11-04T00:00:00Z', payload: { q: 0.4 }, artifactFileName: 'slab-fit-1.json',
+  });
+  const ui = createResearchCockpitUI({ elements: $, workspace, runRegistry: registry });
+  try {
+    // Sync initial draft and export
+    const cardV1 = JSON.parse(minimalBundleText).hypotheses[0];
+    workspace.add(cardV1);
+    ui.syncDrafts({ hypotheses: workspace.list(), queries: [] });
+    await $('cockpit-export').listeners.get('click')();
+    assert.ok($('cockpit-export-output').value.includes(cardV1.title));
+    assert.ok($('cockpit-downloads').children.length >= 1);
+    // Editing the exported hypothesis invalidates stale downloads/export text
+    const cardV2 = { ...cardV1, title: 'Updated hypothesis title' };
+    workspace.update(cardV1.id, cardV2);
+    ui.syncDrafts({ hypotheses: workspace.list(), queries: [] });
+    assert.equal($('cockpit-export-output').value, '', 'syncDrafts clears stale export text after edit');
+    assert.equal($('cockpit-downloads').children.length, 0, 'syncDrafts clears stale downloads after edit');
+
+    // Identical re-imported native run deduplicates cleanly (single checkbox, export succeeds)
+    const identicalForeign = toForeignRun(nativeRun);
+    ui.setState({ ...emptyExchangeState(), hypotheses: [cardV2], modelRuns: [identicalForeign] });
+    assert.equal(workspace.get(cardV1.id).title, 'Updated hypothesis title', 'setState keeps workspace in sync');
+    const matchingCheckboxes = $('cockpit-selection').children.filter(l => l.children.some(c => (c.textContent || '').includes('modelRuns: slab-fit-1')));
+    assert.equal(matchingCheckboxes.length, 1, 'identical imported + native run deduplicates to one checkbox');
+    await $('cockpit-export').listeners.get('click')();
+    assert.ok($('cockpit-export-output').value.includes('"slab-fit-1"'));
+
+    // Conflicting imported vs native run with same id shows disabled collision notice and blocks export
+    const conflictingForeign = { ...identicalForeign, note: 'different imported run' };
+    ui.setState({ ...emptyExchangeState(), hypotheses: [cardV2], modelRuns: [conflictingForeign] });
+    const collisionLabel = $('cockpit-selection').children.find(l => l.children.some(c => (c.textContent || '').includes('collides')));
+    assert.ok(collisionLabel && collisionLabel.children[0].disabled === true, 'colliding native run renders disabled');
+    await $('cockpit-export').listeners.get('click')();
+    assert.match($('cockpit-status').textContent, /collides/i);
+
+    // Failed apply of stale pending preview clears pending so Apply stays disabled
+    ui.setState(emptyExchangeState());
+    await $('cockpit-import').listeners.get('change')({ target: { files: [{ text: async () => minimalBundleText }], value: 'a.json' } });
+    assert.equal($('cockpit-apply').disabled, false);
+    ui.syncDrafts({ hypotheses: [{ ...cardV1, id: 'other-card' }], queries: [] });
+    await $('cockpit-apply').listeners.get('click')();
+    assert.match($('cockpit-status').textContent, /stale/i);
+    assert.equal($('cockpit-apply').disabled, true, 'failed stale apply keeps #cockpit-apply disabled');
   } finally {
     ui.dispose();
     globalThis.document = original;

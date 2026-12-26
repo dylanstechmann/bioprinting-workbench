@@ -6,9 +6,11 @@ AI-assisted; software verification is agent-run and does not establish biologica
 ## Authorization
 
 Implementation approval is not permission to commit, tag, push, create a release or deploy.
-The last read-only Pages inspection showed legacy **main / root** publication. A push to
-main may publish automatically. Recheck configuration immediately before any separately
-authorized publication. Do not add an automatic workflow or copy a repository wholesale.
+GitHub Pages is configured for **GitHub Actions allowlisted workflow** publication
+(`build_type: workflow`, manual `workflow_dispatch` via `.github/workflows/pages-allowlist.yml`
+on `main`), staging only the allowlisted `collectReleaseInventory()` web files rather than the
+repository root. Recheck configuration immediately before any separately authorized publication.
+Do not auto-publish or copy a repository wholesale.
 
 No commit or deployment is performed by `npm run verify:release`. It runs local tests,
 syntax, version consistency, evidence-contract, asset hashes and whitespace checks and

@@ -22,12 +22,11 @@ import { getNozzleShearCatalog, validateNozzleShearCatalog } from '../src/nozzle
 import { getGenomeRestoreCatalog, validateGenomeRestoreCatalog } from '../src/genome-restore.js';
 import { getVascularSupplyCatalog, validateVascularSupplyCatalog } from '../src/vascular-supply.js';
 import { getOrganResearchSummary, validateOrganBarriers } from '../src/organ-research.js';
-import { scanClaims } from './scan-claims.mjs';
+import { PLANNING_ARCHIVES, scanClaims } from './scan-claims.mjs';
 import { checkAuthoringIsolation } from './check-authoring-isolation.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-// Development-history planning archives are not public runtime artifacts.
-export const PLANNING_ARCHIVES = ['docs/IMPLEMENTATION_HISTORY_2026-11-03.md','docs/IMPLEMENTATION_PHASES_A_G_2026-11-03.md','docs/IMPLEMENTATION_PHASE_B_ONLY_2026-11-03.md','docs/IMPLEMENTATION_PLAN_ARCHIVE_2026-11-04.md','docs/IMPLEMENTATION_PLAN_B_G_2026-11-03.md','docs/IMPLEMENTATION_PLAN_CONTINUATION_ARCHIVE_2026-11-04.md','docs/IMPLEMENTATION_VERIFICATION_CLOSEOUT_2026-11-03.md','docs/IMPLEMENTATION_PROGRESS_2026-11-03.md','docs/IMPLEMENTATION_PROGRESS_2026-11-04.md'];
+export { PLANNING_ARCHIVES };
 // Non-browser portfolio/CLI modules and verification receipt artifacts stay out of the web release inventory.
 export const NON_BROWSER_MODULES = [
   'src/custody-chain.js', 'src/custody-receipt.js', 'src/fabrication-readiness.js',
@@ -114,7 +113,7 @@ export function verifyRelease(directory = root, { targetVersion = JSON.parse(rea
   let inventory=[];  check('claims-language scan', 'scanClaims', () => { const r = scanClaims(directory); if (r.findings.length) throw Error('Claims scan findings: ' + JSON.stringify(r.findings)); });
   check('authoring-isolation static checks', 'checkAuthoringIsolation', () => { const r = checkAuthoringIsolation(directory); if (r.failures.length) throw Error('Authoring isolation failures: ' + JSON.stringify(r.failures)); });
   check('allowlisted inventory','collectReleaseInventory',()=>{inventory=collectReleaseInventory(directory);});
-  return { schema:'bioprinting-workbench/release-verification/1',generatedAt:new Date().toISOString(),targetVersion,candidateCommit:null,checks,inventory,knownLimitations:['Local uncommitted candidate, not a manufacturing or biological release.','In-repo claims-language scan is a scripted heuristic over src/*.js, index.html, README.md and public docs/*.md; not a substitute for independent review.','Pages main/root pushes may publish automatically until switched to the allowlisted GitHub Actions Pages workflow; pushing and publication remain unauthorized.'] };
+  return { schema:'bioprinting-workbench/release-verification/1',generatedAt:new Date().toISOString(),targetVersion,candidateCommit:null,checks,inventory,knownLimitations:['Local candidate verification only, not a manufacturing or biological release.','In-repo claims-language scan is a scripted heuristic over src/*.js, index.html, README.md and public docs/*.md; not a substitute for independent review.','GitHub Pages uses the allowlisted workflow (build_type: workflow, manual workflow_dispatch on main); pushing and publication still require owner authorization.'] };
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args=process.argv.slice(2);if(args.length && (args[0]!=='--out'||args.length!==2))throw Error('Usage: node scripts/verify-release.mjs [--out path]');

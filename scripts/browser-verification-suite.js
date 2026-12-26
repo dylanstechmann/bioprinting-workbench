@@ -258,7 +258,7 @@ async function runExplorationPart(page, checks) {
   const points = await page.locator('#sweep-results tr').count();
   if (points < 2) throw new Error('Sweep must render its enumerated points');
   checks.push({ id: 'exploration-sweep', status: 'pass', modelId, points, detail: status.slice(0, 300) });
-  // Retained runs can only be compared on the same axis grid and base inputs.
+  // Retained runs can be compared on the same model and axis grid.
   await runSweep();
   const [runA, runB] = await page.evaluate(() => Array.from(
     document.getElementById('sweep-compare-a').options, option => option.value,

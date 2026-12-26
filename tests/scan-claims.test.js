@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { scanText, scanClaims, CLAIM_PATTERNS } from '../scripts/scan-claims.mjs';
 
 test('claims scanner flags synthetic overclaims and spares honest negations', () => {
@@ -33,11 +34,26 @@ test('claims scanner flags synthetic overclaims and spares honest negations', ()
 });
 
 test('the real authored sources scan clean', () => {
-  const result = scanClaims(new URL('..', import.meta.url).pathname);
+  const result = scanClaims(fileURLToPath(new URL('..', import.meta.url)));
   assert.equal(result.schema, 'bioprinting-workbench/claims-scan/1');
+  assert.ok(result.scannedCount >= 100, `expected >= 100 scanned files, got ${result.scannedCount}`);
   assert.equal(result.findings.length, 0);
   assert.ok(result.summary.includes('unreviewed finding(s)'));
   assert.ok(result.summary.startsWith('Scanned '));
+});
+
+test('negation does not cross sentence/newline boundaries and scanClaims fails closed on empty directories', () => {
+  const crossLine = scanText('No deps used.\nThis graft is clinically proven to cure disease.', 'sample.md');
+  assert.ok(crossLine.length >= 1, 'prior-line negation must not suppress next-line overclaim');
+  const crossSentence = scanText('No data available. Patients are cured by this scaffold.', 'sample.md');
+  assert.ok(crossSentence.length >= 1, 'prior-sentence negation must not suppress next-sentence overclaim');
+
+  const emptyDir = mkdtempSync(join(tmpdir(), 'claims-scan-empty-'));
+  try {
+    assert.throws(() => scanClaims(emptyDir), /No scannable/i);
+  } finally {
+    rmSync(emptyDir, { recursive: true, force: true });
+  }
 });
 
 test('scanClaims does not silently bypass index.html and scans non-archive docs/*.md', () => {

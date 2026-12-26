@@ -30,7 +30,7 @@ function numericAxes(definition) {
 }
 
 export function createModelExplorationUI({ elements: $, client, getInputs, onRun = () => {} }) {
-  let lastResult = null, runToken = 0, disposed = false, runCounter = 0;
+  let lastResult = null, runToken = 0, disposed = false, running = false, runCounter = 0;
   const MAX_RETAINED_RUNS = 4;
   const completedRuns = []; // bounded retained results for side-by-side comparison
   const listeners = [];
@@ -93,12 +93,12 @@ export function createModelExplorationUI({ elements: $, client, getInputs, onRun
     axis1.replaceChildren(...axes.map(({ path, def }) => option(path, `${path} (${def.unit ?? 'no unit'})`)));
     if (!axis1.value) axis1.value = axes[0]?.path ?? '';
     syncSecondAxis({ reset });
-    $('sweep-run').disabled = axes.length === 0;
+    $('sweep-run').disabled = running || axes.length === 0;
     if (!axes.length) status(`${$('sweep-model').value} has no registered numeric axes; sweeps are unavailable for it.`);
   }
 
   on($('sweep-model'), 'change', () => {
-    if (disposed) return;
+    if (disposed || running) return;
     try {
       const definition = getDomainModel($('sweep-model').value);
       populateAxes({ reset: true });
@@ -108,15 +108,17 @@ export function createModelExplorationUI({ elements: $, client, getInputs, onRun
     }
   });
   on($('sweep-axis'), 'change', () => {
-    if (disposed) return;
+    if (disposed || running) return;
     try { syncSecondAxis(); } catch (error) { status(error.message); }
   });
 
   on($('sweep-run'), 'click', async () => {
-    if (disposed) return;
+    if (disposed || running) return;
     const token = ++runToken;
+    let startedWorker = false;
     try {
-      const { modelId, baseInputs } = getInputs();
+      const { modelId, baseInputs: rawBaseInputs } = getInputs();
+      const baseInputs = structuredClone(rawBaseInputs);
       const definition = getDomainModel(modelId);
       if (!numericAxes(definition).length) throw new RangeError(`${definition.id} has no registered numeric axes; sweeps are unavailable for it.`);
       const parseValues = raw => {
@@ -132,19 +134,27 @@ export function createModelExplorationUI({ elements: $, client, getInputs, onRun
       };
       const axes = [{ path: $('sweep-axis').value, values: parseValues($('sweep-values').value) }];
       if ($('sweep-axis2').value) axes.push({ path: $('sweep-axis2').value, values: parseValues($('sweep-values2').value) });
+      let modeNotice = '';
+      if (modelId === 'nozzle-shear' && axes.some(axis => axis.path === 'settings.viscosityPas') && baseInputs?.settings?.viscosityMode !== 'hypothetical-constant') {
+        baseInputs.settings = { ...baseInputs.settings, viscosityMode: 'hypothetical-constant' };
+        modeNotice = ' (Using hypothetical-constant viscosityMode so settings.viscosityPas sweep varies shear.)';
+      }
       const spec = validateSweepSpec({ modelId, baseInputs, axes, seed: 1 });
+      running = true;
+      startedWorker = true;
+      $('sweep-model').disabled = true;
       $('sweep-run').disabled = true;
       $('sweep-cancel').disabled = false;
-      status(`Sweeping ${definition.id} in a worker… 0/${spec.axes.reduce((n, axis) => n * axis.values.length, 1)}`);
+      status(`Sweeping ${definition.id} in a worker… 0/${spec.axes.reduce((n, axis) => n * axis.values.length, 1)}${modeNotice}`);
       const result = await client.run(spec, {
-        onProgress: progress => { if (!disposed && token === runToken) status(`Sweeping ${definition.id} in a worker… ${progress.completed}/${progress.total} (${progress.failed} failed)`); },
+        onProgress: progress => { if (!disposed && token === runToken) status(`Sweeping ${definition.id} in a worker… ${progress.completed}/${progress.total} (${progress.failed} failed)${modeNotice}`); },
       });
       if (disposed || token !== runToken) return;
       lastResult = result;
       runCounter++;
       completedRuns.push({ id: `run ${runCounter}`, result: structuredClone(result) });
       while (completedRuns.length > MAX_RETAINED_RUNS) completedRuns.shift();
-      status(`Sweep ${result.status}: ${result.points.length} points, ${result.points.filter(p => p.status !== 'succeeded').length} not succeeded.`);
+      status(`Sweep ${result.status}: ${result.points.length} points, ${result.points.filter(p => p.status !== 'succeeded').length} not succeeded.${modeNotice}`);
       renderResult(result);
       renderCompareSelectors();
       onRun(result);
@@ -152,18 +162,22 @@ export function createModelExplorationUI({ elements: $, client, getInputs, onRun
       if (!disposed && token === runToken) status(error.name === 'AbortError' ? 'Sweep cancelled. No scenario values were changed.' : error.message);
     } finally {
       if (!disposed && token === runToken) {
+        if (startedWorker) running = false;
+        $('sweep-model').disabled = false;
         let canRun = false;
         try { canRun = currentNumericAxes().length > 0; } catch { canRun = false; }
-        $('sweep-run').disabled = !canRun;
-        $('sweep-cancel').disabled = true;
+        $('sweep-run').disabled = running || !canRun;
+        $('sweep-cancel').disabled = !running;
       }
     }
   });
   on($('sweep-cancel'), 'click', () => {
     if (disposed) return;
+    running = false;
     runToken++;
     client.cancel();
     status('Sweep cancelled. No scenario values were changed.');
+    $('sweep-model').disabled = false;
     let canRun = false;
     try { canRun = currentNumericAxes().length > 0; } catch { canRun = false; }
     $('sweep-run').disabled = !canRun;
@@ -179,10 +193,13 @@ export function createModelExplorationUI({ elements: $, client, getInputs, onRun
       const comparison = compareSweepRuns(runA.result, runB.result, { idA, idB });
       const tbody = $('sweep-compare');
       tbody.replaceChildren();
-      for (const delta of comparison.deltas.slice(0, 100)) {
+      const shown = comparison.deltas.slice(0, 100);
+      for (const delta of shown) {
         tbody.append(row([delta.path, delta.index, JSON.stringify(delta.values), String(delta.a), String(delta.b), delta.delta === null ? 'not comparable' : String(delta.delta)]));
       }
-      status(`Compared ${idA} and ${idB}: ${comparison.deltas.length} same-unit rows; ${comparison.deltas.filter(d => d.delta === null).length} not comparable (missing values or disagreeing units are never converted).`);
+      const truncatedNote = comparison.deltas.length > shown.length ? ` Showing first ${shown.length} of ${comparison.deltas.length} rows.` : '';
+      const baseNote = comparison.baseInputsMatch ? '' : ' Base inputs differed between runs.';
+      status(`Compared ${idA} and ${idB}: ${comparison.deltas.length} same-unit rows; ${comparison.deltas.filter(d => d.delta === null).length} not comparable (missing values or disagreeing units are never converted).${truncatedNote}${baseNote}`);
     } catch (error) {
       status(error.message);
     }

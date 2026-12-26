@@ -21,7 +21,18 @@ export function createResearchCockpitUI({ elements: $, workspace = null, onChang
   // as verified dependencies. Imported records never merge into the local registry.
   function listed(group) {
     const records = [...(state[group] ?? [])];
-    if (group === 'modelRuns' && runRegistry) records.push(...runRegistry.list().map(toForeignRun));
+    if (group === 'modelRuns' && runRegistry) {
+      const importedById = new Map(records.filter(r => typeof r.id === 'string' && r.id).map(r => [r.id, r]));
+      for (const nativeRecord of runRegistry.list()) {
+        const foreign = toForeignRun(nativeRecord);
+        const existing = importedById.get(foreign.id);
+        if (!existing) {
+          records.push(foreign);
+        } else if (JSON.stringify(existing) !== JSON.stringify(foreign)) {
+          records.push({ ...foreign, _idCollision: true });
+        }
+      }
+    }
     return records;
   }
   let pending = null;
@@ -66,12 +77,19 @@ export function createResearchCockpitUI({ elements: $, workspace = null, onChang
     for (const [key, group] of Object.entries(selectionGroups)) {
       const previous = selection[key];
       const records = listed(group);
-      const selectable = records.filter(record => typeof record.id === 'string' && record.id.length > 0);
+      const selectable = records.filter(record => !record._idCollision && typeof record.id === 'string' && record.id.length > 0);
       selection[key] = new Set(selectable.filter(record => !previous || previous.has(record.id)).map(record => record.id));
       for (const record of records) {
         const label = document.createElement('label');
         const input = document.createElement('input');
         input.type = 'checkbox';
+        if (record._idCollision) {
+          input.checked = false;
+          input.disabled = true;
+          label.append(input, line(`${group}: ${record.id} (native run collides with imported record id; cannot select duplicate)`));
+          container.append(label);
+          continue;
+        }
         if (typeof record.id !== 'string' || !record.id.length) {
           input.checked = false;
           input.disabled = true;
@@ -161,6 +179,7 @@ export function createResearchCockpitUI({ elements: $, workspace = null, onChang
       onChange(structuredClone(state));
     } catch (error) {
       if (disposed || operation !== importGeneration) return;
+      pending = null;
       $('cockpit-status').textContent = error.message;
     } finally {
       applying = false;
@@ -187,7 +206,7 @@ export function createResearchCockpitUI({ elements: $, workspace = null, onChang
   });
   on($('cockpit-export'), 'click', async () => {
     if (disposed || applying) return;
-    const operation = exportGeneration;
+    const operation = ++exportGeneration;
     try {
       const selected = Object.fromEntries(Object.entries(selection).map(([key, ids]) => [key, [...ids]]));
       const { bundle, files, addedDependencies } = await prepareSelectedResearchExport(state, selected, {
@@ -234,6 +253,7 @@ export function createResearchCockpitUI({ elements: $, workspace = null, onChang
       exportGeneration++;
       pending = null;
       state = structuredClone(next);
+      workspace?.replaceAll?.(state.hypotheses ?? []);
       artifactFiles = [];
       clearDownloads();
       for (const key of Object.keys(selection)) delete selection[key];
@@ -242,10 +262,13 @@ export function createResearchCockpitUI({ elements: $, workspace = null, onChang
       renderPreview();
     },
     /** Non-destructive draft/query sync: merges local hypothesis drafts and generated query
-     * plans while preserving attached artifact files, prepared downloads, pending import
-     * preview, and existing export selections (including unselected native runs). */
+     * plans while preserving attached artifact files, pending import preview, and existing
+     * export selections (including unselected native runs). Invalidates stale downloads
+     * whenever existing hypothesis or query content changes. */
     syncDrafts({ hypotheses = [], queries = [] } = {}) {
       if (disposed) return;
+      const prevHypothesesJson = JSON.stringify(state.hypotheses);
+      const prevQueriesJson = JSON.stringify(state.queries);
       const prevHypIds = new Set(state.hypotheses.map(card => card.id));
       const prevQueryIds = new Set(state.queries.map(query => query.id));
       const draftIds = new Set(hypotheses.map(card => card.id));
@@ -255,6 +278,10 @@ export function createResearchCockpitUI({ elements: $, workspace = null, onChang
         hypotheses: [...structuredClone(hypotheses), ...state.hypotheses.filter(card => !draftIds.has(card.id))],
         queries: [...state.queries.filter(query => !owned.has(query.id)), ...structuredClone(queries)],
       };
+      if (JSON.stringify(state.hypotheses) !== prevHypothesesJson || JSON.stringify(state.queries) !== prevQueriesJson) {
+        exportGeneration++;
+        clearDownloads();
+      }
       if (selection.hypothesisIds) {
         for (const card of hypotheses) if (!prevHypIds.has(card.id)) selection.hypothesisIds.add(card.id);
       }

@@ -25,14 +25,17 @@ export function createVascularSupplyUI({ elements: $, onStateChange = () => {} }
   }
   function propose() {
     if (disposed) return;
+    let updated = false;
     try {
       const next = validateVascularSupplyRecord({ settings: readInputs(), parameterOrigin: 'hypothetical-controls' });
       state = next;
+      updated = true;
       $('vascular-status').textContent = 'Idealized supply distance recomputed from your hypothetical inputs. Model output only; no viability prediction.';
     } catch (error) {
       $('vascular-status').textContent = 'Previous inputs retained. ' + error.message;
     }
-    render(); onStateChange();
+    render();
+    if (updated) onStateChange();
   }
   for (const input of Object.values(inputs)) {
     input.addEventListener('change', propose);

@@ -46,11 +46,29 @@ export async function prepareSelectedResearchExport(state, selection, context) {
   // native run automatically carries its payload artifact with verified exact bytes. Statuses
   // stay verbatim except the documented unidentifiable vocabulary translation.
   const registryRuns = context.runRegistry?.list?.() ?? [];
+  const importedRuns = state.modelRuns ?? [];
+  const importedById = new Map(importedRuns.filter(run => typeof run.id === 'string' && run.id).map(run => [run.id, run]));
+  const collidingRunIds = new Set();
+  const extraNativeRuns = [];
+  for (const record of registryRuns) {
+    const foreign = toForeignRun(record);
+    const existing = importedById.get(foreign.id);
+    if (!existing) {
+      extraNativeRuns.push(foreign);
+    } else if (JSON.stringify(existing) !== JSON.stringify(foreign)) {
+      collidingRunIds.add(foreign.id);
+    }
+  }
   const effectiveState = {
     ...state,
-    modelRuns: [...(state.modelRuns ?? []), ...registryRuns.map(toForeignRun)],
+    modelRuns: [...importedRuns, ...extraNativeRuns],
   };
   const resolved = resolveResearchSelection(effectiveState, selection);
+  for (const id of resolved.selection.modelRunIds) {
+    if (collidingRunIds.has(id)) {
+      resolved.blockedReasons.push(`Model run id "${id}" collides between imported records and native runRegistry`);
+    }
+  }
   if (resolved.blockedReasons.length) throw new RangeError(resolved.blockedReasons.join('; '));
   const records = {};
   for (const [key, group] of Object.entries(groups)) {

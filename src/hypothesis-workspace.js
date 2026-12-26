@@ -135,5 +135,13 @@ export function createHypothesisWorkspace(initial = { cards: [] }) {
       if (!found) throw new RangeError(`Unknown hypothesis ${cardId}`);
       return this.update(cardId, { ...found, status: 'archived' });
     },
+    replaceAll(nextCards = []) {
+      if (!Array.isArray(nextCards)) throw new TypeError('replaceAll needs a cards array');
+      const validated = nextCards.map(card => validateHypothesisCard(card, { allowDraft: true }));
+      const ids = validated.map(card => card.id);
+      if (new Set(ids).size !== ids.length) throw new RangeError('Duplicate hypothesis id in replaceAll');
+      cards.splice(0, cards.length, ...validated);
+      return cards.map(card => structuredClone(card));
+    },
   };
 }

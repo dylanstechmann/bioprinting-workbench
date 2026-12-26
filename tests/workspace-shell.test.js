@@ -96,11 +96,14 @@ test('unrecognized hash falls back to studio and descendant hash opens containin
     assert.deepEqual(panels.map(p => p.hidden), [false, true, true, true], 'unrecognized hash must not leave all panels visible');
     shell1.dispose();
 
+    let scrolled = 0;
+    descendant.scrollIntoView = () => { scrolled += 1; };
     globalThis.location = { hash: '#inner-control', pathname: '/', search: '' };
     const shell2 = createWorkspaceShell({ root });
     assert.equal(shell2.getState().activeArea, 'research');
     assert.equal(shell2.getState().activeResearchCardId, cards[1].id);
     assert.deepEqual(cards.map(c => c.hidden), [true, false], 'containing research card is revealed');
+    assert.equal(scrolled, 1, 'descendant hash scrolls revealed target into view');
     shell2.dispose();
   } finally {
     globalThis.location = originalLocation;

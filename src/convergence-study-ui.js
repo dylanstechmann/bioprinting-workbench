@@ -77,7 +77,7 @@ export function createConvergenceStudyUI({ elements: $, getSettings, clientFacto
       renderStudy(artifact);
       status.textContent = `${result.status}. ${result.notices.join(' ')} ${result.comparisons.map(c =>
         `${c.coarse}→${c.fine}: center difference ${c.centerDelta}; observed order ${c.observedOrder ?? 'undefined'}`).join(' · ')}`;
-      onRun(structuredClone(result));
+      onRun(structuredClone(result), structuredClone(artifact));
     } catch (error) {
       if (!disposed && operation === generation) status.textContent = error.message;
     } finally {

@@ -189,8 +189,10 @@ Original project source is MIT licensed. Scientific ideas and third-party softwa
 their original attribution; no independent scientific review or physical validation is implied.
 ## Development history and publication status
 
-The site is published from this repository's main branch (`main / /`) and was serving **v0.25.0-dev** at the
-last recorded live check (see
+The site is published via this repository's allowlisted GitHub Pages workflow
+([`.github/workflows/pages-allowlist.yml`](.github/workflows/pages-allowlist.yml), `build_type: workflow`,
+manual `workflow_dispatch` on `main`, serving only `collectReleaseInventory()` web files) and was serving
+**v0.25.0-dev** at the last recorded live check (see
 [VERIFICATION.md](docs/VERIFICATION.md)). Every milestone since 0.10 is in the repository
 history and [CHANGELOG.md](CHANGELOG.md); the sections below keep the early working-tree
 notes that once described pre-publication work, edited only where they contradicted the

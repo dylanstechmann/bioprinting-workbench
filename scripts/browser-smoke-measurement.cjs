@@ -16,6 +16,7 @@ async function disableWebGLOnPage(page) {
 
 async function checkFit(browser, url, disableWebGL) {
   const page = await browser.newPage();
+  page.setDefaultTimeout(disableWebGL ? 15000 : 45000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   try {
@@ -97,7 +98,8 @@ async function main() {
       await browser.close();
     }
   } finally {
-    server.close();
+    server.closeAllConnections?.();
+    await new Promise(resolve => server.close(resolve));
   }
 }
 

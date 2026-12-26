@@ -29,7 +29,7 @@ export function checkAuthoringIsolation(directory) {
     invariant(f + ': no save or filesystem writes', !/save_mainfile|open\(|\.write\(/.test(text));
     invariant(f + ': no raw bpy.ops calls', !/bpy\.ops\./.test(text));
     const prefix = PREFIXES[stem];
-    const names = [...text.matchAll(/(?:box|cylinder)\((?:scene,\s*)?f?'([^']+)'/g)].map(m => m[1]);
+    const names = [...text.matchAll(/(?:box|cylinder)\((?:scene,\s*)?f?(['"])([^'"]+)\1/g)].map(m => m[2]);
     const bare = names.filter(n => !n.startsWith(prefix));
     invariant(f + ': node literals carry the ' + prefix + ' prefix', names.length > 0 && bare.length === 0, bare.join(','));
   }

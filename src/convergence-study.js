@@ -61,7 +61,13 @@ export function serializeStudyArtifact(result, { createdAt }) {
   if (!result || typeof result !== 'object' || !result.spec || !Array.isArray(result.samples) || !Array.isArray(result.comparisons)) {
     throw new TypeError('serializeStudyArtifact needs a completed study result');
   }
-  if (typeof createdAt !== 'string' || !Number.isFinite(Date.parse(createdAt))) throw new TypeError('Study artifact createdAt must be an ISO instant');
+  if (typeof createdAt !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/.test(createdAt)) {
+    throw new TypeError('Study artifact createdAt must be a UTC ISO instant');
+  }
+  const instant = new Date(createdAt);
+  if (!Number.isFinite(instant.getTime()) || instant.getUTCFullYear() < 1 || instant.toISOString().slice(0, 19) !== createdAt.slice(0, 19)) {
+    throw new TypeError('Study artifact createdAt must be a real calendar UTC ISO instant');
+  }
   return {
     schema: 'bioprinting-workbench/convergence-study-artifact/1',
     createdAt,

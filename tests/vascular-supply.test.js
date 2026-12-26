@@ -132,6 +132,11 @@ test('vascular-supply UI builds evidence once without duplication and detaches l
     els.get('vascular-radius').dispatch('change');
     assert.equal(changes, 1);
     assert.equal(ui1.getState().settings.channelRadiusUm, 120);
+    // Invalid input retains previous state and does not emit spurious onStateChange
+    els.get('vascular-radius').value = '-5';
+    els.get('vascular-radius').dispatch('change');
+    assert.equal(changes, 1, 'validation error must not fire onStateChange');
+    assert.equal(ui1.getState().settings.channelRadiusUm, 120);
     assert.equal(els.get('vascular-evidence').replaceCount, 1, 'static evidence list should not rebuild on every input change');
 
     ui1.dispose();

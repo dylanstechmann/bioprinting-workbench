@@ -386,6 +386,13 @@ test('switching draft-id clears stale editBaseline, alternative inputs carry lab
     assert.equal(cardC.reviewStatus, 'unreviewed');
     // Load card-a, then change id to existing card-b: must NOT falsely conflict against card-a's baseline
     ui.loadCard('card-a');
+    assert.equal($('draft-authorshipCreatedBy').disabled, true, 'createdBy select disabled while editing existing card');
+    ui.setField('id', 'unsaved-card-z');
+    assert.equal($('draft-authorshipCreatedBy').disabled, false, 'createdBy select re-enabled for new unsaved id');
+    // generateQueries must refuse unsaved drafts
+    ui.generateQueries();
+    assert.match($('draft-status').textContent, /Save draft "unsaved-card-z" before generating/i);
+    ui.loadCard('card-a');
     ui.setField('id', 'card-b');
     ui.setField('title', 'Card B updated directly');
     ui.save();

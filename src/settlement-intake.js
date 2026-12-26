@@ -120,6 +120,14 @@ function isReservedContributionId(cid) {
   );
 }
 
+function decodeStrictUtf8(bytes, label = 'input') {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    throw new SettlementIntakeError(`${label}: invalid UTF-8 encoding`);
+  }
+}
+
 /**
  * Strict RFC-8259 recursive-descent JSON parser rejecting duplicate keys,
  * prototype-pollution keys, non-finite numbers, and excessive nesting depth.
@@ -127,9 +135,16 @@ function isReservedContributionId(cid) {
 export function parseStrictJson(rawInput, label = 'input') {
   let text;
   if (rawInput instanceof Uint8Array) {
+    if (rawInput.byteLength > MAX_CONTRIBUTION_BYTES) {
+      throw new SettlementIntakeError(`${label}: exceeds ${MAX_CONTRIBUTION_BYTES} byte limit (${rawInput.byteLength} bytes)`);
+    }
     if (rawInput.includes(0)) throw new SettlementIntakeError(`${label}: contains raw NUL byte`);
-    text = new TextDecoder('utf-8', { fatal: true }).decode(rawInput);
+    text = decodeStrictUtf8(rawInput, label);
   } else if (typeof rawInput === 'string') {
+    const encoded = new TextEncoder().encode(rawInput);
+    if (encoded.byteLength > MAX_CONTRIBUTION_BYTES) {
+      throw new SettlementIntakeError(`${label}: exceeds ${MAX_CONTRIBUTION_BYTES} byte limit (${encoded.byteLength} bytes)`);
+    }
     text = rawInput;
   } else {
     throw new SettlementIntakeError(`${label}: input must be Uint8Array or string`);
@@ -303,37 +318,56 @@ export function parseStrictJson(rawInput, label = 'input') {
   return parsed;
 }
 
-function scanRecursive(node, path) {
+function scanRecursive(node, path, depth = 0, active = new WeakSet()) {
+  if (depth > 64) {
+    throw new SettlementIntakeError(`nesting depth exceeds limit at ${path}`);
+  }
   if (Array.isArray(node)) {
-    for (let i = 0; i < node.length; i += 1) {
-      scanRecursive(node[i], `${path}[${i}]`);
+    if (active.has(node)) {
+      throw new SettlementIntakeError(`cyclic structure detected at ${path}`);
+    }
+    active.add(node);
+    try {
+      for (let i = 0; i < node.length; i += 1) {
+        scanRecursive(node[i], `${path}[${i}]`, depth + 1, active);
+      }
+    } finally {
+      active.delete(node);
     }
     return;
   }
   if (node !== null && typeof node === 'object') {
-    for (const [key, val] of Object.entries(node)) {
-      if (PROTOTYPE_KEYS.has(key.toLowerCase())) {
-        throw new SettlementIntakeError(`forbidden prototype-pollution key at ${path}.${key}`);
+    if (active.has(node)) {
+      throw new SettlementIntakeError(`cyclic structure detected at ${path}`);
+    }
+    active.add(node);
+    try {
+      for (const [key, val] of Object.entries(node)) {
+        if (PROTOTYPE_KEYS.has(key.toLowerCase())) {
+          throw new SettlementIntakeError(`forbidden prototype-pollution key at ${path}.${key}`);
+        }
+        if (hasDisallowedControl(key, false)) {
+          throw new SettlementIntakeError(`disallowed control character in key at ${path}.${key}`);
+        }
+        if (FORBIDDEN_HOST_PATH_RE.test(key)) {
+          throw new SettlementIntakeError(`forbidden host path in key at ${path}.${key}`);
+        }
+        if (RAW_SAVE_BLOCK_KEYS.has(key)) {
+          throw new SettlementIntakeError(`raw save-state block key "${key}" forbidden at ${path}.${key}`);
+        }
+        if (FORBIDDEN_TRUE_FLAGS.has(key) && val !== false) {
+          throw new SettlementIntakeError(`forbidden non-false safety/honesty flag at ${path}.${key}`);
+        }
+        if (key === 'publicationReviewStatus' && val !== 'not-approved') {
+          throw new SettlementIntakeError(`publicationReviewStatus must remain "not-approved" at ${path}.${key}`);
+        }
+        if (key === 'schema' && typeof val === 'string' && val.startsWith('living-settlement-sim/save/')) {
+          throw new SettlementIntakeError(`raw save schema forbidden at ${path}.${key}`);
+        }
+        scanRecursive(val, `${path}.${key}`, depth + 1, active);
       }
-      if (hasDisallowedControl(key, false)) {
-        throw new SettlementIntakeError(`disallowed control character in key at ${path}.${key}`);
-      }
-      if (FORBIDDEN_HOST_PATH_RE.test(key)) {
-        throw new SettlementIntakeError(`forbidden host path in key at ${path}.${key}`);
-      }
-      if (RAW_SAVE_BLOCK_KEYS.has(key)) {
-        throw new SettlementIntakeError(`raw save-state block key "${key}" forbidden at ${path}.${key}`);
-      }
-      if (FORBIDDEN_TRUE_FLAGS.has(key) && val === true) {
-        throw new SettlementIntakeError(`forbidden true flag at ${path}.${key}`);
-      }
-      if (key === 'publicationReviewStatus' && val !== 'not-approved') {
-        throw new SettlementIntakeError(`publicationReviewStatus must remain "not-approved" at ${path}.${key}`);
-      }
-      if (key === 'schema' && typeof val === 'string' && val.startsWith('living-settlement-sim/save/')) {
-        throw new SettlementIntakeError(`raw save schema forbidden at ${path}.${key}`);
-      }
-      scanRecursive(val, `${path}.${key}`);
+    } finally {
+      active.delete(node);
     }
     return;
   }
@@ -364,7 +398,7 @@ export function validateContributionDoc(doc, { rawBytes = null } = {}) {
       throw new SettlementIntakeError(`contribution exceeds ${MAX_CONTRIBUTION_BYTES} byte limit (${bytes.byteLength} bytes)`);
     }
     if (bytes.includes(0)) throw new SettlementIntakeError('contribution contains raw NUL byte');
-    const rawText = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    const rawText = decodeStrictUtf8(bytes, 'contribution');
     if (FORBIDDEN_HOST_PATH_RE.test(rawText)) {
       throw new SettlementIntakeError('contribution contains forbidden host path');
     }
