@@ -222,7 +222,6 @@ async function runDeskPart({ page, desk, checkpoint, blueprintId, runTimeoutMs, 
   await page.waitForFunction(() => document.getElementById('bioprint-status').textContent.includes('"reviewToken"'));
   await page.locator('#bioprint-submit-query').click();
   await page.waitForFunction(() => document.getElementById('bioprint-status').textContent.includes('"deskRunId"'));
-  const uiStatus = await page.locator('#bioprint-status').innerText();
   // The exact receipt (with deskRunId) is read through the same reviewed token. The token
   // deduplication returns the stored receipt of the UI submission instead of queueing again.
   const receipt = await page.evaluate(async ({ queryId, blueprint }) => {

@@ -213,3 +213,67 @@ test('exploration UI syncs axis2 on axis1 change, rejects empty/trailing sweep v
     globalThis.document = original;
   }
 });
+
+test('exploration UI locks model during active sweep, switches nozzle-shear viscosityPas sweep to constant mode, and notes comparison base differences', async () => {
+  const original = globalThis.document;
+  const { $ } = stubEnv();
+  globalThis.document = { createElement: () => ({ children: [], textContent: '', value: '', append(...n) { this.children.push(...n); }, replaceChildren(...n) { this.children = n; } }) };
+  let release;
+  const seenSpecs = [];
+  const client = {
+    run(spec) {
+      seenSpecs.push(structuredClone(spec));
+      return new Promise(resolve => {
+        release = () => resolve({
+          spec,
+          status: 'succeeded',
+          points: spec.axes[0].values.map((v, i) => ({
+            index: i, values: { [spec.axes[0].path]: v }, status: 'succeeded',
+            run: { quantities: { wallShearStressPa: { value: v * 10, unit: 'Pa' } } }, error: null,
+          })),
+          summary: { ranges: [{ path: 'wallShearStressPa', unit: 'Pa', min: 10, max: 20, count: 2 }], sensitivities: [{ axisPath: spec.axes[0].path, outputPath: 'wallShearStressPa', unit: 'Pa', slope: 10, pointsUsed: 2 }], notice: 'Ranges only.' },
+        });
+      });
+    },
+    cancel() {},
+    dispose() {},
+  };
+  let baseDiameter = 400;
+  try {
+    const ui = createModelExplorationUI({
+      elements: $,
+      client,
+      getInputs: () => ({
+        modelId: $('sweep-model').value,
+        baseInputs: { settings: { diameterUm: baseDiameter, flowMm3PerS: 10, viscosityMode: 'cited-cellink-fit', viscosityPas: 1 }, densityKgPerM3: 1000 },
+      }),
+    });
+    $('sweep-model').value = 'nozzle-shear';
+    $('sweep-model').listeners.get('change')();
+    $('sweep-axis').value = 'settings.viscosityPas';
+    $('sweep-axis').listeners.get('change')();
+    $('sweep-values').value = '1, 2';
+    const pendingRun = $('sweep-run').listeners.get('click')();
+    assert.equal($('sweep-model').disabled, true, '#sweep-model disabled while sweep is running');
+    assert.equal($('sweep-run').disabled, true);
+    assert.equal($('sweep-cancel').disabled, false);
+    // Attempting a model change mid-sweep must not re-enable #sweep-run or deadlock #sweep-cancel
+    $('sweep-model').listeners.get('change')();
+    assert.equal($('sweep-run').disabled, true);
+    assert.equal($('sweep-cancel').disabled, false);
+    release();
+    await pendingRun;
+    assert.equal(seenSpecs[0].baseInputs.settings.viscosityMode, 'hypothetical-constant', 'viscosityPas sweep switches viscosityMode to hypothetical-constant');
+    assert.match($('sweep-status').textContent, /hypothetical-constant/i);
+    // Second run with differing baseInputs surfaces notice in comparison
+    baseDiameter = 300;
+    const secondRun = $('sweep-run').listeners.get('click')();
+    release();
+    await secondRun;
+    $('sweep-compare-run').listeners.get('click')();
+    assert.match($('sweep-status').textContent, /Base inputs differed/i);
+    ui.dispose();
+  } finally {
+    globalThis.document = original;
+  }
+});

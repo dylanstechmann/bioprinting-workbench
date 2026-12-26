@@ -95,6 +95,7 @@ export function renderCrossSections(container, { sections = CROSS_SECTIONS, docu
   if (!Array.isArray(sections) || sections.length < 1 || sections.length > 8) throw new TypeError('sections must be a bounded array');
   sections.forEach(validateSection);
   if (new Set(sections.map(section => section.id)).size !== sections.length) throw new TypeError('Duplicate cross-section ids');
+  if (typeof container.replaceChildren === 'function') container.replaceChildren();
   const instanceId = ++renderSerial;
   const created = [];
   for (const section of sections) {

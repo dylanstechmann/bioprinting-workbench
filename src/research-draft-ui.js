@@ -92,10 +92,12 @@ export function createResearchDraftUI({ elements: $, workspace, onChange = () =>
   addInput('providerIds', 'Provider ids for query plans (comma separated)', 'pubmed');
 
   const clearStaleBaseline = () => {
-    if (editBaseline && fields.id.value.trim() !== editBaseline.id) {
+    const trimmed = fields.id.value.trim();
+    if (editBaseline && trimmed !== editBaseline.id) {
       editBaseline = null;
       populatedListSerializations.clear();
     }
+    fields.authorshipCreatedBy.disabled = Boolean(activeBaseline() || (trimmed && workspace.get(trimmed)));
   };
   on(fields.id, 'input', clearStaleBaseline);
   on(fields.id, 'change', clearStaleBaseline);
@@ -241,6 +243,7 @@ export function createResearchDraftUI({ elements: $, workspace, onChange = () =>
     while (alternativeRows.length > card.alternatives.length) removeAlternative();
     card.alternatives.forEach((alternative, index) => setAlternativeValues(index, alternative));
     editBaseline = baseline;
+    fields.authorshipCreatedBy.disabled = true;
     status.textContent = `Editing ${card.id} rev ${card.revision} (${card.reviewStatus}). Saving records the edit without ever upgrading review state.`;
   }
   function loadCard(cardId) {
@@ -295,6 +298,9 @@ export function createResearchDraftUI({ elements: $, workspace, onChange = () =>
     if (disposed) return;
     try {
       const card = validateHypothesisCard(collectCard(), { allowDraft: true });
+      if (!workspace.get(card.id)) {
+        throw new RangeError(`Save draft "${card.id}" before generating local query plans so exported bundles include its hypothesis record.`);
+      }
       const queries = buildQueryPlans(card, csv(fields.providerIds.value));
       status.textContent = `Generated ${queries.length} local query plans for ${card.id}; they stay unexecuted until explicitly selected for exchange.`;
       onChange({ hypotheses: workspace.list(), queries });

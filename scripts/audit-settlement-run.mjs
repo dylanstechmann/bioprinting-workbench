@@ -66,9 +66,20 @@ export function auditSettlementRun(target, { allowEmptyDir = false } = {}) {
     records.push(auditOneFile(targetPath));
   } else if (st.isDirectory()) {
     const entries = readdirSync(targetPath).sort();
+    const unexpectedSchemas = entries.filter(
+      (name) => name.startsWith('schema.') && name.endsWith('.json') && name !== 'schema.contribution-v1.json',
+    );
+    if (unexpectedSchemas.length > 0) {
+      throw new SettlementIntakeError(`unexpected schema JSON file(s) rejected: ${unexpectedSchemas.join(', ')}`);
+    }
     if (entries.includes('schema.contribution-v1.json')) {
       const schemaRaw = readSafeRegularFile(join(targetPath, 'schema.contribution-v1.json'), 'schema.contribution-v1.json');
-      const schemaText = new TextDecoder('utf-8', { fatal: true }).decode(schemaRaw);
+      let schemaText;
+      try {
+        schemaText = new TextDecoder('utf-8', { fatal: true }).decode(schemaRaw);
+      } catch {
+        throw new SettlementIntakeError('schema.contribution-v1.json: invalid UTF-8 encoding');
+      }
       if (FORBIDDEN_HOST_PATH_RE.test(schemaText)) {
         throw new SettlementIntakeError('schema.contribution-v1.json contains forbidden host path');
       }
@@ -123,14 +134,18 @@ export function auditSettlementRun(target, { allowEmptyDir = false } = {}) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   let allowEmptyDir = false;
-  let target = 'experiments/settlement_runs';
+  let target = null;
   for (const arg of args) {
     if (arg === '--allow-empty-dir') allowEmptyDir = true;
     else if (arg.startsWith('-')) {
       console.error(`FAIL: unknown option: ${arg}`);
       process.exit(2);
+    } else if (target !== null) {
+      console.error(`FAIL: unexpected extra positional argument: ${arg}`);
+      process.exit(2);
     } else target = arg;
   }
+  target ??= 'experiments/settlement_runs';
 
   try {
     const report = auditSettlementRun(target, { allowEmptyDir });

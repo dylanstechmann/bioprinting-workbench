@@ -16,7 +16,7 @@
     "emit-settlement-005": "node scripts/emit-settlement-005.mjs --out examples/settlement-005/operations-contribution.json",
     "emit-settlement-006": "node scripts/emit-settlement-006.mjs --out examples/settlement-006/operations-contribution.json --worksheet-out examples/settlement-006/owner-s3-worksheet.json",
     "emit-settlement-007": "node scripts/emit-settlement-007.mjs --out examples/settlement-007/operations-contribution.json --bundle-dir examples/settlement-007/virtual-cell-exchange-bundle",
-    "audit:settlement-intake": "node scripts/audit-settlement-run.mjs experiments/settlement_runs/example_valid_contribution.json",
+    "audit:settlement-intake": "node scripts/audit-settlement-run.mjs experiments/settlement_runs",
     "verify:release": "node scripts/verify-release.mjs",
     "verify:exchange-parity": "node scripts/verify-exchange-parity.mjs",
     "verify:browser-exchange": "node scripts/browser-exchange-regression.mjs"

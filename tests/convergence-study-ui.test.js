@@ -89,7 +89,7 @@ test('cancel and dispose terminate the study and ignore stale completion', async
   assert.equal(ui.getLastResult(), null);
   ui.dispose();
 
-test('history selection renders the retained study rows and notice', async () => {
+test('history selection renders the retained study rows and passes the single serialized artifact to onRun', async () => {
   const { $, make } = environment();
   const original = globalThis.document;
   globalThis.document = { createElement: make };
@@ -98,10 +98,18 @@ test('history selection renders the retained study rows and notice', async () =>
     { status: 'succeeded', spec: { modelId: 'box-oxygen', settings: { boundaryMode: 'all-faces' }, resolutions: [9, 17, 33] }, samples: [{ resolution: 9, center: 0.9, residualInfinity: 3, balanceError: 4, errorInfinity: 5, converged: false }], comparisons: [], notices: ['second'] },
   ];
   let call = 0;
+  const capturedArtifacts = [];
   try {
-    const ui = createConvergenceStudyUI({ elements: $, getSettings: () => ({}), clientFactory: () => ({ async request() { return results[call++]; }, dispose() {} }) });
+    const ui = createConvergenceStudyUI({
+      elements: $, getSettings: () => ({}),
+      clientFactory: () => ({ async request() { return results[call++]; }, dispose() {} }),
+      onRun: (_result, artifact) => { capturedArtifacts.push(artifact); },
+    });
     await $('convergence-run').listeners.get('click')();
     await $('convergence-run').listeners.get('click')();
+    assert.equal(capturedArtifacts.length, 2);
+    assert.deepEqual(capturedArtifacts[0], ui.getHistory()[0].artifact, 'onRun receives exact serialized artifact');
+    assert.deepEqual(capturedArtifacts[1], ui.getHistory()[1].artifact);
     $('convergence-history').value = 'study 1';
     $('convergence-history').listeners.get('change')();
     assert.deepEqual($('convergence-results').children[0].children.map(cell => cell.textContent), ['9', '0.1', '1', '2', 'No analytic reference', 'yes']);

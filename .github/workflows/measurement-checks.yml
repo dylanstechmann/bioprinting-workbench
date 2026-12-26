@@ -11,17 +11,13 @@ permissions:
 jobs:
   node:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     container: node:24-bookworm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: npm test
-      - run: npm run check
-      - run: npm run provenance:check
-      - run: npm run readiness:check
-      - run: node scripts/scan-claims.mjs
-      - run: node scripts/check-authoring-isolation.mjs
+      - run: npm run verify:release
       - name: Check settlement-003..005 emitted contributions byte-identically
         run: |
           node --input-type=module -e "
@@ -41,7 +37,6 @@ jobs:
       - run: node scripts/emit-settlement-006.mjs --check
       - run: node scripts/emit-settlement-007.mjs --check
       - run: npm run audit:settlement-intake
-      - run: npm run verify:release
   python:
     runs-on: ubuntu-24.04
     timeout-minutes: 5

@@ -7,9 +7,14 @@ const DATASET_SCHEMA = 'bioprinting-workbench/dataset/1';
 const parsers = new Map([['slab-oxygen', parseCalibrationInput], ['box-oxygen', parseOxygen3DMeasurements]]);
 const idPattern = /^[a-z0-9][a-z0-9_-]{1,63}$/;
 const digestPattern = /^[a-f0-9]{64}$/;
+function isStrictUtcIsoInstant(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/.test(value)) return false;
+  const instant = new Date(value);
+  return Number.isFinite(instant.getTime()) && instant.getUTCFullYear() >= 1 && instant.toISOString().slice(0, 19) === value.slice(0, 19);
+}
 function checkIdentity(id, timestamp) {
   if (typeof id !== 'string' || !idPattern.test(id)) throw new TypeError('Provenance record requires a lower-case ID');
-  if (typeof timestamp !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/.test(timestamp) || !Number.isFinite(Date.parse(timestamp))) throw new TypeError('Provenance timestamp must be a UTC ISO instant');
+  if (!isStrictUtcIsoInstant(timestamp)) throw new TypeError('Provenance timestamp must be a real UTC ISO instant');
 }
 function freezeRecord(value) {
   if (value && typeof value === 'object') {

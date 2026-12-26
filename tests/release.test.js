@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { collectReleaseInventory, PLANNING_ARCHIVES, NON_BROWSER_MODULES, NON_WEB_RECEIPTS, EXTERNAL_NOT_RUN_GATES, externalNotRunChecks } from '../scripts/verify-release.mjs';
+import { PLANNING_ARCHIVES as SCAN_PLANNING_ARCHIVES } from '../scripts/scan-claims.mjs';
 import { validateRepairResearchCatalog, getRepairResearchCatalog } from '../src/repair-research.js';
 import { validateRecipeCatalog, getRecipeCatalog } from '../src/method-recipes.js';
 import { validateMechanismCatalog, getMechanismCatalog } from '../src/acceleration-theory.js';
@@ -21,6 +22,7 @@ test('planning archives stay out of the release inventory while runtime provenan
   assert.ok(paths.includes('docs/DOMAIN_MODELS.md'));
 });
 test('every planning/archive doc in docs is listed as an excluded planning archive',()=>{
+  assert.strictEqual(PLANNING_ARCHIVES, SCAN_PLANNING_ARCHIVES, 'verify-release and scan-claims share one PLANNING_ARCHIVES list');
   assert.equal(new Set(PLANNING_ARCHIVES).size,PLANNING_ARCHIVES.length);
   const archives=readdirSync(new URL('../docs',import.meta.url)).filter(name=>name.includes('ARCHIVE')||name.startsWith('IMPLEMENTATION_PLAN'));
   assert.ok(archives.length>=3);

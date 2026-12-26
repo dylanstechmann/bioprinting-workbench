@@ -1,14 +1,16 @@
-# Working context state (updated 2026-12-13, full-scope hardening wave)
+# Working context state (updated 2026-12-26, `/review-team` hardening wave)
 
 Private agent working note — supersedes stale current-status claims below while retaining them as
 history. Not a release artifact (root-level file; outside the release inventory walk).
 
 ## Current observed state
 
-- Repository: `/workspace/bioprinting-workbench`; branch `wave/release-gate-harden-2026-12-08`;
-  base HEAD `9acf22c`. All 7 tracks of the approved full-scope hardening wave are implemented
-  (uncommitted working tree; no push to `origin`, no PR #2 mutation, no stash drops, `regen-workbench` untouched).
-- Summary of landed tracks:
+- Repository: `/workspace/bioprinting-workbench`; branch `wave/review-team-hardening-2026-12-26` off
+  `origin/main` (`e0868a5`, PR #4 merged 2026-12-14). Local `main` fast-forwarded to `e0868a5`;
+  superseded `m11-wt-bioprinting-workbench` worktree pruned. Live GitHub Pages runs
+  `build_type: workflow` via manual `workflow_dispatch` on `.github/workflows/pages-allowlist.yml`
+  serving only the 162 allowlisted web files.
+- Wave 4 (`9acf22c..e0868a5`, PR #4) landed and merged:
   - Track 1: `'laboratory'`-scale 3D overlays remain visible; cut planes reapply after overlay updates; unsolved `box-oxygen-slice` and disabled `flow-network` surface real unavailable notices; `#filaments` stays accurate off-laboratory scale; resize preserves presentation framing; shared glass side untouched; `#view-label` unified; `!lab` disables `#magnify-construct` and all 5 `#presentation-*` controls with explicit copy.
   - Track 2: `dispose()`, listener cleanup, disposal guards, worker teardown, superseded Blob URL revocation, and mount-duplication prevention across UI controllers; `pagehide` teardown in `src/app.js`; full 3D-oxygen invalid-input revert in `src/analysis-ui.js`.
   - Track 3: per-card validation errors (no silent Card-2-only errors or premature optimistic status), checkbox-uncheck linked-input clearing on Card 6, Card 5 `#comparison-status`, implant-only/regraft-only Applications & organ-schedule Longevity Theory calculated results, `.excluded-lever` consistency, unknown `#hash` fallback to `studio` & descendant `#hash` card reveal.

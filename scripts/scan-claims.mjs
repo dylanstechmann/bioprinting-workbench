@@ -12,7 +12,8 @@ export const CLAIM_PATTERNS = [
 ];
 /** Per-finding reviewed exceptions only (never whole-file suppression). */
 export const ALLOWLIST = [];
-const ARCHIVED_DOCS = new Set([
+/** Development-history planning archives shared by claims scanning and release inventory. */
+export const PLANNING_ARCHIVES = [
   'docs/IMPLEMENTATION_HISTORY_2026-11-03.md',
   'docs/IMPLEMENTATION_PHASES_A_G_2026-11-03.md',
   'docs/IMPLEMENTATION_PHASE_B_ONLY_2026-11-03.md',
@@ -22,13 +23,23 @@ const ARCHIVED_DOCS = new Set([
   'docs/IMPLEMENTATION_VERIFICATION_CLOSEOUT_2026-11-03.md',
   'docs/IMPLEMENTATION_PROGRESS_2026-11-03.md',
   'docs/IMPLEMENTATION_PROGRESS_2026-11-04.md',
-]);
+];
+const ARCHIVED_DOCS = new Set(PLANNING_ARCHIVES);
 const NEGATION = /\b(not|no|never|nothing|neither|nor|unproven|unestablished|unknown)\b/i;
 function lineAt(text, index) {
   return text.slice(0, index).split('\n').length;
 }
 function contextAt(text, index, window = 80) {
-  return text.slice(Math.max(0, index - window), index);
+  const slice = text.slice(Math.max(0, index - window), index);
+  const boundary = Math.max(
+    slice.lastIndexOf('\n'),
+    slice.lastIndexOf('.'),
+    slice.lastIndexOf(';'),
+    slice.lastIndexOf('!'),
+    slice.lastIndexOf('?'),
+    slice.lastIndexOf('>'),
+  );
+  return boundary >= 0 ? slice.slice(boundary + 1) : slice;
 }
 export function scanText(text, fileName) {
   const findings = [];
@@ -64,6 +75,9 @@ function collectTargetFiles(directory) {
 }
 export function scanClaims(directory) {
   const targets = collectTargetFiles(directory);
+  if (targets.length === 0) {
+    throw new Error(`No scannable source or public doc files found in ${directory}`);
+  }
   const findings = [];
   const reviewed = [];
   for (const { rel, abs } of targets) {
@@ -77,6 +91,7 @@ export function scanClaims(directory) {
   }
   return {
     schema: 'bioprinting-workbench/claims-scan/1',
+    scannedCount: targets.length,
     findings,
     reviewed,
     summary: `Scanned ${targets.length} authored source and public doc files: ${findings.length} unreviewed finding(s), ${reviewed.length} reviewed. Unreviewed findings fail the release check.`,

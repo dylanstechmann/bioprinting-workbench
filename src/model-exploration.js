@@ -40,6 +40,7 @@ export function validateSweepSpec(raw, registry = getDomainModels()) {
     const values = axis.values.map((value, j) => {
       if (typeof value !== 'number' || !Number.isFinite(value)) throw new RangeError(`sweepSpec.axes[${i}].values[${j}] must be finite`);
       if (def.type === 'integer' && !Number.isInteger(value)) throw new RangeError(`Sweep value for ${axis.path} must be an integer`);
+      if (raw.modelId === 'slab-oxygen' && axis.path === 'points' && value % 2 === 0) throw new RangeError('Sweep value for slab-oxygen points must be an odd integer');
       if (def.min !== null && value < def.min) throw new RangeError(`Sweep value below the declared minimum for ${axis.path}`);
       if (def.max !== null && value > def.max) throw new RangeError(`Sweep value above the declared maximum for ${axis.path}`);
       if (def.values && !def.values.includes(value)) throw new RangeError(`Sweep value is not in the declared enum for ${axis.path}`);
@@ -197,5 +198,6 @@ export function compareSweepRuns(runA, runB, { idA = 'run-a', idB = 'run-b' } = 
     }
   }
   if (deltas.length > MAX_COMPARISON_ROWS) throw new RangeError(`Comparison exceeds the bounded row limit (${MAX_COMPARISON_ROWS})`);
-  return { modelId: runA.spec.modelId, runIds: [idA, idB], deltas };
+  const baseInputsMatch = JSON.stringify(runA.spec.baseInputs) === JSON.stringify(runB.spec.baseInputs);
+  return { modelId: runA.spec.modelId, runIds: [idA, idB], baseInputsMatch, deltas };
 }

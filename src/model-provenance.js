@@ -107,7 +107,8 @@ export async function sha256Canonical(value) {
 const ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 function validTimestamp(value, path) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/.test(value)) throw new TypeError(`${path} must be an ISO-UTC instant`);
-  if (!Number.isFinite(Date.parse(value))) throw new RangeError(`${path} is not a real instant`);
+  const instant = new Date(value);
+  if (!Number.isFinite(instant.getTime()) || instant.getUTCFullYear() < 1 || instant.toISOString().slice(0, 19) !== value.slice(0, 19)) throw new RangeError(`${path} is not a real instant`);
   return value;
 }
 function pathValue(obj, dotted) {

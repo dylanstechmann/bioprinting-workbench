@@ -97,6 +97,9 @@ export function createWorkspaceShell({ root = document, onAreaChange = () => {} 
       ?? target?.closest?.('.learning > article.panel');
     if (containingCard && cards.includes(containingCard)) showResearchCard(containingCard.id);
     activate(area);
+    if (target && (!containingCard || target !== containingCard)) {
+      target.scrollIntoView?.({ block: 'start', behavior: 'auto' });
+    }
   }
   if (globalThis.addEventListener) listen(globalThis, 'hashchange', activateFromHash);
   tablist.hidden = false;

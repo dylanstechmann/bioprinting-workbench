@@ -45,9 +45,27 @@ let sweepRunCounter = 0, studyRunCounter = 0;
 // Assigned once the cockpit exists; captureRun is only invoked after module initialization,
 // but a plain binding keeps the call site free of temporal-dead-zone hazards.
 let cockpitForRuns = null;
+function uniqueNativeRunId(baseId) {
+  const occupied = new Set([
+    ...runRegistry.list().map(record => record.id),
+    ...(cockpitForRuns?.getState?.().modelRuns ?? []).map(run => run.id).filter(Boolean),
+  ]);
+  if (!occupied.has(baseId)) return baseId;
+  const match = /^(.*?)(\d+)$/.exec(baseId);
+  const prefix = match ? match[1] : `${baseId}-`;
+  let counter = match ? Number(match[2]) + 1 : 2;
+  while (occupied.has(`${prefix}${counter}`)) counter++;
+  return `${prefix}${counter}`;
+}
 function captureRun(partial) {
+  const id = uniqueNativeRunId(partial.id);
+  const artifactFileName = partial.artifactFileName && id !== partial.id && partial.artifactFileName.includes(partial.id)
+    ? partial.artifactFileName.replace(partial.id, id)
+    : partial.artifactFileName;
   const { record, evicted } = runRegistry.add({
     ...partial,
+    id,
+    ...(artifactFileName ? { artifactFileName } : {}),
     graphicsMode: lab ? 'webgl' : 'fallback',
   });
   if (evicted) console.info(`Run registry is bounded; ${evicted.id} aged out of the retained history.`);
@@ -135,11 +153,11 @@ if (lab) {
         }
         const n = fieldSnapshot.snapshot.settings.resolution, k = Math.floor(n / 2);
         const values = Float64Array.from({ length: n * n }, (_, i) => fieldSnapshot.snapshot.values[i + n * n * k]);
-        lab.presentation.setOverlay(id, { values, width: n, height: n });
+        lab.presentation.setOverlay(id, { values, width: n, height: n }, { applyClip: false });
         activeIds.push(id);
       } else if (id === 'slab-profile') {
         const profile = oxygenProfile(Number($('demand').value), 33).profile.map(point => point.concentration);
-        lab.presentation.setOverlay(id, { values: Float64Array.from(profile), width: 33, height: 1 });
+        lab.presentation.setOverlay(id, { values: Float64Array.from(profile), width: 33, height: 1 }, { applyClip: false });
         activeIds.push(id);
       } else if (id === 'flow-network') {
         const flowState = analysisUI?.getState?.().flow ?? { enabled: true, pressureDrive: .6, branchResistances: [1, 1, 1] };
@@ -147,10 +165,10 @@ if (lab) {
           unavailableNotes.push('flow-network unavailable: channels are disabled.');
           continue;
         }
-        lab.presentation.setOverlay(id, { edges: buildFlowOverlayEdges(flowState) });
+        lab.presentation.setOverlay(id, { edges: buildFlowOverlayEdges(flowState) }, { applyClip: false });
         activeIds.push(id);
       } else {
-        lab.presentation.setOverlay(id, { marker: true });
+        lab.presentation.setOverlay(id, { marker: true }, { applyClip: false });
         activeIds.push(id);
       }
     }
@@ -170,6 +188,7 @@ if (lab) {
         lab.setQuality(state.quality);
         qualitySelect.value = state.quality;
         syncScientificOverlays(state);
+        syncViewLabelAndCameras();
       } catch (error) {
         $('presentation-selection').textContent = error.message;
       }
@@ -232,16 +251,26 @@ $('timeline').addEventListener('input', () => { time = clampTime(procedureState,
 $('play').addEventListener('click', () => { if (time >= 4.999) time = 0; playing = !playing; $('play').textContent = playing ? 'Pause sequence' : 'Play sequence'; });
 $('reset').addEventListener('click', () => { time = 0; pause(); render(); });
 $('cutaway').addEventListener('change', render);
-function updateCameraButtons() {
-  document.querySelectorAll('[data-camera]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.camera === cameraView)));
+function syncViewLabelAndCameras() {
+  const activeScale = lab?.presentation?.scale?.() ?? 'laboratory';
+  const inLab = activeScale === 'laboratory';
+  $('view-label').textContent = inLab
+    ? (CAMERA_LABELS[cameraView] ?? `${cameraView.toUpperCase()} VIEW`)
+    : `${activeScale.toUpperCase()} PRESENTATION`;
+  document.querySelectorAll('[data-camera]').forEach(b => b.setAttribute('aria-pressed', String(inLab && b.dataset.camera === cameraView)));
 }
-document.querySelectorAll('[data-camera]').forEach(b => b.addEventListener('click', () => { cameraView = b.dataset.camera; lab?.view(cameraView); $('view-label').textContent = CAMERA_LABELS[cameraView] ?? `${cameraView.toUpperCase()} VIEW`; updateCameraButtons(); }));
+function updateCameraButtons() { syncViewLabelAndCameras(); }
+document.querySelectorAll('[data-camera]').forEach(b => b.addEventListener('click', () => {
+  cameraView = b.dataset.camera;
+  lab?.view(cameraView);
+  syncViewLabelAndCameras();
+}));
 updateCameraButtons();
 const environmentAttribution = id => getEnvironmentSpecs().find(s => s.id === id)?.attribution || '';
 $('environment').addEventListener('change', event => { environmentTheme = event.target.value; lab?.setEnvironment(environmentTheme); $('environment-attribution').textContent = environmentAttribution(environmentTheme); });
 $('environment-attribution').textContent = environmentAttribution('lab');
 $('magnify-construct').addEventListener('change', event => { lab?.setMagnified(event.target.checked); $('magnifier-frame').hidden = !event.target.checked || !lab; });
-renderCrossSections($('vascular-cross-sections'));
+const disposeCrossSections = renderCrossSections($('vascular-cross-sections'));
 function scenarioState() {
   const analysis = analysisUI?.getState();
   return { parameters, time, procedure: procedureState, view: { camera: cameraView, reveal: $('cutaway').checked, environment: environmentTheme }, analyses: { ...(analysis ? { oxygen3d: analysis.oxygen3d, flow: { ...analysis.flow, enabled: parameters.channels, pressureDrive: parameters.perfusion } } : defaultAnalyses(parameters)), nozzleShear: nozzleUI.getState(), vascularSupply: vascularUI.getState(), crossReference: crossRefUI.getState(), slab: { demand: Number($('demand').value) } }, datasets: { slab: calibration.status === 'loaded' ? calibration.input : null, oxygen3d: analysis?.dataset || null }, learning: learningUI.getState() };
@@ -333,7 +362,8 @@ $('calibration-file').addEventListener('change', async event => {
     }
   }
   catch (error) { if (current === calibrationGeneration) showCalibration(error.message); }
-  event.target.value = ''; render();
+  finally { event.target.value = ''; }
+  render();
 });
 $('load-example').addEventListener('click', async () => {
   const current = ++calibrationGeneration;
@@ -359,13 +389,13 @@ analysisUI = createAnalysisUI({ elements: $, onFlow: result => { lab?.setFlowRes
     payload: record, datasetRecordId: record.datasetId,
   }) });
 const convergenceStudyUI = createConvergenceStudyUI({ elements: $, getSettings: () => analysisUI.getState().oxygen3d.settings,
-  onRun: result => {
+  onRun: (result, artifact) => {
     studyRunCounter++;
-    const createdAt = new Date().toISOString();
+    const studyArtifact = artifact ?? serializeStudyArtifact(result, { createdAt: new Date().toISOString() });
     captureRun({
       id: `study-box-oxygen-${studyRunCounter}`, kind: 'study-run', modelId: 'box-oxygen', status: result.status,
-      createdAt, payload: serializeStudyArtifact(result, { createdAt }),
-      artifactFileName: `study-box-oxygen-${studyRunCounter}.json`,
+      createdAt: studyArtifact.createdAt, payload: studyArtifact,
+      artifactFileName: `convergence-study-study-${studyRunCounter}.json`,
     });
   } });
 const nozzleUI = createNozzleShearUI({ elements: $, onStateChange: () => crossRefUI?.refresh() });
@@ -455,10 +485,14 @@ function disposeApp() {
   learningUI?.dispose?.();
   researchDraftUI?.dispose?.();
   researchCockpit?.dispose?.();
+  disposeCrossSections?.();
   workspaceShell?.dispose?.();
   lab?.dispose?.();
 }
-globalThis.addEventListener?.('pagehide', disposeApp);
+globalThis.addEventListener?.('pagehide', event => {
+  if (event?.persisted) { pause(); return; }
+  disposeApp();
+});
 document.addEventListener('visibilitychange', () => { last = 0; });
 function frame(now) {
   if (appDisposed) return;

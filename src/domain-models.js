@@ -242,7 +242,7 @@ const DEFINITIONS = Object.freeze([
       'settings.flowMm3PerS': { unit: 'mm3/s', type: 'number', min: 0.001, max: 100, nullable: false, values: null },
       'settings.viscosityMode': { unit: null, type: 'string', min: null, max: null, nullable: false, values: ['hypothetical-constant', 'cited-cellink-fit'] },
       'settings.viscosityPas': { unit: 'Pa*s', type: 'number', min: 0.01, max: 200, nullable: false, values: null },
-      densityKgPerM3: { unit: 'kg/m3', type: 'number', min: null, max: null, nullable: false, values: null },
+      densityKgPerM3: { unit: 'kg/m3', type: 'number', min: 1, max: 100000, nullable: false, values: null },
     },
     outputDefinitions: {
       meanVelocityMmPerS: { unit: 'mm/s', type: 'number', min: null, max: null, nullable: false, values: null },
