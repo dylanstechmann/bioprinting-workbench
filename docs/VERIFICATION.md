@@ -1,3 +1,48 @@
+# Agent-run verification — Wave 5 (`/review-team` hardening) & Wave 6 (`v0.26.0-dev`), December 26, 2026
+
+AI-assisted software verification on a personal hobby/learning project (Wave 5 branch `wave/review-team-hardening-2026-12-26` at `c8a6a09`, PR #5; Wave 6 branch `wave/v0.26-new-features-2026-12-26`, `v0.26.0-dev`). These are agent-run local and CI software checks only; they do not establish biological, clinical, printability, safety, independent scientific review, owner visual acceptance, or publication approval.
+
+## Scope verified
+
+- **Wave 5 (`/review-team` 11-lens hardening, `c8a6a09`, PR #5):** Resolved all 35 findings (10 High, 13 Medium, 12 Low) from an 11-lens code review covering static server path traversal and security headers (`scripts/serve.mjs`), deploy-scoped GitHub Pages permissions + SHA-pinned Node-24-compatible actions + job timeouts (`.github/workflows/pages-allowlist.yml`, `.github/workflows/measurement-checks.yml`), settlement intake realpath/depth/size guards (`scripts/audit-settlement-run.mjs`), WebGL fallback/disposal/lifecycle hardening, accessibility semantics, and CI/release checks. Live GitHub Actions PR #5 checks passed `6/6` (`node`, `python`, `browser` on `push` and `pull_request`).
+- **Wave 6 (`v0.26.0-dev` feature increment on `wave/v0.26-new-features-2026-12-26`):**
+  1. **Interactive Parameter-Space Tradeoff Explorer** (`src/tradeoff-explorer.js`, `src/tradeoff-explorer-ui.js`): 2D SVG heatmaps for nozzle shear (`9×7`, 63 cells) and Krogh oxygen supply (`9×7`, 63 cells) with click-to-inspect readouts (`#tradeoff-shear-svg`, `#tradeoff-krogh-svg`).
+  2. **3D Construct Layer Scrub & Cut-Plane Readout** (`src/layer-cut-readout.js`, `src/layer-cut-readout-ui.js`, `src/scene.js`): interactive construct layer scrub control with synchronized 3D plane highlight and cut-plane summary readout.
+  3. **Interactive 13-Node Research Program DAG & Searchable 94-Entry Evidence Ledger** (`src/research-program-graph.js`, `src/research-program-graph-ui.js`, `src/evidence-ledger.js`, `src/evidence-ledger-ui.js`): clickable 13-node dependency DAG (`#program-dag`) and searchable/filterable 94-entry evidence and citation ledger (`#evidence-ledger-panel`, spanning 9 catalogs, 62 sources, and 59 unique DOIs).
+  4. **Synthetic Scenario Preset Gallery & Keyboard Shortcuts `<dialog>`** (`src/scenario-presets.js`, `src/scenario-presets-ui.js`, `src/shortcuts-drawer-ui.js`): 5 labeled synthetic scenario presets (`#preset-gallery-panel`) and `?`-triggered accessible keyboard shortcuts dialog (`#shortcuts-dialog`).
+  5. **Expanded Citation Metadata Gate** (`scripts/check-citation-ledger.mjs`, integrated into `scripts/verify-release.mjs`): 21 structural and provenance invariants across all 9 literature catalogs; `src/` remains 100% pure browser ESM (`0` `node:*` imports), new UI modules use `textContent`-only rendering (`0` `innerHTML`), and the `assets/model-provenance.json` closure is unchanged.
+
+## Observed automated Node & Python gates (`v0.26.0-dev`)
+
+| Check | Observed result |
+|---|---|
+| `npm test` | 500 tests: 498 pass, 0 fail, 2 skipped (sibling `base-editing` repo absent) |
+| `npm run check` | 246 project modules syntax checked |
+| `npm run provenance:check` | PASS (`assets/model-provenance.json` matches implementation closure, no rebuild needed) |
+| `npm run readiness:check` | PASS (R0 ceiling verified for 5 GLB assets) |
+| `npm run verify:exchange-parity` | 22/22 PASS against `regen-workbench` |
+| `node scripts/scan-claims.mjs` | 0 unreviewed findings, 0 reviewed |
+| `node scripts/check-citation-ledger.mjs` | 21/21 invariants PASS across 9 catalogs (62 sources, 94 claims, 59 unique DOIs) |
+| `node scripts/check-authoring-isolation.mjs` | 43 invariants PASS across `authoring_common.py` and 5 author scripts |
+| `npm run audit:settlement-intake` & directory audit | PASS (`status: verified`) |
+| `npm run verify:release` | 30/30 local checks PASS, 6 explicit `NOT-RUN` gates, 173 allowlisted candidate files |
+| `git diff --check` | PASS (0 whitespace diagnostics) |
+
+## Observed live headless browser checks (`v0.26.0-dev`)
+
+Executed offline against a loopback static server (`127.0.0.1`) using cached Playwright (`playwright-core`) with zero external network requests:
+
+| Browser harness / matrix | Viewports & graphics modes | Observed result |
+|---|---|---|
+| `node scripts/browser-smoke-measurement.cjs` | WebGL active & `--disable-webgl` | 4/4 PASS |
+| `npm run verify:browser-exchange` (`browser-exchange-regression.mjs`) | 1280×720, ANGLE/SwiftShader & `--disable-webgl` | PASS (0 page errors, 0 external requests; `--disable-webgl` presentation properly `blocked`) |
+| `scripts/browser-verification-suite.js` (all 6 parts) | 1280×720 & 390×844 | PASS (0 page errors, `0px` horizontal overflow) |
+| Interactive `v0.26.0-dev` DOM / SVG / WebGL checks (Chromium, plus WebKit/Firefox cross-engine smoke) | 1280×720 & 390×844 | PASS (5 presets, `?` shortcuts `<dialog>`, 63+63 tradeoff cells, 13 DAG nodes, 94-entry ledger with `TP53` filter `94 -> 1`, 15-cycle WebGL soak with 0 resource leaks, 0 clipped/overlapping SVGs, `0px` mobile overflow, 0 page errors, 0 external requests) |
+
+## Standing not-run gates
+
+Live Blender 5.1.2 execution (not installed in this Linux container), physical-device/real-GPU checks, assistive-technology screen-reader traversal, independent citation/scientific review, external claims review, live-provider credentials demo, and owner visual/scientific acceptance remain **not-run**.
+
 # Agent-run verification — full-scope hardening wave, December 13, 2026
 
 AI-assisted software verification on a personal hobby/learning project (branch `wave/release-gate-harden-2026-12-08`, starting from HEAD `9acf22c`). These are agent-run local software checks only; they do not establish biological, clinical, printability, safety, owner-review or publication approval.
