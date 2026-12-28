@@ -26,6 +26,7 @@ import { PLANNING_ARCHIVES, scanClaims } from './scan-claims.mjs';
 import { checkAuthoringIsolation } from './check-authoring-isolation.mjs';
 import { checkCitationLedger } from './check-citation-ledger.mjs';
 import { checkGpuStudies } from './check-gpu-studies.mjs';
+import { checkScopeIntegrity } from './check-scope-integrity.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 export { PLANNING_ARCHIVES };
@@ -44,6 +45,7 @@ export const NON_WEB_RECEIPTS = [
   'docs/browser-roundtrip-2026-11-04.json', 'docs/resource-matrix-run-2026-11-03.json',
   'docs/settlement-001.md', 'docs/settlement-002.md', 'docs/settlement-003.md',
   'docs/settlement-004.md', 'docs/settlement-005.md', 'docs/settlement-006.md', 'docs/settlement-007.md',
+  'docs/MODEL_AUDIT_PROTOCOL.md',
 ];
 const EXCLUDED_INVENTORY_SET = new Set([...PLANNING_ARCHIVES, ...NON_BROWSER_MODULES, ...NON_WEB_RECEIPTS]);
 export const EXTERNAL_NOT_RUN_GATES = ['browser checks','citation claim-support review','external claims scanner review','live Blender isolation checks (evidence: docs/blender-isolation-run-2026-11-02.json and docs/blender-isolation-run-2026-11-02-pump.json, run 2026-11-02 in Blender 5.1.2 via MCP; this script still cannot execute Blender itself)','owner release approval','deployment'];
@@ -115,6 +117,7 @@ export function verifyRelease(directory = root, { targetVersion = JSON.parse(rea
   let inventory=[];  check('claims-language scan', 'scanClaims', () => { const r = scanClaims(directory); if (r.findings.length) throw Error('Claims scan findings: ' + JSON.stringify(r.findings)); });
   check('citation-ledger consistency', 'checkCitationLedger', () => { const r = checkCitationLedger(directory); if (!r.ok) throw Error('Citation-ledger failures: ' + JSON.stringify(r.failures)); });
   check('gpu-studies manifest and parity', 'checkGpuStudies', () => { const r = checkGpuStudies(directory); if (!r.ok) throw Error('GPU-studies failures: ' + JSON.stringify(r.failures)); });
+  check('scope-integrity anti-narrowing floors', 'checkScopeIntegrity', () => { const r = checkScopeIntegrity(directory); if (!r.ok) throw Error('Scope-integrity failures: ' + JSON.stringify(r.failures)); });
   check('authoring-isolation static checks', 'checkAuthoringIsolation', () => { const r = checkAuthoringIsolation(directory); if (r.failures.length) throw Error('Authoring isolation failures: ' + JSON.stringify(r.failures)); });
   check('allowlisted inventory','collectReleaseInventory',()=>{inventory=collectReleaseInventory(directory);});
   return { schema:'bioprinting-workbench/release-verification/1',generatedAt:new Date().toISOString(),targetVersion,candidateCommit:null,checks,inventory,knownLimitations:['Local candidate verification only, not a manufacturing or biological release.','In-repo claims-language scan is a scripted heuristic over src/*.js, index.html, README.md and public docs/*.md; not a substitute for independent review.','GitHub Pages uses the allowlisted workflow (build_type: workflow, manual workflow_dispatch on main); pushing and publication still require owner authorization.'] };

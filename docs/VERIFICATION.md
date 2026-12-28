@@ -16,8 +16,9 @@ All four compute tracks from `scripts/colab/*.py` were executed offline on ephem
 | Check | Observed result |
 |---|---|
 | `npm run gpu-studies:check` | 5/5 PASS (SHA-256 manifest, `129,846 / 262,144` bytes, live `solveOxygen3D` parity, live `solveFlowNetwork` conservation on 6 presets, analytical & pure-JS surrogate bounds) |
-| `npm test` | 510 tests: 508 pass, 0 fail, 2 skipped (sibling `base-editing` repo absent) |
-| `npm run check` | 254 project modules syntax checked |
+| `npm run scope:check` (+ `--since origin/main`) | PASS (all 19 monotonic content floors, 15 module byte floors, 14 UI panel mounts, empty `ALLOWLIST`, exact `2` allowed sibling skips, `0` deletions/advisory flags) |
+| `npm test` | 513 tests: 511 pass, 0 fail, 2 skipped (sibling `base-editing` repo absent) |
+| `npm run check` | 256 project modules syntax checked |
 | `npm run provenance:check` | PASS (`assets/model-provenance.json` unchanged — zero edits to the 7 core evaluator closures) |
 | `npm run readiness:check` | PASS (R0 ceiling verified for 5 GLB assets) |
 | `npm run citations:check` | 21/21 invariants PASS across 9 catalogs (62 sources, 94 claims, 59 unique DOIs) |
@@ -25,7 +26,7 @@ All four compute tracks from `scripts/colab/*.py` were executed offline on ephem
 | `node scripts/scan-claims.mjs` | 0 unreviewed findings, 0 reviewed |
 | `node scripts/check-authoring-isolation.mjs` | 43/43 invariants PASS |
 | `npm run audit:settlement-intake` | PASS (`status: verified`) |
-| `npm run verify:release` | 31/31 local checks PASS, 6 explicit `NOT-RUN` gates, 182 allowlisted candidate files |
+| `npm run verify:release` | 32/32 local checks PASS, 6 explicit `NOT-RUN` gates, 182 allowlisted candidate files |
 | `python3 -B -m py_compile scripts/colab/*.py tests/blender_authoring_check.py assets/author_*.py assets/authoring_common.py` | PASS |
 | `git diff --check` | PASS (0 whitespace diagnostics) |
 

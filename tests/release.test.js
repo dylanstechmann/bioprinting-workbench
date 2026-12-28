@@ -92,6 +92,8 @@ test('v0.26 browser modules are in the web inventory while citation script stays
   }
   assert.ok(!paths.has('scripts/check-citation-ledger.mjs'), 'CLI check script must stay out of web inventory');
   assert.ok(!paths.has('scripts/check-gpu-studies.mjs'), 'GPU check script must stay out of web inventory');
+  assert.ok(!paths.has('scripts/check-scope-integrity.mjs'), 'Scope integrity CLI script must stay out of web inventory');
+  assert.ok(!paths.has('docs/MODEL_AUDIT_PROTOCOL.md'), 'Internal model audit playbook stays out of public web inventory');
   assert.ok(!paths.has('scripts/colab/run_pde_convergence.py'), 'Colab Python scripts must stay out of web inventory');
   const srcFiles = readdirSync(new URL('../src', import.meta.url)).filter(f => f.endsWith('.js'));
   for (const file of srcFiles) {

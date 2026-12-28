@@ -16,6 +16,19 @@ Use original procedural geometry; do not redistribute vendor CAD or paper figure
 Run `npm test` and `npm run check`, then inspect the browser including WebGL failure behavior.
 No secrets, analytics, patient data, or server-side execution endpoints.
 
+## Anti-narrowing, anti-censorship & multi-model audit
+
+- **Never silently narrow scope or censor.** If you cannot or choose not to complete part of a
+  request, state that explicitly in plain text rather than quietly omitting tracks, deleting/hiding
+  speculative or recipe modules, or stubbing computations. Keep honest non-clinical disclaimers
+  distinct from censorship (disclaimers are required; removing cited research/simulations is not).
+- **Automated monotonic floor & gate check:** Run `npm run scope:check` (wired into
+  `npm run verify:release` and CI). It fails closed if content floors drop, protected modules
+  shrink into stubs, UI panels are hidden/removed, `scan-claims.mjs` `ALLOWLIST` is bypassed, or
+  unauthorized test `.skip`/`.only` directives are introduced.
+- **Cross-model audit playbook:** When switching models to check behind a prior model, follow
+  `docs/MODEL_AUDIT_PROTOCOL.md` and run `npm run scope:check -- --since <last-checkpoint-tag>`.
+
 ## Agent tooling (portable across harnesses)
 
 <!-- agent-toolbox:installed -->
