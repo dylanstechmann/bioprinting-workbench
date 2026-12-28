@@ -36,6 +36,7 @@ import { createResearchProgramGraphUI } from './research-program-graph-ui.js';
 import { createEvidenceLedgerUI } from './evidence-ledger-ui.js';
 import { createScenarioPresetsUI } from './scenario-presets-ui.js';
 import { createShortcutsDrawerUI } from './shortcuts-drawer-ui.js';
+import { createGpuStudiesUI } from './gpu-studies-ui.js';
 
 const $ = id => document.getElementById(id);
 let parameters = { ...DEFAULTS }, time = 0, playing = false, last = 0, lab = null;
@@ -48,6 +49,7 @@ let crossRefUI = null, activeWorkspaceArea = 'studio', workspaceShell = null;
 let presentationUI = null, refreshScientificOverlays = () => {};
 let layerCutReadoutUI = null, tradeoffExplorerUI = null, programGraphUI = null;
 let scenarioPresetsUI = null, shortcutsDrawerUI = null, evidenceLedgerUI = null;
+let gpuStudiesUI = null, gpuOverlayEdges = null;
 const learningUI = createCellLearningUI({ elements: $, onStateChange: () => { scenarioPresetsUI?.clearActive?.(); programGraphUI?.render?.(); } });
 // Bounded in-memory capture of native fit/model/sweep/study work for inspectable history and
 // explicit exchange export. Nothing here is auto-applied, uploaded or validated scientifically.
@@ -179,7 +181,7 @@ if (lab) {
           unavailableNotes.push('flow-network unavailable: channels are disabled.');
           continue;
         }
-        lab.presentation.setOverlay(id, { edges: buildFlowOverlayEdges(flowState) }, { applyClip: false });
+        lab.presentation.setOverlay(id, { edges: gpuOverlayEdges ?? buildFlowOverlayEdges(flowState) }, { applyClip: false });
         activeIds.push(id);
       } else {
         lab.presentation.setOverlay(id, { marker: true }, { applyClip: false });
@@ -399,13 +401,14 @@ $('load-example').addEventListener('click', async () => {
 });
 $('clear-calibration').addEventListener('click', () => { calibrationGeneration++; calibration = { ...NO_CALIBRATION }; showCalibration(); });
 showCalibration();
-analysisUI = createAnalysisUI({ elements: $, onFlow: result => { lab?.setFlowResult(result); refreshScientificOverlays(); }, onFieldChange: () => { refreshScientificOverlays(); layerCutReadoutUI?.refresh?.(); },
+analysisUI = createAnalysisUI({ elements: $, onFlow: result => { lab?.setFlowResult(result); refreshScientificOverlays(); gpuStudiesUI?.refreshFlowDrive?.(); }, onFieldChange: () => { refreshScientificOverlays(); layerCutReadoutUI?.refresh?.(); gpuStudiesUI?.refreshSurrogateComparison?.(); },
   onFitRun: record => captureRun({
     id: `box-${record.id}${record.application ? '-applied' : ''}`, kind: 'fit-run', modelId: 'box-oxygen', status: record.status,
     createdAt: record.application ? record.application.appliedAt : record.finishedAt,
     payload: record, datasetRecordId: record.datasetId,
   }) });
 const convergenceStudyUI = createConvergenceStudyUI({ elements: $, getSettings: () => analysisUI.getState().oxygen3d.settings,
+  getGpuConvergenceReference: spec => gpuStudiesUI?.getConvergenceReference?.(spec) ?? null,
   onRun: (result, artifact) => {
     studyRunCounter++;
     const studyArtifact = artifact ?? serializeStudyArtifact(result, { createdAt: new Date().toISOString() });
@@ -415,6 +418,15 @@ const convergenceStudyUI = createConvergenceStudyUI({ elements: $, getSettings: 
       artifactFileName: `convergence-study-study-${studyRunCounter}.json`,
     });
   } });
+gpuStudiesUI = createGpuStudiesUI({
+  elements: $,
+  getPcgSnapshot: () => analysisUI?.getFieldSnapshot?.() ?? { snapshot: null, reason: 'No solved box field yet.' },
+  getFlowDrive: () => parameters.perfusion,
+  onOverlayTopologyChange: edges => {
+    gpuOverlayEdges = edges;
+    refreshScientificOverlays();
+  },
+});
 const nozzleUI = createNozzleShearUI({ elements: $, onStateChange: () => { scenarioPresetsUI?.clearActive?.(); crossRefUI?.refresh(); tradeoffExplorerUI?.refresh?.(); } });
 const vascularUI = createVascularSupplyUI({ elements: $, onStateChange: () => { scenarioPresetsUI?.clearActive?.(); crossRefUI?.refresh(); tradeoffExplorerUI?.refresh?.(); } });
 crossRefUI = createCrossReferenceUI({ elements: $, onStateChange: () => {}, getStoryboard: () => ({ ...parameters }), getNozzle: () => nozzleUI.getState(), getVascular: () => vascularUI.getState() });
@@ -581,6 +593,7 @@ function disposeApp() {
   if (exportUrl) { URL.revokeObjectURL(exportUrl); exportUrl = null; }
   shortcutsDrawerUI?.dispose?.();
   scenarioPresetsUI?.dispose?.();
+  gpuStudiesUI?.dispose?.();
   evidenceLedgerUI?.dispose?.();
   programGraphUI?.dispose?.();
   layerCutReadoutUI?.dispose?.();

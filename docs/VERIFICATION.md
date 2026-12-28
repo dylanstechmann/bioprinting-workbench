@@ -1,3 +1,48 @@
+# Agent-run verification — Wave 7 (`v0.27.0-dev`, Offline Colab GPU Studies & Static Browser Integration), December 28, 2026
+
+AI-assisted software and offline GPU numerical verification on a personal hobby/learning project (branch `wave/v0.27-colab-gpu-studies-2026-12-28` off `main` `ae4a4a7`, `v0.27.0-dev`). These are agent-run offline Colab GPU numerical checks and local/CI software checks only; they do not establish wet-lab calibration, biological, clinical, printability, safety, independent scientific review, owner visual acceptance, or publication approval.
+
+## Offline Colab GPU Compute Receipts (`Tesla T4 High-RAM`, CUDA / PyTorch `2.14.1+cu130`)
+
+All four compute tracks from `scripts/colab/*.py` were executed offline on ephemeral managed Colab GPU sessions (`bioprint-gpu`, `COLAB_CLI_PUBLIC_API=0`, `colab --auth adc`), downloaded as four compact provenance-hashed static JSON fixtures under `assets/gpu-studies/` (`129,846` bytes combined vs. `262,144`-byte cap), and immediately stopped (`0` active assignments confirmed after download; total CU delta **`1.24 CU`**: `2199.92 → 2198.68 CU`):
+
+1. **Track 3.1 (`assets/gpu-studies/pde-convergence-atlas.json`, `28,328` bytes):** Float64 GPU Jacobi-PCG coarse parity against live `src/oxygen3d.js` across 24 `(boundaryMode, resolution, demand)` checks passed with `max_abs_center_diff = 5.351e-13` and `max_abs_slice_diff = 3.793e-13`; high-resolution `n = 65, 129, 257` solves yielded observed second-order convergence (`all-faces`: `1.9956`, `w257 = 0.2248537012`, Richardson `0.2248513196`; `slab-x`: `1.9962`, `w257 = 0.5000075701`, Richardson `0.5000000000`); eight `128³` coupled Darcy-Brinkman perfusion + nonlinear Michaelis-Menten cases converged to `residual_inf <= 9.44e-10` with hypoxic-core contrast spanning `0.00%` (fine DLP/gyroid/SWIFT) to `26.04%` (single-channel stress case).
+2. **Track 3.2 (`assets/gpu-studies/vascular-topologies.json`, `41,937` bytes):** Differentiable PyTorch GPU adjoint optimization across six `validateFlowNetwork`-compatible topologies (`<= 64` nodes, `<= 128` edges), every preset re-verified live in Node and browser via `solveFlowNetwork()` (`status: solved`, residual `<= 1e-9`).
+3. **Track 3.3 (`assets/gpu-studies/monte-carlo-phase-atlas.json`, `44,080` bytes):** `126,000` vectorized GPU stochastic draws (`0.59s` on Tesla T4) with deterministic JS↔GPU parity (`nozzle = 2.43e-16`, `krogh = 0`, `division = 0`).
+4. **Track 3.4 (`assets/gpu-studies/oxygen-surrogate-weights.json`, `15,501` bytes):** Compact pure-JS-evaluatable `23`-coefficient $O_h$-symmetric Chebyshev basis (`L2 = 2.471e-5`, `L∞ = 3.887e-4` vs. `129³` linear reference) + boundary-preserving `8→32→32→1` `tanh` residual MLP distilled on `1,000` GPU 3D solves (`800` train / `200` held-out test; quantized held-out `RMSE = 1.595e-3`, `RelL2 = 0.168%`, `L∞ = 1.988e-2`, declared bound `0.0268`), surfaced strictly as an opt-in comparison beside the default live PCG solver.
+
+## Observed automated Node & Python gates (`v0.27.0-dev`)
+
+| Check | Observed result |
+|---|---|
+| `npm run gpu-studies:check` | 5/5 PASS (SHA-256 manifest, `129,846 / 262,144` bytes, live `solveOxygen3D` parity, live `solveFlowNetwork` conservation on 6 presets, analytical & pure-JS surrogate bounds) |
+| `npm test` | 510 tests: 508 pass, 0 fail, 2 skipped (sibling `base-editing` repo absent) |
+| `npm run check` | 254 project modules syntax checked |
+| `npm run provenance:check` | PASS (`assets/model-provenance.json` unchanged — zero edits to the 7 core evaluator closures) |
+| `npm run readiness:check` | PASS (R0 ceiling verified for 5 GLB assets) |
+| `npm run citations:check` | 21/21 invariants PASS across 9 catalogs (62 sources, 94 claims, 59 unique DOIs) |
+| `npm run verify:exchange-parity` | 22/22 PASS against `regen-workbench` |
+| `node scripts/scan-claims.mjs` | 0 unreviewed findings, 0 reviewed |
+| `node scripts/check-authoring-isolation.mjs` | 43/43 invariants PASS |
+| `npm run audit:settlement-intake` | PASS (`status: verified`) |
+| `npm run verify:release` | 31/31 local checks PASS, 6 explicit `NOT-RUN` gates, 182 allowlisted candidate files |
+| `python3 -B -m py_compile scripts/colab/*.py tests/blender_authoring_check.py assets/author_*.py assets/authoring_common.py` | PASS |
+| `git diff --check` | PASS (0 whitespace diagnostics) |
+
+## Observed live headless Chromium checks (`v0.27.0-dev`)
+
+Executed offline against a loopback static server (`127.0.0.1`) using cached Playwright (`playwright-core`) and Chromium `155.0.8059.12` with zero external requests:
+
+| Browser harness / matrix | Viewports & graphics modes | Observed result |
+|---|---|---|
+| `node scripts/browser-smoke-measurement.cjs` | WebGL active & `--disable-webgl` | 4/4 PASS |
+| `npm run verify:browser-exchange` (`browser-exchange-regression.mjs`) | 1280×720, ANGLE/SwiftShader & `--disable-webgl` | PASS (0 page errors, 0 external requests; `--disable-webgl` presentation properly `blocked`) |
+| Interactive `v0.27.0-dev` `#gpu-studies-section` verification (`verify_v027_browser.mjs`) | 1280×720 & 390×844, ANGLE/SwiftShader | PASS (all 4 static JSON fixtures loaded `200`, 8 coupled PDE cases, 6 live `solveFlowNetwork` topologies + optional 3D `flow-network` overlay toggle, 63-cell Monte Carlo keyboard navigation, opt-in PCG-vs-Surrogate diff + `Km=0.25`, `n=257` convergence reference strip, exact scenario `/13` invariance, `0px` horizontal overflow, `0` CTM-projected clipped SVG text nodes, `0` external/failed requests, `0` page/console errors) |
+
+## Standing not-run gates
+
+Live Blender 5.1.2 execution (Blender not installed in this Linux container), Firefox/WebKit/Safari and real-GPU physical-device checks, assistive-technology screen-reader traversal, independent citation/scientific review, external claims review, live-provider credentials demo, owner visual/scientific acceptance, and `v0.27.0-dev` deployment remain **not-run**.
+
 # Agent-run verification — Wave 5 (`/review-team` hardening) & Wave 6 (`v0.26.0-dev`), December 26, 2026
 
 AI-assisted software verification on a personal hobby/learning project (Wave 5 branch `wave/review-team-hardening-2026-12-26` at `c8a6a09`, PR #5; Wave 6 branch `wave/v0.26-new-features-2026-12-26`, `v0.26.0-dev`). These are agent-run local and CI software checks only; they do not establish biological, clinical, printability, safety, independent scientific review, owner visual acceptance, or publication approval.

@@ -5,13 +5,25 @@ import { serializeStudyArtifact } from './convergence-study.js';
  * disturbing the separate fit/solve worker. No study changes model settings. Completed
  * studies are retained as bounded, downloadable StudyArtifact records; cancelled or stale
  * completions never enter history. */
-export function createConvergenceStudyUI({ elements: $, getSettings, clientFactory = createAnalysisClient, onRun = () => {} }) {
+export function createConvergenceStudyUI({ elements: $, getSettings, clientFactory = createAnalysisClient, onRun = () => {}, getGpuConvergenceReference = () => null }) {
   let client = null, generation = 0, disposed = false, lastResult = null, studyCounter = 0;
   const MAX_STUDY_HISTORY = 20;
   const history = [];
   let activeDownloadUrl = null;
   const runButton = $('convergence-run'), cancelButton = $('convergence-cancel');
   const status = $('convergence-status'), output = $('convergence-results');
+  function renderGpuReference(artifact) {
+    const refEl = $('convergence-gpu-ref');
+    if (!refEl) return;
+    if (!artifact) { refEl.textContent = ''; return; }
+    const ref = getGpuConvergenceReference({ boundaryMode: artifact.boundary, demand: artifact.settings?.demand ?? 1 });
+    if (!ref) { refEl.textContent = 'Offline GPU n=257 convergence reference unavailable.'; return; }
+    const errText = artifact.samples.map(s => {
+      const diff = Math.abs(s.center - ref.center257);
+      return `n=${s.resolution}: |c−c₂₅₇|=${diff.toExponential(2)}`;
+    }).join(' · ');
+    refEl.textContent = `Offline GPU n=257 reference (${ref.boundaryMode}, q=${ref.demand}): c₂₅₇=${ref.center257.toFixed(6)}, Richardson=${ref.centerRichardson.toFixed(6)} (order ${ref.highResObservedOrder}). ${errText}. Synthetic numerical benchmark only.`;
+  }
   function renderHistory() {
     const select = $('convergence-history');
     select.replaceChildren(...history.map(entry => {
@@ -35,6 +47,7 @@ export function createConvergenceStudyUI({ elements: $, getSettings, clientFacto
       }
       output.append(row);
     }
+    renderGpuReference(artifact);
   }
   const historySelect = $('convergence-history');
   const onHistoryChange = () => {

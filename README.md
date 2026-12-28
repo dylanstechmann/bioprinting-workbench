@@ -153,6 +153,14 @@ equipment, patient records or experimental measurements are connected.
   elite-athlete architecture aspiration (rendered, never selectable) and the
   genome-backup ideas desk, anchored to twelve 2024–2026 sources (see
   [atlas write-up](docs/ATLAS.md)).
+- `src/gpu-studies.js`, `src/gpu-surrogate.js`, `src/gpu-studies-ui.js`,
+  `assets/gpu-studies/*.json`: compact provenance-hashed static fixtures (`129.8 KiB`
+  combined) from four offline Google Colab GPU studies (`257³` float64 box convergence
+  & `128³` coupled perfusion/Michaelis-Menten PDE atlas, 6 PyTorch adjoint vascular
+  topologies compatible with `src/flow.js`, `126,000`-draw stochastic Monte Carlo phase
+  envelopes, and an opt-in `15.5 KiB` pure-JS 3D O₂ surrogate evaluated beside the
+  default live PCG solver; see [GPU studies write-up](docs/GPU_STUDIES.md)). Synthetic
+  in-silico studies only; not wet-lab calibration or independent scientific review.
 - `tests/model.test.js`: Node's built-in test runner; no package installation required.
 - `vendor/three/`: pinned Three.js 0.187.0 runtime and OrbitControls, MIT license retained.
 

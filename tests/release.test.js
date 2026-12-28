@@ -79,10 +79,20 @@ test('v0.26 browser modules are in the web inventory while citation script stays
     'src/scenario-presets.js',
     'src/scenario-presets-ui.js',
     'src/shortcuts-drawer-ui.js',
+    'src/gpu-studies.js',
+    'src/gpu-surrogate.js',
+    'src/gpu-studies-ui.js',
+    'assets/gpu-studies/manifest.json',
+    'assets/gpu-studies/pde-convergence-atlas.json',
+    'assets/gpu-studies/vascular-topologies.json',
+    'assets/gpu-studies/monte-carlo-phase-atlas.json',
+    'assets/gpu-studies/oxygen-surrogate-weights.json',
   ]) {
-    assert.ok(paths.has(mod), `missing v0.26 browser module from release inventory: ${mod}`);
+    assert.ok(paths.has(mod), `missing v0.26/v0.27 browser module or static asset from release inventory: ${mod}`);
   }
   assert.ok(!paths.has('scripts/check-citation-ledger.mjs'), 'CLI check script must stay out of web inventory');
+  assert.ok(!paths.has('scripts/check-gpu-studies.mjs'), 'GPU check script must stay out of web inventory');
+  assert.ok(!paths.has('scripts/colab/run_pde_convergence.py'), 'Colab Python scripts must stay out of web inventory');
   const srcFiles = readdirSync(new URL('../src', import.meta.url)).filter(f => f.endsWith('.js'));
   for (const file of srcFiles) {
     const content = readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
