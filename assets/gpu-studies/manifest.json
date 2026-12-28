@@ -1,0 +1,51 @@
+{
+  "schema": "bioprinting-workbench/gpu-studies-manifest/1",
+  "synthetic_in_silico_gpu_study": true,
+  "not_wet_lab_validated": true,
+  "not_independently_scientifically_reviewed": true,
+  "generatedAt": "2026-12-28T19:30:33Z",
+  "totalBytes": 129846,
+  "maxTotalBytes": 262144,
+  "notices": [
+    "Offline Google Colab GPU reference studies imported as compact provenance-hashed JSON fixtures. Live browser execution remains 100% static with zero backend or external requests.",
+    "Synthetic in-silico numerical benchmarks and idealized explorations only: not calibrated tissue measurements, not wet-lab protocols, not independently scientifically reviewed, and not clinical or safety validation."
+  ],
+  "artifacts": [
+    {
+      "id": "pde-convergence-atlas",
+      "track": "3.1-pde-convergence-coupled",
+      "file": "assets/gpu-studies/pde-convergence-atlas.json",
+      "schema": "bioprinting-workbench/gpu-pde-convergence-atlas/1",
+      "bytes": 28328,
+      "maxBytes": 49152,
+      "sha256": "6a2e876e94302d84c81fab616ec3fe01ee6752b2dfb39e8414dcca91fe6181c0"
+    },
+    {
+      "id": "vascular-topologies",
+      "track": "3.2-vascular-adjoint-topologies",
+      "file": "assets/gpu-studies/vascular-topologies.json",
+      "schema": "bioprinting-workbench/gpu-vascular-topologies/1",
+      "bytes": 41937,
+      "maxBytes": 49152,
+      "sha256": "42589f3d2a76ae60643d682773366bf01b6d3d4e14b300bf60d12e3546a717f2"
+    },
+    {
+      "id": "monte-carlo-phase-atlas",
+      "track": "3.3-monte-carlo-phase-atlas",
+      "file": "assets/gpu-studies/monte-carlo-phase-atlas.json",
+      "schema": "bioprinting-workbench/gpu-monte-carlo-phase-atlas/1",
+      "bytes": 44080,
+      "maxBytes": 65536,
+      "sha256": "06b9baaa473243d079855ec5c0006e811e08452de296dd64015cb17e7baabb9f"
+    },
+    {
+      "id": "oxygen-surrogate-weights",
+      "track": "3.4-oxygen-surrogate-distill",
+      "file": "assets/gpu-studies/oxygen-surrogate-weights.json",
+      "schema": "bioprinting-workbench/gpu-oxygen-surrogate/1",
+      "bytes": 15501,
+      "maxBytes": 102400,
+      "sha256": "b36864c5cf06cc264a546b323aa3b2904aa9bb0758ce6372990cd9852187d3e0"
+    }
+  ]
+}

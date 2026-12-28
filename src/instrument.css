@@ -332,12 +332,42 @@ g.tradeoff-cell:focus-visible, g.dag-node:focus-visible { outline: 3px solid #c0
 .ledger-meta { display: flex; flex-wrap: wrap; gap: 6px; }
 .ledger-pill { font-size: 10px; font-weight: 600; background: #e6f0ec; color: #2a5955; padding: 2px 7px; border-radius: 4px; }
 
+/* v0.27.0-dev offline Colab GPU reference studies */
+.gpu-studies { margin-top: 22px; }
+.gpu-studies-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 12px; }
+.gpu-card {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px 16px;
+  background: #f8fbfa;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.gpu-card h3 { margin: 0; font-size: 16px; color: #173f46; }
+.gpu-card table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.gpu-card th, .gpu-card td { text-align: left; padding: 5px 7px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+.gpu-card caption { text-align: left; font-size: 11px; color: var(--muted-ink); margin-bottom: 4px; }
+.gpu-pde-layout { display: grid; grid-template-columns: 204px minmax(0, 1fr); gap: 12px; align-items: start; }
+.gpu-canvas { display: block; width: 100%; max-width: 204px; height: auto; border: 1px solid var(--line); border-radius: 6px; image-rendering: pixelated; }
+.gpu-svg { display: block; width: 100%; height: auto; background: #ffffff; border: 1px solid var(--line); border-radius: 8px; }
+.gpu-trace-svg { max-height: 136px; }
+.gpu-surrogate-trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 10px 0; }
+.gpu-surrogate-trio figure { margin: 0; min-width: 0; }
+.gpu-surrogate-trio figcaption { font-size: 11px; font-weight: 600; color: #173f46; margin-bottom: 4px; }
+#gpu-mc-svg g[role=button] { cursor: pointer; }
+#gpu-mc-svg g[role=button]:focus-visible { outline: 3px solid #c08f45; outline-offset: 2px; }
+
 @media (max-width: 900px) {
   .tradeoff-grid { grid-template-columns: minmax(0, 1fr); }
   .dag-inspector-grid { grid-template-columns: minmax(0, 1fr); }
+  .gpu-studies-grid { grid-template-columns: minmax(0, 1fr); }
+  .gpu-pde-layout { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 640px) {
   .shortcut-row { grid-template-columns: minmax(0, 1fr); gap: 3px; }
   .ledger-controls input[type=search], .ledger-controls select { min-width: 0; width: 100%; }
   .ledger-controls label { flex: 1 1 100%; }
+  .gpu-surrogate-trio { grid-template-columns: minmax(0, 1fr); }
 }

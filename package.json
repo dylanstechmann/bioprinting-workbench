@@ -1,6 +1,6 @@
 {
   "name": "bioprinting-workbench",
-  "version": "0.26.0-dev",
+  "version": "0.27.0-dev",
   "private": true,
   "type": "module",
   "description": "An educational, synthetic browser-based tissue engineering workbench",
@@ -12,6 +12,8 @@
     "provenance:check": "node scripts/build-model-provenance.mjs --check",
     "readiness:check": "node scripts/check-fabrication-readiness.mjs --check",
     "citations:check": "node scripts/check-citation-ledger.mjs",
+    "gpu-studies:check": "node scripts/check-gpu-studies.mjs",
+    "scope:check": "node scripts/check-scope-integrity.mjs",
     "emit-settlement-003": "node scripts/emit-settlement-003.mjs --out examples/settlement-003/operations-contribution.json",
     "emit-settlement-004": "node scripts/emit-settlement-004.mjs --out examples/settlement-004/operations-contribution.json",
     "emit-settlement-005": "node scripts/emit-settlement-005.mjs --out examples/settlement-005/operations-contribution.json",

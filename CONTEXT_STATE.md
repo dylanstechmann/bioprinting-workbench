@@ -1,16 +1,42 @@
-# Working context state (updated 2026-12-26, Wave 5 & Wave 6 `v0.26.0-dev`)
+# Working context state (updated 2026-12-28, Wave 7 `v0.27.0-dev` Offline Colab GPU Studies)
 
 Private agent working note — supersedes stale current-status claims below while retaining them as
 history. Not a release artifact (root-level file; outside the release inventory walk).
 
 ## Current observed state
 
-- Repository: `/workspace/bioprinting-workbench`; branch `wave/v0.26-new-features-2026-12-26` off
-  Wave 5 (`c8a6a09`, branch `wave/review-team-hardening-2026-12-26`, PR #5 `6/6` CI green, queued for merge to `main`).
-  Local `main` is at `e0868a5` (PR #4 merged 2026-12-14); superseded `m11-wt-bioprinting-workbench`
-  worktree pruned. Live GitHub Pages runs `build_type: workflow` via manual `workflow_dispatch` on
-  `.github/workflows/pages-allowlist.yml` serving only `collectReleaseInventory()` web files (173 files on `v0.26.0-dev`).
-  Untracked `COLAB_COMPUTE_SUGGESTIONS.md` is intentionally kept unstaged/uncommitted and outside Pages.
+- Repository: `/workspace/bioprinting-workbench`; branch `wave/v0.27-colab-gpu-studies-2026-12-28`
+  off `main` (`ae4a4a7`, PR #5 & PR #6 merged 2026-12-26). Live GitHub Pages runs `build_type: workflow`
+  via manual `workflow_dispatch` on `.github/workflows/pages-allowlist.yml` and currently serves
+  `v0.26.0-dev` (`ae4a4a7`, 173 allowlisted files; `v0.27.0-dev` candidate holds 182 allowlisted files
+  pending PR #7 review). Untracked `COLAB_COMPUTE_SUGGESTIONS.md` remains untouched in the repo root
+  and excluded from commits and Pages.
+- Wave 7 (`v0.27.0-dev` on `wave/v0.27-colab-gpu-studies-2026-12-28`) executed all 4 offline Google Colab
+  GPU tracks (`Tesla T4 High-RAM`, CUDA / PyTorch `2.14.1+cu130`; `1.24 CU` total spent across
+  `2199.92 → 2198.68 CU`; session terminated and confirmed `0` active assignments) and integrated their
+  4 compact provenance-hashed static JSON fixtures (`129,846` bytes combined under `assets/gpu-studies/`):
+  1. Track 3.1 (`pde-convergence-atlas.json`, `28,328` B): float64 `n = 9..257` `box-oxygen` convergence
+     (`max_center_diff = 5.351e-13`, observed order `1.9956`/`1.9962`, surfaced in `src/convergence-study-ui.js`)
+     + 8 `128³` coupled Darcy-Brinkman perfusion & Michaelis-Menten cases (`0.00%..26.04%` hypoxic contrast).
+  2. Track 3.2 (`vascular-topologies.json`, `41,937` B): 6 PyTorch GPU adjoint vascular topologies
+     (`<= 64` nodes, `<= 128` edges) re-solved live via `solveFlowNetwork()` + optional 3D `flow-network` overlay preview.
+  3. Track 3.3 (`monte-carlo-phase-atlas.json`, `44,080` B): `126,000`-draw GPU Monte Carlo phase envelope
+     (`0.59s`, JS parity `<= 2.43e-16`), keyboard-accessible SVG grid + p05/p50/p95 quantiles.
+  4. Track 3.4 (`oxygen-surrogate-weights.json`, `15,501` B, `src/gpu-surrogate.js`): pure-JS 23-coeff $O_h$
+     Chebyshev + `8→32→32→1` residual MLP (`held-out RMSE = 1.595e-3`, `L∞ = 1.988e-2`) exposed strictly
+     as an opt-in comparison beside default live PCG.
+  5. Integrity gate (`scripts/check-gpu-studies.mjs`, `npm run gpu-studies:check`, wired into `verify-release.mjs`):
+     verifies SHA-256 digests, byte budgets, honesty flags, live JS parity, Kirchhoff conservation, and surrogate bounds.
+- Observed gates (2026-12-28, `v0.27.0-dev`): `gpu-studies:check` 5/5 PASS; `npm test` 510 total (508 pass,
+  0 fail, 2 skipped); `npm run check` 254 modules; `provenance:check` PASS (unchanged closure); `readiness:check`
+  PASS; `citations:check` 21/21 PASS; `verify:exchange-parity` 22/22 PASS; `scan-claims.mjs` 0 findings;
+  `check-authoring-isolation.mjs` 43/43 PASS; `audit:settlement-intake` PASS; `verify:release` 31/31 PASS
+  (6 explicit NOT-RUN gates, 182 allowlisted files); `git diff --check` clean; Python `py_compile` PASS.
+- Observed live headless Chromium (`155.0.8059.12`, offline loopback `127.0.0.1`): `browser-smoke-measurement.cjs`
+  4/4 PASS, `verify:browser-exchange` PASS (WebGL + `--disable-webgl`, 0 external requests), and dedicated
+  desktop (`1280×720`) + mobile (`390×844`) `#gpu-studies-section` verification PASS (`0px` overflow, `0`
+  CTM-projected clipped SVG text nodes, exact scenario `/13` invariance, `0` errors/external requests).
+- Wave 5 & Wave 6 (`v0.26.0-dev`, merged to `main` via PR #5 `82b0a00` & PR #6 `ae4a4a7`, deployed live to Pages run `52020378164`):
 - Wave 5 (`c8a6a09`, PR #5) resolved all 35 findings (10 High, 13 Medium, 12 Low) from the 11-lens `/review-team` audit:
   - Static server path traversal & security headers (`scripts/serve.mjs`), deploy-scoped Pages permissions + SHA-pinned Node-24-compatible actions + job timeouts (`.github/workflows/pages-allowlist.yml`, `.github/workflows/measurement-checks.yml`), settlement intake realpath/depth/size guards (`scripts/audit-settlement-run.mjs`), WebGL fallback/disposal/lifecycle hardening, accessibility semantics, and CI/release hardening.
 - Wave 6 (`v0.26.0-dev` on `wave/v0.26-new-features-2026-12-26`) implemented and verified all 5 planned features:
