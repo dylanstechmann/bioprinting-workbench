@@ -69,8 +69,9 @@ test('base-editing context makes no affirmative human-outcome claim', () => {
 });
 
 test('base-editing context copies no bytes from the sibling repository when present', t => {
-  const sibling = join(WORKSPACE, 'base-editing-evidence');
-  if (!existsSync(sibling)) {
+  const candidates = ['base-editing-evidence', 'base-editing-hub'].map(name => join(WORKSPACE, name));
+  const sibling = candidates.find(existsSync);
+  if (!sibling) {
     t.skip('sibling repository not present');
     return;
   }

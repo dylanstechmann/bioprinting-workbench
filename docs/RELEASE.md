@@ -1,6 +1,8 @@
 # Local candidate review and publication boundaries
 
-Current development version: **0.27.0-dev**, unpublished. This personal learning project is
+Current development version: **0.27.0-dev** (merged to `main` via PR #7 `24ed66d` and deployed via
+allowlisted GitHub Pages on 2026-12-28; follow-on v0.28 label/caveat hygiene work is staged on a
+wave branch). This personal learning project is
 AI-assisted; software verification is agent-run and does not establish biological validation.
 
 ## Authorization

@@ -108,38 +108,42 @@
   </section>
   <section id="gpu-studies-section" class="panel gpu-studies" aria-label="Offline GPU reference studies">
     <div class="panel-heading"><span class="eyebrow">OFFLINE COLAB GPU STUDIES · PROVENANCE-HASHED STATIC JSON</span><span class="quiet">Zero backend · Synthetic in-silico only</span></div>
-    <h2>High-resolution PDE atlas, adjoint vascular topologies, stochastic envelopes &amp; pure-JS surrogate</h2>
+    <h2>Oxygen around printed channels, tuned networks, stochastic stress envelopes &amp; pure-JS box surrogate</h2>
     <div class="notice tradeoff-banner"><span>ⓘ</span><span><strong>Offline GPU fixtures, not wet-lab calibration.</strong> All four studies below were computed offline on a Google Colab GPU and imported as tiny SHA-256-verified JSON fixtures (&lt;=256 KiB total). The live browser stays 100% static with zero external requests, and the inspectable PCG solver remains default. Synthetic in-silico numerical exploration only; not independently scientifically reviewed and not a print protocol or viability claim. <a href="./docs/GPU_STUDIES.md">Methods, equations &amp; parity checks</a>.</span></div>
     <p id="gpu-studies-status" class="micro" role="status">Loading provenance-hashed offline Colab GPU fixtures…</p>
     <div class="gpu-studies-grid">
       <article class="gpu-card">
-        <p class="eyebrow">TRACK 3.1 · 257³ CONVERGENCE &amp; 128³ COUPLED PERFUSION + MICHAELIS-MENTEN</p>
-        <h3>High-res PDE ground-truth atlas</h3>
-        <div class="analysis-controls"><label>Coupled 128³ case <select id="gpu-pde-case" aria-label="Coupled 128-cubed GPU PDE case"></select></label></div>
+        <p class="eyebrow">TRACK 3.1 · 257³ CONVERGENCE &amp; 128³ CHANNELS KEPT FULL OF OXYGEN</p>
+        <h3>Oxygen around printed channels, with channels kept full of oxygen</h3>
+        <p class="micro">Flow speed has almost no effect on these v0.27 numbers because the channels are pinned at full oxygen (plain Darcy flow; outside bathed in medium). Read them as an upper-bound best case for very fast flow; the v0.28 solver rebuild replaces this with advective oxygen transport.</p>
+        <div class="analysis-controls"><label>128³ channel case <select id="gpu-pde-case" aria-label="128-cubed GPU channel oxygen case"></select></label></div>
         <div class="gpu-pde-layout">
-          <canvas id="gpu-pde-canvas" class="gpu-canvas" width="204" height="204" role="img" aria-label="Coupled 128-cubed perfusion and Michaelis-Menten mid-plane concentration slice"></canvas>
-          <div class="table-scroll"><table><caption>128³ coupled solver diagnostics</caption><tbody id="gpu-pde-metrics"></tbody></table></div>
+          <canvas id="gpu-pde-canvas" class="gpu-canvas" width="204" height="204" role="img" aria-label="128-cubed channel oxygen mid-plane slice with channels kept full"></canvas>
+          <div class="table-scroll"><table><caption>128³ solver diagnostics (channels pinned full)</caption><tbody id="gpu-pde-metrics"></tbody></table></div>
         </div>
         <details><summary>Float64 n=9…257 box-oxygen convergence reference (demand q=1.0)</summary><div class="table-scroll"><table><thead><tr><th>Boundary</th><th>Grid</th><th>Center c</th><th>|c−c₂₅₇|</th><th>|c−c∞|</th></tr></thead><tbody id="gpu-pde-convergence-table"></tbody></table></div></details>
       </article>
       <article class="gpu-card">
-        <p class="eyebrow">TRACK 3.2 · PYTORCH ADJOINT TOPOLOGY OPTIMIZATION (&lt;=64 NODES / &lt;=128 EDGES)</p>
-        <h3>Adjoint-optimized vascular network presets</h3>
+        <p class="eyebrow">TRACK 3.2 · PYTORCH TUNED WIDTHS (&lt;=64 NODES / &lt;=128 EDGES)</p>
+        <h3>Channel networks with tuned widths</h3>
+        <p class="micro">Layouts were drawn by hand and only edge widths/resistances were tuned. Total channel volumes differ (12.1 to 43.0) and the shear penalty ceiling (0.65) was never reached, so do not rank layouts against each other here.</p>
         <div class="analysis-controls"><label>Topology preset <select id="gpu-topo-select" aria-label="Vascular topology preset"></select></label><label class="ledger-toggle"><input id="gpu-topo-overlay-toggle" type="checkbox"> Preview on 3D flow-network overlay</label></div>
         <svg id="gpu-topo-svg" class="gpu-svg" viewBox="0 0 440 200" role="img" aria-label="Schematic projection of selected vascular resistance network"></svg>
-        <svg id="gpu-topo-trace-svg" class="gpu-svg gpu-trace-svg" viewBox="0 0 380 120" role="img" aria-label="Adjoint optimization hypoxic proxy curve"></svg>
-        <div class="table-scroll"><table><caption>Live browser solveFlowNetwork() &amp; adjoint summary</caption><tbody id="gpu-topo-metrics"></tbody></table></div>
+        <svg id="gpu-topo-trace-svg" class="gpu-svg gpu-trace-svg" viewBox="0 0 380 120" role="img" aria-label="Width-tuning hypoxic proxy curve"></svg>
+        <div class="table-scroll"><table><caption>Live browser solveFlowNetwork() &amp; width-tuning summary</caption><tbody id="gpu-topo-metrics"></tbody></table></div>
       </article>
       <article class="gpu-card">
         <p class="eyebrow">TRACK 3.3 · 126,000-DRAW STOCHASTIC GPU MONTE CARLO ENVELOPE</p>
         <h3>Shear × diffusion regime probability map</h3>
+        <p class="micro">Cell colours use the hypothetical 4 Pa·s reference ink; the published Cellink fit stays at or below 3,449 Pa at p95. "Laminar assumption exceeded (Re &gt; 2300)" is never reached in this map (0% across all 252 cells).</p>
         <div class="analysis-controls"><label>Metabolic demand slice <select id="gpu-mc-slice" aria-label="Monte Carlo metabolic demand slice"></select></label></div>
         <svg id="gpu-mc-svg" class="gpu-svg" viewBox="0 0 480 278" role="group" aria-label="Interactive stochastic Monte Carlo regime phase map"></svg>
         <div class="table-scroll"><table><caption>Selected cell uncertainty quantiles (read-only)</caption><tbody id="gpu-mc-readout"></tbody></table></div>
       </article>
       <article class="gpu-card">
         <p class="eyebrow">TRACK 3.4 · OPT-IN PURE-JS SURROGATE VS. LIVE COARSE PCG (&lt;100 KIB)</p>
-        <h3>Real-time surrogate comparison (PCG stays default)</h3>
+        <h3>Real-time no-flow box surrogate comparison (PCG stays default)</h3>
+        <p class="micro">Trained on homogeneous no-flow boxes only (500 all-faces 65³ + 500 slab-x); reported error ceiling is largest held-out test error plus 35%, not a mathematical guarantee.</p>
         <div class="analysis-controls"><label class="ledger-toggle"><input id="gpu-surrogate-compare" type="checkbox"> Compare GPU surrogate vs. live PCG</label><label>Slice axis <select id="gpu-surrogate-axis" aria-label="Surrogate comparison slice axis"><option value="z" selected>z</option><option value="y">y</option><option value="x">x</option></select></label><label>Michaelis-Menten Kₘ <output id="gpu-surrogate-km-value">0 (exact linear box-oxygen)</output><input id="gpu-surrogate-km" type="range" min="0" max="1" step="0.05" value="0" aria-label="Surrogate Michaelis-Menten Km preview"></label></div>
         <p id="gpu-surrogate-status" class="micro" role="status">Live inspectable PCG remains active by default.</p>
         <div id="gpu-surrogate-panels" hidden>
