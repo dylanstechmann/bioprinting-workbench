@@ -82,11 +82,15 @@ async function checkGpuStudies(browser, url, disableWebGL) {
       const text = document.querySelector('#gpu-studies-status')?.textContent || '';
       return text.includes('Loaded 4 verified offline GPU fixtures');
     });
-    await page.selectOption('#gpu-pde-case', 'dlp-fine-lattice-alveoli');
+    await page.selectOption('#gpu-pde-case', 'dlp-fine-lattice-4x4');
+    await page.selectOption('#gpu-pde-outer-bc', 'sealed');
+    await page.locator('#gpu-pde-flow').fill('5');
+    await page.locator('#gpu-pde-flow').dispatchEvent('input');
     assert.match(await page.locator('#gpu-pde-metrics').textContent(), /128³/);
-    await page.selectOption('#gpu-topo-select', 'gyroid-tpms-channel-graph');
+    assert.match(await page.locator('#gpu-pde-flow-value').textContent(), /1000 µL\/min/);
+    await page.selectOption('#gpu-topo-select', 'dense-grid-pruned-topology');
     assert.match(await page.locator('#gpu-topo-metrics').textContent(), /solved/);
-    await page.selectOption('#gpu-mc-slice', 'high-demand');
+    await page.selectOption('#gpu-mc-ink', 'hypothetical-4pas');
     assert.equal(await page.locator('#gpu-mc-svg g[role="button"]').count(), 63);
     assert.deepEqual(errors, []);
     console.log('Offline GPU studies panel smoke passed, WebGL ' + (disableWebGL ? 'unavailable' : 'active'));

@@ -15,8 +15,8 @@ function makeNode(tag = 'div') {
     value: '',
     checked: false,
     hidden: false,
-    width: 180,
-    height: 180,
+    width: 204,
+    height: 204,
     textContent: '',
     children: [],
     focused: false,
@@ -32,7 +32,12 @@ function makeNode(tag = 'div') {
     append(...items) { this.children.push(...items); },
     replaceChildren(...items) { this.children = [...items]; },
     focus() { this.focused = true; },
-    getContext() { return { fillStyle: '', fillRect() {} }; },
+    getContext() {
+      return {
+        fillStyle: '', strokeStyle: '', lineWidth: 1, font: '',
+        fillRect() {}, strokeRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, fillText() {},
+      };
+    },
   };
   return node;
 }
@@ -44,19 +49,23 @@ function makeFakeDocument() {
   };
 }
 
-test('createGpuStudiesUI loads all 4 studies, updates overlays, navigates keyboard cells, compares PCG vs surrogate, and disposes cleanly', async () => {
+test('createGpuStudiesUI opens on a perfused layout, updates flow slider & outer BC, switches per-ink maps, and disposes cleanly', async () => {
   const prevDoc = globalThis.document;
   globalThis.document = makeFakeDocument();
   try {
     const ids = [
-      'gpu-studies-status', 'gpu-pde-case', 'gpu-pde-canvas', 'gpu-pde-metrics', 'gpu-pde-convergence-table',
+      'gpu-studies-status', 'gpu-pde-case', 'gpu-pde-outer-bc', 'gpu-pde-flow', 'gpu-pde-flow-value',
+      'gpu-pde-flow-svg', 'gpu-pde-canvas', 'gpu-pde-slice-caption', 'gpu-pde-metrics',
+      'gpu-pde-verif-table', 'gpu-pde-convergence-table',
       'gpu-topo-select', 'gpu-topo-overlay-toggle', 'gpu-topo-svg', 'gpu-topo-trace-svg', 'gpu-topo-metrics',
-      'gpu-mc-slice', 'gpu-mc-svg', 'gpu-mc-readout',
+      'gpu-mc-ink', 'gpu-mc-density', 'gpu-mc-threshold', 'gpu-mc-svg', 'gpu-mc-readout',
       'gpu-surrogate-compare', 'gpu-surrogate-axis', 'gpu-surrogate-km', 'gpu-surrogate-km-value',
       'gpu-surrogate-status', 'gpu-surrogate-panels', 'gpu-surrogate-pcg-canvas', 'gpu-surrogate-pred-canvas',
       'gpu-surrogate-diff-canvas', 'gpu-surrogate-metrics',
     ];
     const map = new Map(ids.map(id => [id, makeNode()]));
+    map.get('gpu-pde-outer-bc').value = 'bathed';
+    map.get('gpu-pde-flow').value = '3';
     map.get('gpu-surrogate-axis').value = 'z';
     map.get('gpu-surrogate-km').value = '0';
     const $ = id => map.get(id);
@@ -78,10 +87,23 @@ test('createGpuStudiesUI loads all 4 studies, updates overlays, navigates keyboa
 
     await ui.ready;
     assert.match(map.get('gpu-studies-status').textContent, /Loaded 4 verified offline GPU fixtures/);
-    assert.ok(map.get('gpu-pde-metrics').children.length >= 6);
+    // Opens on a perfused layout by default (not avascular)
+    assert.equal(map.get('gpu-pde-case').value, 'swift-sacrificial-3x3');
+    assert.ok(map.get('gpu-pde-flow-svg').children.length > 10);
+    assert.ok(map.get('gpu-pde-metrics').children.length >= 7);
+    assert.ok(map.get('gpu-pde-verif-table').children.length >= 6);
     assert.ok(map.get('gpu-pde-convergence-table').children.length >= 10);
-    assert.ok(map.get('gpu-topo-svg').children.length > 10);
-    assert.equal(map.get('gpu-surrogate-panels').hidden, true);
+
+    // Drag flow slider from 0 -> 5 in sealed mode and confirm output changes
+    map.get('gpu-pde-outer-bc').value = 'sealed';
+    map.get('gpu-pde-flow').value = '0';
+    map.get('gpu-pde-flow').dispatch('input');
+    const outSlow = map.get('gpu-pde-flow-value').textContent;
+    map.get('gpu-pde-flow').value = '5';
+    map.get('gpu-pde-flow').dispatch('input');
+    const outFast = map.get('gpu-pde-flow-value').textContent;
+    assert.notEqual(outSlow, outFast);
+    assert.match(outFast, /1000 µL\/min/);
 
     // Toggle 3D flow-network overlay preview
     map.get('gpu-topo-overlay-toggle').checked = true;
@@ -94,16 +116,20 @@ test('createGpuStudiesUI loads all 4 studies, updates overlays, navigates keyboa
     assert.equal(map.get('gpu-surrogate-panels').hidden, false);
     assert.ok(map.get('gpu-surrogate-metrics').children.length >= 4);
 
-    // Keyboard navigation on Monte Carlo SVG grid
+    // Keyboard navigation on per-ink Monte Carlo SVG grid + switching ink
     const buttons = map.get('gpu-mc-svg').children.filter(c => c.getAttribute('role') === 'button');
     assert.equal(buttons.length, 63);
     buttons[0].dispatch('keydown', { key: 'Enter', preventDefault() {} });
-    assert.match(map.get('gpu-mc-readout').children[0].children[1].textContent, /80 µm/);
+    assert.match(map.get('gpu-mc-readout').children[0].children[1].textContent, /100 µm/);
+    map.get('gpu-mc-ink').value = 'hypothetical-4pas';
+    map.get('gpu-mc-ink').dispatch('change');
+    assert.match(map.get('gpu-mc-readout').children[1].children[1].textContent, /4\.0 Pa/);
 
     // Dispose cleans listeners and clears overlay preview
     ui.dispose();
     assert.equal(overlayUpdates.at(-1), null);
     assert.equal(map.get('gpu-pde-case').listenerCount('change'), 0);
+    assert.equal(map.get('gpu-pde-flow').listenerCount('input'), 0);
   } finally {
     globalThis.document = prevDoc;
   }

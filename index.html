@@ -108,36 +108,52 @@
   </section>
   <section id="gpu-studies-section" class="panel gpu-studies" aria-label="Offline GPU reference studies">
     <div class="panel-heading"><span class="eyebrow">OFFLINE COLAB GPU STUDIES · PROVENANCE-HASHED STATIC JSON</span><span class="quiet">Zero backend · Synthetic in-silico only</span></div>
-    <h2>Oxygen around printed channels, tuned networks, stochastic stress envelopes &amp; pure-JS box surrogate</h2>
-    <div class="notice tradeoff-banner"><span>ⓘ</span><span><strong>Offline GPU fixtures, not wet-lab calibration.</strong> All four studies below were computed offline on a Google Colab GPU and imported as tiny SHA-256-verified JSON fixtures (&lt;=256 KiB total). The live browser stays 100% static with zero external requests, and the inspectable PCG solver remains default. Synthetic in-silico numerical exploration only; not independently scientifically reviewed and not a print protocol or viability claim. <a href="./docs/GPU_STUDIES.md">Methods, equations &amp; parity checks</a>.</span></div>
+    <h2>Advective channel perfusion, fair pruned networks, per-ink stress maps &amp; pure-JS box surrogate</h2>
+    <div class="notice tradeoff-banner"><span>ⓘ</span><span><strong>Offline GPU fixtures, not wet-lab calibration.</strong> All four studies below were computed offline on a Google Colab GPU and imported as tiny SHA-256-verified JSON fixtures (&lt;=256 KiB total). The live browser stays 100% static with zero external requests, and the inspectable PCG solver remains default. Synthetic in-silico numerical exploration only; not independently scientifically reviewed and not a print protocol or viability claim. <a href="./docs/GPU_STUDIES.md">Methods, sources &amp; 7-point verification</a>.</span></div>
     <p id="gpu-studies-status" class="micro" role="status">Loading provenance-hashed offline Colab GPU fixtures…</p>
     <div class="gpu-studies-grid">
       <article class="gpu-card">
-        <p class="eyebrow">TRACK 3.1 · 257³ CONVERGENCE &amp; 128³ CHANNELS KEPT FULL OF OXYGEN</p>
-        <h3>Oxygen around printed channels, with channels kept full of oxygen</h3>
-        <p class="micro">Flow speed has almost no effect on these v0.27 numbers because the channels are pinned at full oxygen (plain Darcy flow; outside bathed in medium). Read them as an upper-bound best case for very fast flow; the v0.28 solver rebuild replaces this with advective oxygen transport.</p>
-        <div class="analysis-controls"><label>128³ channel case <select id="gpu-pde-case" aria-label="128-cubed GPU channel oxygen case"></select></label></div>
-        <div class="gpu-pde-layout">
-          <canvas id="gpu-pde-canvas" class="gpu-canvas" width="204" height="204" role="img" aria-label="128-cubed channel oxygen mid-plane slice with channels kept full"></canvas>
-          <div class="table-scroll"><table><caption>128³ solver diagnostics (channels pinned full)</caption><tbody id="gpu-pde-metrics"></tbody></table></div>
+        <p class="eyebrow">TRACK 3.1 · 257³ CONVERGENCE &amp; 128³–256³ ADVECTIVE PERFUSION (NO LUMEN PIN)</p>
+        <h3>Oxygen carried by flowing medium through printed channels</h3>
+        <p class="micro">Oxygen enters only with the flowing medium (plus the outer bath when bathed) and leaves at the outlets. Straight &amp; dual-sheet channels use exact Poiseuille profiles; branching &amp; gyroid layouts solve 3D Stokes flow in watertight channels, with 192³/256³ grid error bars, 1 Navier–Stokes inertial check, and 1 collagen permeability check.</p>
+        <div class="analysis-controls">
+          <label>Channel layout (4.0 mm cube) <select id="gpu-pde-case" aria-label="Perfused channel layout"></select></label>
+          <label>Outer walls <select id="gpu-pde-outer-bc" aria-label="Outer boundary condition"><option value="bathed" selected>Bathed in medium (c = 1)</option><option value="sealed">Sealed mold (zero flux)</option></select></label>
         </div>
+        <div class="analysis-controls">
+          <label class="gpu-flow-slider-label">Flow rate <output id="gpu-pde-flow-value">50 µL/min</output><input id="gpu-pde-flow" type="range" min="0" max="5" step="1" value="3" aria-label="Volumetric flow rate through printed channels"></label>
+        </div>
+        <svg id="gpu-pde-flow-svg" class="gpu-svg" viewBox="0 0 460 192" role="img" aria-label="Oxygen-starved tissue share versus flow rate with always-full and no-channels reference curves"></svg>
+        <div class="gpu-pde-layout">
+          <figure class="gpu-slice-figure">
+            <canvas id="gpu-pde-canvas" class="gpu-canvas" width="204" height="204" role="img" aria-label="Channel-cut oxygen concentration slice"></canvas>
+            <figcaption id="gpu-pde-slice-caption" class="micro">Slice cutting through channels · 4.0 mm width</figcaption>
+            <div class="gpu-colorbar" aria-hidden="true"><span>0.0</span><span class="gpu-colorbar-bar"></span><span>1.0 c/C₀</span></div>
+          </figure>
+          <div class="table-scroll"><table><caption>Advective solver &amp; physical flow diagnostics</caption><tbody id="gpu-pde-metrics"></tbody></table></div>
+        </div>
+        <details><summary>7-point numerical verification, Navier–Stokes &amp; collagen checks</summary><div class="table-scroll"><table><tbody id="gpu-pde-verif-table"></tbody></table></div></details>
         <details><summary>Float64 n=9…257 box-oxygen convergence reference (demand q=1.0)</summary><div class="table-scroll"><table><thead><tr><th>Boundary</th><th>Grid</th><th>Center c</th><th>|c−c₂₅₇|</th><th>|c−c∞|</th></tr></thead><tbody id="gpu-pde-convergence-table"></tbody></table></div></details>
       </article>
       <article class="gpu-card">
-        <p class="eyebrow">TRACK 3.2 · PYTORCH TUNED WIDTHS (&lt;=64 NODES / &lt;=128 EDGES)</p>
-        <h3>Channel networks with tuned widths</h3>
-        <p class="micro">Layouts were drawn by hand and only edge widths/resistances were tuned. Total channel volumes differ (12.1 to 43.0) and the shear penalty ceiling (0.65) was never reached, so do not rank layouts against each other here.</p>
+        <p class="eyebrow">TRACK 3.2 · FAIR EQUAL-VOLUME / EQUAL-FLOW PRUNED NETWORKS (&lt;=64N / &lt;=128E)</p>
+        <h3>Channel networks under equal volume, equal flow &amp; physical shear cap</h3>
+        <p class="micro">Every layout shares the same 4.0 mm box, 3.2 mm³ (5.0%) total lumen volume, 250 µL/min flow, and 10 dyn/cm² (1.0 Pa) physiological wall-shear ceiling (Roux 2020; Shiwarski 2025). Low-flow edges can be pruned so topology changes; final graphs are scored by the 3D Stokes + advective O₂ PDE solver.</p>
         <div class="analysis-controls"><label>Topology preset <select id="gpu-topo-select" aria-label="Vascular topology preset"></select></label><label class="ledger-toggle"><input id="gpu-topo-overlay-toggle" type="checkbox"> Preview on 3D flow-network overlay</label></div>
         <svg id="gpu-topo-svg" class="gpu-svg" viewBox="0 0 440 200" role="img" aria-label="Schematic projection of selected vascular resistance network"></svg>
-        <svg id="gpu-topo-trace-svg" class="gpu-svg gpu-trace-svg" viewBox="0 0 380 120" role="img" aria-label="Width-tuning hypoxic proxy curve"></svg>
-        <div class="table-scroll"><table><caption>Live browser solveFlowNetwork() &amp; width-tuning summary</caption><tbody id="gpu-topo-metrics"></tbody></table></div>
+        <svg id="gpu-topo-trace-svg" class="gpu-svg gpu-trace-svg" viewBox="0 0 380 120" role="img" aria-label="Optimization hypoxic proxy curve"></svg>
+        <div class="table-scroll"><table><caption>Live solveFlowNetwork(), shear cap &amp; fair 3D advective PDE score</caption><tbody id="gpu-topo-metrics"></tbody></table></div>
       </article>
       <article class="gpu-card">
-        <p class="eyebrow">TRACK 3.3 · 126,000-DRAW STOCHASTIC GPU MONTE CARLO ENVELOPE</p>
-        <h3>Shear × diffusion regime probability map</h3>
-        <p class="micro">Cell colours use the hypothetical 4 Pa·s reference ink; the published Cellink fit stays at or below 3,449 Pa at p95. "Laminar assumption exceeded (Re &gt; 2300)" is never reached in this map (0% across all 252 cells).</p>
-        <div class="analysis-controls"><label>Metabolic demand slice <select id="gpu-mc-slice" aria-label="Monte Carlo metabolic demand slice"></select></label></div>
-        <svg id="gpu-mc-svg" class="gpu-svg" viewBox="0 0 480 278" role="group" aria-label="Interactive stochastic Monte Carlo regime phase map"></svg>
+        <p class="eyebrow">TRACK 3.3 · PER-INK PRESSURE-DRIVEN GPU MONTE CARLO STRESS &amp; REACH MAP</p>
+        <h3>Printing stress × oxygen reach (separate map per ink)</h3>
+        <p class="micro">Separate maps for the published Cellink power-law fit and the hypothetical 4.0 Pa·s ink over nozzle diameter × dispensing pressure (12.7 mm tip), starting cell density, and starvation threshold. Crosslink delay is not covered yet (no primary quantitative model sourced).</p>
+        <div class="analysis-controls">
+          <label>Bioink <select id="gpu-mc-ink" aria-label="Bioink rheology map"></select></label>
+          <label>Starting cell density <select id="gpu-mc-density" aria-label="Starting cell density"></select></label>
+          <label>Starvation threshold <select id="gpu-mc-threshold" aria-label="Oxygen starvation threshold"></select></label>
+        </div>
+        <svg id="gpu-mc-svg" class="gpu-svg" viewBox="0 0 480 278" role="group" aria-label="Interactive per-ink stochastic Monte Carlo stress and reach map"></svg>
         <div class="table-scroll"><table><caption>Selected cell uncertainty quantiles (read-only)</caption><tbody id="gpu-mc-readout"></tbody></table></div>
       </article>
       <article class="gpu-card">
@@ -217,7 +233,7 @@
   <div id="shortcuts-list"></div>
 </dialog>
 <footer><span>Personal hobby & learning project · AI-assisted development · Agent-built, not independently scientifically reviewed.</span>
-<span>Bioprinting Workbench / v0.27.0-dev</span></footer>
+<span>Bioprinting Workbench / v0.28.0-dev</span></footer>
 <noscript><p>This interactive scene needs JavaScript. Evidence and limitations remain readable above.</p></noscript>
 <script type="module" src="./src/app.js"></script>
 </body></html>
