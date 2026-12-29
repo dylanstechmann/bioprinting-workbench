@@ -44,8 +44,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Syntax-check Blender authoring and isolation scripts
-        run: python3 -B -m py_compile tests/blender_authoring_check.py assets/author_*.py assets/authoring_common.py
+      - name: Syntax-check Blender authoring, isolation, and Colab GPU scripts
+        run: python3 -B -m py_compile tests/blender_authoring_check.py assets/author_*.py assets/authoring_common.py scripts/colab/*.py
       - name: Validate settlement-003..007 contracts and S3 worksheet
         run: |
           python3 -B scripts/settlement_operations.py validate-contribution --scenario examples/settlement-003/scenario.json examples/settlement-003/operations-contribution.json

@@ -69,6 +69,32 @@ async function checkExchange(browser, url, disableWebGL) {
   }
 }
 
+async function checkGpuStudies(browser, url, disableWebGL) {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(disableWebGL ? 20000 : 60000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  try {
+    if (disableWebGL) await disableWebGLOnPage(page);
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    await page.locator('[data-workspace-target="models"]').first().click();
+    await page.waitForFunction(() => {
+      const text = document.querySelector('#gpu-studies-status')?.textContent || '';
+      return text.includes('Loaded 4 verified offline GPU fixtures');
+    });
+    await page.selectOption('#gpu-pde-case', 'dlp-fine-lattice-alveoli');
+    assert.match(await page.locator('#gpu-pde-metrics').textContent(), /128³/);
+    await page.selectOption('#gpu-topo-select', 'gyroid-tpms-channel-graph');
+    assert.match(await page.locator('#gpu-topo-metrics').textContent(), /solved/);
+    await page.selectOption('#gpu-mc-slice', 'high-demand');
+    assert.equal(await page.locator('#gpu-mc-svg g[role="button"]').count(), 63);
+    assert.deepEqual(errors, []);
+    console.log('Offline GPU studies panel smoke passed, WebGL ' + (disableWebGL ? 'unavailable' : 'active'));
+  } finally {
+    await page.close();
+  }
+}
+
 async function launchBrowser() {
   const args = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
   if (process.env.CHROME) {
@@ -94,6 +120,8 @@ async function main() {
       await checkFit(browser, url, true);
       await checkExchange(browser, url, false);
       await checkExchange(browser, url, true);
+      await checkGpuStudies(browser, url, false);
+      await checkGpuStudies(browser, url, true);
     } finally {
       await browser.close();
     }

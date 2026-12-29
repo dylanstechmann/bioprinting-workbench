@@ -154,13 +154,14 @@ equipment, patient records or experimental measurements are connected.
   genome-backup ideas desk, anchored to twelve 2024–2026 sources (see
   [atlas write-up](docs/ATLAS.md)).
 - `src/gpu-studies.js`, `src/gpu-surrogate.js`, `src/gpu-studies-ui.js`,
-  `assets/gpu-studies/*.json`: compact provenance-hashed static fixtures (`129.8 KiB`
-  combined) from four offline Google Colab GPU studies (`257³` float64 box convergence
-  & `128³` coupled perfusion/Michaelis-Menten PDE atlas, 6 PyTorch adjoint vascular
-  topologies compatible with `src/flow.js`, `126,000`-draw stochastic Monte Carlo phase
-  envelopes, and an opt-in `15.5 KiB` pure-JS 3D O₂ surrogate evaluated beside the
-  default live PCG solver; see [GPU studies write-up](docs/GPU_STUDIES.md)). Synthetic
-  in-silico studies only; not wet-lab calibration or independent scientific review.
+  `assets/gpu-studies/*.json`: compact provenance-hashed static fixtures (`126.8 KiB`
+  combined, `129,846` bytes) from four offline Google Colab GPU studies (`257³` float64
+  box convergence & `128³` plain-Darcy channel-pinned O₂ atlas, 6 width-tuned channel
+  networks compatible with `src/flow.js`, `126,000`-draw stochastic Monte Carlo stress
+  envelopes, and an opt-in `15.1 KiB` pure-JS no-flow box surrogate evaluated beside the
+  default live PCG solver; see [GPU studies write-up](docs/GPU_STUDIES.md) for current
+  caveats). Synthetic in-silico studies only; not wet-lab calibration or independent
+  scientific review.
 - `tests/model.test.js`: Node's built-in test runner; no package installation required.
 - `vendor/three/`: pinned Three.js 0.187.0 runtime and OrbitControls, MIT license retained.
 
@@ -200,7 +201,7 @@ their original attribution; no independent scientific review or physical validat
 The site is published via this repository's allowlisted GitHub Pages workflow
 ([`.github/workflows/pages-allowlist.yml`](.github/workflows/pages-allowlist.yml), `build_type: workflow`,
 manual `workflow_dispatch` on `main`, serving only `collectReleaseInventory()` web files) for the
-current **v0.26.0-dev** build (see
+current **v0.27.0-dev** build (see
 [VERIFICATION.md](docs/VERIFICATION.md)). Every milestone since 0.10 is in the repository
 history and [CHANGELOG.md](CHANGELOG.md); the sections below keep the early working-tree
 notes that once described pre-publication work, edited only where they contradicted the
@@ -236,8 +237,10 @@ adds species-separated human/mouse cell systems, reviewed method comparisons, ci
 published-method reference recipes, a separate hypothetical time comparison and an
 original fan-inspired Treedome theme (unofficial, no show assets; adverse mouse
 evidence ships beside human nucleoside findings). `npm run verify:release` verifies local software/artifact contracts and creates
-no commit or deployment. Publication remains separately unauthorized; pushing the existing
-Pages source branch may publish automatically. Read [release boundaries](docs/RELEASE.md).
+no commit or deployment. Historically, GitHub Pages published automatically from the
+branch root; live publication now uses the manual allowlisted workflow
+(`.github/workflows/pages-allowlist.yml`) and still requires explicit owner authorization.
+Read [release boundaries](docs/RELEASE.md).
 
 New primary research context is credited in [cell division](docs/CELL_DIVISION.md),
 [genome stability](docs/GENOME_STABILITY.md), [organ research](docs/ORGAN_RESEARCH.md) and

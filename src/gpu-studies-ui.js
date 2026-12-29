@@ -161,7 +161,7 @@ export function createGpuStudiesUI({
         kvRow('Tissue mean / min c/C₀', `${chosen.tissueMeanConcentration.toFixed(4)} / ${chosen.tissueMinConcentration.toFixed(4)}`),
         kvRow('Hypoxic fraction (<0.10 / <0.05)', `${(chosen.hypoxicFractionBelow010 * 100).toFixed(2)}% / ${(chosen.hypoxicFractionBelow005 * 100).toFixed(2)}%`),
         kvRow('Center c/C₀ (MM vs linear Δ)', `${chosen.centerConcentration.toFixed(4)} (Δ ${chosen.linearVsMmCenterDelta >= 0 ? '+' : ''}${chosen.linearVsMmCenterDelta.toFixed(4)})`),
-        kvRow('Residual ∞ / flux balance', `${chosen.residualInfinity.toExponential(2)} / ${chosen.fluxBalanceRelError.toExponential(2)}`),
+        kvRow('Residual ∞ / solver balance check', `${chosen.residualInfinity.toExponential(2)} / ${chosen.fluxBalanceRelError.toExponential(2)} (includes lumen pin)`),
       );
     }
   }
@@ -171,7 +171,8 @@ export function createGpuStudiesUI({
     const select = $('gpu-topo-select');
     const presets = data.vascularTopologies.presets;
     const presetId = select?.value || presets[0]?.id;
-    const drive = Math.max(0, Math.min(1, Number(getFlowDrive()) || 0.6));
+    const rawDrive = Number(getFlowDrive());
+    const drive = Math.max(0, Math.min(1, Number.isFinite(rawDrive) ? rawDrive : 0.6));
     let evaluated;
     try {
       evaluated = evaluateTopologyPreset(data.vascularTopologies, presetId, { pressureDrive: drive });
@@ -287,10 +288,11 @@ export function createGpuStudiesUI({
     const qMm3 = data.monteCarloAtlas.axes.flowMm3PerS[qi];
     const regimes = data.monteCarloAtlas.regimes;
     const dominant = regimes[cell.dominant];
+    const regimeLabel = (r, idx) => (idx === 2 ? `${r.label} (never reached in this map)` : r.label);
     tbody.replaceChildren(
       kvRow('Selected cell', `Nozzle ${dUm} µm × Flow ${qMm3} mm³/s (${data.monteCarloAtlas.drawsPerCell} GPU draws)`),
-      kvRow('Dominant idealized regime', `${dominant.label} (${(cell.p[cell.dominant] * 100).toFixed(1)}%)`),
-      kvRow('Regime probabilities', regimes.map((r, idx) => `${REGIME_SHORT[idx]} ${(cell.p[idx] * 100).toFixed(0)}%`).join(' · ')),
+      kvRow('Dominant idealized regime', `${regimeLabel(dominant, cell.dominant)} (${(cell.p[cell.dominant] * 100).toFixed(1)}%)`),
+      kvRow('Regime probabilities', regimes.map((r, idx) => `${REGIME_SHORT[idx]} ${(cell.p[idx] * 100).toFixed(0)}%${idx === 2 ? ' (never reached)' : ''}`).join(' · ')),
       kvRow('Stiff 4 Pa·s shear p05/p50/p95 (Pa)', `${cell.shearStiffPa[0]} / ${cell.shearStiffPa[1]} / ${cell.shearStiffPa[2]}`),
       kvRow('Cellink fit shear p05/p50/p95 (Pa)', `${cell.shearCellinkPa[0]} / ${cell.shearCellinkPa[1]} / ${cell.shearCellinkPa[2]}`),
       kvRow('Krogh diffusion reach p05/p50/p95 (µm)', `${cell.reachUm[0]} / ${cell.reachUm[1]} / ${cell.reachUm[2]}`),
@@ -437,8 +439,8 @@ export function createGpuStudiesUI({
         kvRow('Slice evaluated', `${axis} = ${cmp.pcgSlice.coordinate.toFixed(3)} (${cmp.pcgSlice.width}×${cmp.pcgSlice.height})`),
         kvRow('Live slice RMSE / max |Δ|', `${cmp.rmse.toExponential(3)} / ${cmp.maxAbsDiff.toExponential(3)}`),
         kvRow('Center Δ (surrogate − PCG)', `${cmp.centerDiff >= 0 ? '+' : ''}${cmp.centerDiff.toExponential(3)}`),
-        kvRow('Colab held-out test RMSE / L∞', `${cmp.heldOutNonlinearRMSE.toExponential(3)} / ${cmp.heldOutNonlinearLinf.toExponential(3)} (200 unseen GPU solves)`),
-        kvRow('Declared max error bound', `<= ${cmp.declaredMaxErrorBound} (bundle ${data.manifest.artifacts.find(a => a.id === 'oxygen-surrogate-weights')?.bytes} bytes)`),
+        kvRow('Colab held-out test RMSE / L∞', `${cmp.heldOutNonlinearRMSE.toExponential(3)} / ${cmp.heldOutNonlinearLinf.toExponential(3)} (200 unseen no-flow box solves)`),
+        kvRow('Largest test error plus 35% (not a guarantee)', `${cmp.declaredMaxErrorBound} (bundle ${data.manifest.artifacts.find(a => a.id === 'oxygen-surrogate-weights')?.bytes} bytes)`),
       );
     }
   }

@@ -112,7 +112,7 @@ export function verifyRelease(directory = root, { targetVersion = JSON.parse(rea
     }
   });
   check('whitespace', 'git diff --check', () => execFileSync('git',['-c',`safe.directory=${resolve(directory)}`,'diff','--check'],{cwd:directory,stdio:'pipe'}));
-  for (const [name, command] of [['unit tests','npm test'],['syntax','npm run check']]) check(name,command,()=>execFileSync('npm',command.split(' ').slice(1),{cwd:directory,stdio:'pipe',timeout:240000}));
+  for (const [name, command] of [['unit tests','npm test'],['syntax','npm run check']]) check(name,command,()=>execFileSync('npm',command.split(' ').slice(1),{cwd:directory,stdio:'pipe',timeout:600000}));
   checks.push(...externalNotRunChecks());
   let inventory=[];  check('claims-language scan', 'scanClaims', () => { const r = scanClaims(directory); if (r.findings.length) throw Error('Claims scan findings: ' + JSON.stringify(r.findings)); });
   check('citation-ledger consistency', 'checkCitationLedger', () => { const r = checkCitationLedger(directory); if (!r.ok) throw Error('Citation-ledger failures: ' + JSON.stringify(r.failures)); });

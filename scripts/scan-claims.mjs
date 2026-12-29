@@ -23,6 +23,7 @@ export const PLANNING_ARCHIVES = [
   'docs/IMPLEMENTATION_VERIFICATION_CLOSEOUT_2026-11-03.md',
   'docs/IMPLEMENTATION_PROGRESS_2026-11-03.md',
   'docs/IMPLEMENTATION_PROGRESS_2026-11-04.md',
+  'docs/IMPLEMENTATION_PLAN_2026-11-04_ARCHIVE.md',
 ];
 const ARCHIVED_DOCS = new Set(PLANNING_ARCHIVES);
 const NEGATION = /\b(not|no|never|nothing|neither|nor|unproven|unestablished|unknown)\b/i;

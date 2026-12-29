@@ -109,6 +109,31 @@ test('createGpuStudiesUI loads all 4 studies, updates overlays, navigates keyboa
   }
 });
 
+test('createGpuStudiesUI preserves an explicit 0 flow drive instead of falling back to 0.6', async () => {
+  const prevDoc = globalThis.document;
+  globalThis.document = makeFakeDocument();
+  try {
+    const ids = ['gpu-studies-status', 'gpu-topo-select', 'gpu-topo-metrics', 'gpu-topo-svg', 'gpu-topo-trace-svg'];
+    const map = new Map(ids.map(id => [id, makeNode()]));
+    const ui = createGpuStudiesUI({
+      elements: id => map.get(id) ?? null,
+      loader: () => loadGpuStudies({
+        fetcher: async url => {
+          const rel = url.slice(url.indexOf('assets/gpu-studies/'));
+          return { ok: true, status: 200, json: async () => loadLocalJson(rel) };
+        },
+      }),
+      getFlowDrive: () => 0,
+    });
+    await ui.ready;
+    const metricsText = map.get('gpu-topo-metrics').children.map(tr => tr.children.map(c => c.textContent).join(': ')).join('\n');
+    assert.match(metricsText, /drive 0\.00\b/);
+    ui.dispose();
+  } finally {
+    globalThis.document = prevDoc;
+  }
+});
+
 test('createGpuStudiesUI degrades gracefully when fixture loading fails and src/gpu-*.js contain zero innerHTML', async () => {
   const prevDoc = globalThis.document;
   globalThis.document = makeFakeDocument();

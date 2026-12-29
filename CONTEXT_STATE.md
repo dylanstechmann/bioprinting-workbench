@@ -1,16 +1,17 @@
-# Working context state (updated 2026-12-28, Wave 7 `v0.27.0-dev` Offline Colab GPU Studies)
+# Working context state (updated 2026-12-29, v0.28 Step 1 label/caveat & CI hygiene off merged `v0.27.0-dev`)
 
 Private agent working note — supersedes stale current-status claims below while retaining them as
 history. Not a release artifact (root-level file; outside the release inventory walk).
 
 ## Current observed state
 
-- Repository: `/workspace/bioprinting-workbench`; branch `wave/v0.27-colab-gpu-studies-2026-12-28`
-  off `main` (`ae4a4a7`, PR #5 & PR #6 merged 2026-12-26). Live GitHub Pages runs `build_type: workflow`
-  via manual `workflow_dispatch` on `.github/workflows/pages-allowlist.yml` and currently serves
-  `v0.26.0-dev` (`ae4a4a7`, 173 allowlisted files; `v0.27.0-dev` candidate holds 182 allowlisted files
-  pending PR #7 review). Untracked `COLAB_COMPUTE_SUGGESTIONS.md` remains untouched in the repo root
-  and excluded from commits and Pages.
+- Repository: `/workspace/bioprinting-workbench`; `main` is at `24ed66d` (PR #7 merged & allowlisted
+  GitHub Pages deployed live with `v0.27.0-dev` on 2026-12-28). Active branch
+  `wave/v0.28-label-hygiene-2026-12-29` off `main` (`24ed66d`) implements v0.28 Step 1 (corrected
+  UI/doc labels & flow-pinning caveats, `getFlowDrive=0` fix + test, CI `py_compile scripts/colab/*.py`
+  + `#gpu-studies-section` browser smoke, `implementation_plan.md` archival into `PLANNING_ARCHIVES`,
+  `verify:release` 10-minute timeout, and `base-editing-hub` sibling-test fallback). Untracked
+  `COLAB_COMPUTE_SUGGESTIONS.md` and `PLAN_v0.28_to_v0.30.md` remain unstaged and outside Pages.
 - Wave 7 (`v0.27.0-dev` on `wave/v0.27-colab-gpu-studies-2026-12-28`) executed all 4 offline Google Colab
   GPU tracks (`Tesla T4 High-RAM`, CUDA / PyTorch `2.14.1+cu130`; `1.24 CU` total spent across
   `2199.92 → 2198.68 CU`; session terminated and confirmed `0` active assignments) and integrated their

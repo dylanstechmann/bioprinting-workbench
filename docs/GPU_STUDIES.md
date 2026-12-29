@@ -1,11 +1,13 @@
 # Offline Google Colab GPU Reference Studies (`v0.27.0-dev`)
 
-Personal hobby and learning project developed with AI assistance. All studies documented here are **offline synthetic in-silico numerical explorations** run on a Google Colab GPU (`Tesla T4 High-RAM`, CUDA / PyTorch `2.14.1+cu130`) and imported into `/workspace/bioprinting-workbench` as four compact, SHA-256-verified static JSON fixtures under `assets/gpu-studies/` (`129,846` bytes combined, well under the `256 KiB` cap).
+Personal hobby and learning project developed with AI assistance. All studies documented here are **offline synthetic in-silico numerical explorations** run on a Google Colab GPU (`Tesla T4 High-RAM`, CUDA / PyTorch `2.14.1+cu130`) and imported into `/workspace/bioprinting-workbench` as four compact, SHA-256-verified static JSON fixtures under `assets/gpu-studies/` (`129,846` bytes / `126.8 KiB` combined, well under the `256 KiB` cap).
 
-**Explicit framing and limits:**
+**Explicit framing and v0.27 caveats (audited 2026-12-28 before the v0.28 advective-flow rebuild):**
 - The live browser workbench remains **100% static, zero-install, zero-backend, zero-external-request WebGL2**.
 - All seven core audited browser evaluators (`assets/model-provenance.json` closure) and `SCENARIO_SCHEMA /13` remain **byte-identical**.
 - The live inspectable browser PCG solver (`src/oxygen3d.js`) and 3-branch teaching resistance controls (`src/flow.js`) remain **default**; GPU studies and the pure-JS surrogate are strictly additive, read-only / opt-in comparison tools that never silently mutate scenario controls.
+- **Important v0.27 Track 3.1 flow caveat:** The v0.27 `128³` solver uses **plain Darcy** flow (not Darcy–Brinkman) with `lumen_pin` holding every channel voxel near `c = 1` and all six outer faces bathed at `c = 1`. Because `lumen_pin` supplies 30–53× more oxygen than the stated `Pe` flow carries, flow speed has almost no effect (`<= 0.1` percentage points) on these v0.27 numbers; read them as an upper-bound best case for very fast flow in a bathed construct. In addition, `fluxBalanceRelError` restates the summed Newton residual including `lumen_pin` rather than independent boundary flux sums, and `dual-interlaced-alveoli` drives pressure only along X so its Y-directed channel sheet has near-zero axial flow (`|uy| ≈ 0.001`) while still pinned at `c = 1`.
+- **Important v0.27 Track 3.2 / 3.3 / 3.4 caveats:** Track 3.2 tunes edge widths on hand-drawn layouts whose total volumes differ (`12.1` to `43.0`) and whose shear ceiling (`0.65`) was never reached, so layouts should not be ranked against each other. Track 3.3's map colors use the hypothetical `4 Pa·s` reference ink and its `Re > 2300` regime has `0%` probability across all 252 cells (never reached in this map). Track 3.4's surrogate was trained on homogeneous no-flow boxes only, and `declaredMaxErrorBound` is `1.35 × heldOutNonlinearLinf` (largest test error plus 35%, not a mathematical guarantee).
 - None of these GPU numerical solves are calibrated wet-lab measurements, print protocols, viability predictions, clinical claims, or independently scientifically reviewed results.
 
 ## Provenance & Artifact Budget (`assets/gpu-studies/manifest.json`)
@@ -28,8 +30,8 @@ Every fixture carries `synthetic_in_silico_gpu_study: true`, `not_wet_lab_valida
 2. **High-resolution `n = 65, 129, 257` convergence reference:**
    - `all-faces`: `unitCenterW257 = 0.2248537012`, Richardson continuum estimate `w∞ = 0.2248513196`, high-resolution observed convergence order **`1.9956`** (`O(h²)`). Surfaced in `src/convergence-study-ui.js` beside live `9/17/33` browser convergence studies without altering `serializeStudyArtifact`.
    - `slab-x`: `unitCenterW257 = 0.5000075701`, Richardson continuum estimate `w∞ = 0.5000000000` (exact analytic match), observed convergence order **`1.9962`**.
-3. **Coupled `128³` Darcy-Brinkman Perfusion + Nonlinear Michaelis-Menten PDE (`2,097,152` voxels):**
-   - Solves incompressible Darcy channel/hydrogel perfusion $-\nabla \cdot (K \nabla P) = 0$, $\mathbf{u} = -K\nabla P$ coupled into steady upwind advection-diffusion-consumption $-\nabla^2 c + \nabla \cdot (\mathbf{u} c) + Da \frac{c}{K_m + \max(c,0)} = 0$ via damped float64 Newton-BiCGSTAB (`residual_inf <= 9.44e-10` across all 8 cases) over idealized geometries tagged to `src/scaffold-methods.js` and `src/tissue-atlas.js`:
+3. **Plain Darcy + Channel-Pinned `128³` Nonlinear Michaelis-Menten PDE (`2,097,152` voxels, upper-bound bathed/fast-flow limit):**
+   - Solves incompressible plain Darcy channel/hydrogel flow $-\nabla \cdot (K \nabla P) = 0$, $\mathbf{u} = -K\nabla P$ (with permeability ratio `1.0 : 0.02`) coupled into steady first-order upwind advection-diffusion-consumption with an artificial `lumen_pin` term holding channels near `c = 1` and all six outer faces held at `c = 1` (`residual_inf <= 9.44e-10` across all 8 cases; v0.28 removes `lumen_pin` and solves advective transport directly):
      - `single-channel-hypoxic-limit` (`Da=24`, `Pe=6`): mean `0.3865`, min `0.0073`, `<0.10` fraction **`26.04%`**
      - `avascular-mm-baseline` (`Da=18`, `Pe=0`): mean `0.4121`, min `0.0006`, `<0.10` fraction **`24.31%`**
      - `fresh-bifurcation-periodontal` (`Da=20`, `Pe=10`): mean `0.4538`, min `0.0327`, `<0.10` fraction **`12.90%`**
@@ -66,7 +68,7 @@ Each cell reports mutually exclusive idealized regime probabilities (against the
 
 ---
 
-## Track 3.4 — Compact Pure-JS 3D Oxygen Surrogate (`15.5 KiB`)
+## Track 3.4 — Compact Pure-JS No-Flow Box Oxygen Surrogate (`15.1 KiB`)
 
 Distilled on `1,000` GPU 3D solves (`500` `65³` `all-faces` + `500` `slab-x` nonlinear Michaelis-Menten solves, split `800` train / `200` held-out test, plus `129³` linear reference):
 - **Linear zero-order basis:** `23`-coefficient $O_h$-symmetric even Chebyshev expansion factored by `(1 - x²)(1 - y²)(1 - z²)` for `all-faces` (`L2 = 2.471e-5`, `L∞ = 3.887e-4` vs. `129³` GPU ground truth) and exact `0.5 * (1 - x²)` for `slab-x`.
