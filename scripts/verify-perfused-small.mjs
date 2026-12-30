@@ -104,6 +104,7 @@ export function solveSmallPerfusedJS({
   da = SMALL_PERFUSED_SPEC.vmaxMolPerM3S * (HALF_WIDTH_M ** 2) / (SMALL_PERFUSED_SPEC.diffusivityM2PerS * SMALL_PERFUSED_SPEC.inletC0MolPerM3),
   km = SMALL_PERFUSED_SPEC.kmMolPerM3 / SMALL_PERFUSED_SPEC.inletC0MolPerM3,
   tol = 1e-8,
+  maxNewton = 100,
 } = {}) {
   const h = 2 / n;
   const invH = 1 / h;
@@ -406,7 +407,7 @@ export function solveSmallPerfusedJS({
   let resInf = 1.0;
   let lastAdvIn = 0;
   let lastAdvOut = 0;
-  const stages = [['upwind', 10, 1e-5], ['tvd2', 25, tol]];
+  const stages = [['upwind', 20, 1e-5], ['tvd2', Math.max(1, Math.round(maxNewton)), tol]];
   for (const [stScheme, maxN, stTol] of stages) {
     let rInit = null;
     for (let it = 0; it < maxN; it++) {
@@ -424,23 +425,29 @@ export function solveSmallPerfusedJS({
       const ewTol = Math.min(1e-2, Math.max(1e-8, 0.05 * (resInf / rInit)));
       const delta = solveBicg(extraDiag, negF, ev.thetas, resInf < 1e-4 ? Math.min(ewTol, 1e-7) : ewTol, 180);
       let step = 1.0;
-      for (let ls = 0; ls < 7; ls++) {
+      let accepted = false;
+      for (let ls = 0; ls < 12; ls++) {
         for (let i = 0; i < n3; i++) {
           const v = c[i] + step * delta[i];
           cTry[i] = v < 0 ? 0 : (v > 1.02 ? 1.02 : v);
         }
         const evTry = evalResidual(cTry, stScheme);
         const rTry = maxAbs(evTry.res);
-        if (rTry < resInf || step <= 0.03125) {
+        if (Number.isFinite(rTry) && rTry < resInf) {
           c.set(cTry);
           resInf = rTry;
           lastAdvIn = evTry.advIn;
           lastAdvOut = evTry.advOut;
+          accepted = true;
           break;
         }
         step *= 0.5;
       }
+      if (!accepted) throw new RangeError(`${stScheme} line search stalled at residual ${resInf.toExponential(3)}`);
     }
+  }
+  if (!Number.isFinite(resInf) || !(resInf < tol)) {
+    throw new RangeError(`Advection Newton did not converge (residual ${resInf.toExponential(3)} >= tol ${tol.toExponential(3)} after <= ${maxNewton} TVD iterations)`);
   }
 
   // Independent boundary-flux conservation audit

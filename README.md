@@ -154,14 +154,14 @@ equipment, patient records or experimental measurements are connected.
   genome-backup ideas desk, anchored to twelve 2024–2026 sources (see
   [atlas write-up](docs/ATLAS.md)).
 - `src/gpu-studies.js`, `src/gpu-surrogate.js`, `src/gpu-studies-ui.js`,
-  `assets/gpu-studies/*.json`: compact provenance-hashed static fixtures (`126.8 KiB`
-  combined, `129,846` bytes) from four offline Google Colab GPU studies (`257³` float64
-  box convergence & `128³` plain-Darcy channel-pinned O₂ atlas, 6 width-tuned channel
-  networks compatible with `src/flow.js`, `126,000`-draw stochastic Monte Carlo stress
-  envelopes, and an opt-in `15.1 KiB` pure-JS no-flow box surrogate evaluated beside the
-  default live PCG solver; see [GPU studies write-up](docs/GPU_STUDIES.md) for current
-  caveats). Synthetic in-silico studies only; not wet-lab calibration or independent
-  scientific review.
+  `assets/gpu-studies/*.json`: compact provenance-hashed static fixtures (`192.3 KiB`
+  combined, `196,953` bytes) from four offline Google Colab GPU studies (`257³` float64
+  box convergence & `128³` advective no-lumen-pin perfusion O₂ atlas, 6 fair
+  equal-volume/equal-flow channel networks compatible with `src/flow.js`,
+  `1,512,000`-draw per-ink Monte Carlo phase envelopes, and an opt-in `15.1 KiB`
+  pure-JS no-flow box surrogate evaluated beside the default live PCG solver; see
+  [GPU studies write-up](docs/GPU_STUDIES.md) for current caveats). Synthetic
+  in-silico studies only; not wet-lab calibration or independent scientific review.
 - `tests/model.test.js`: Node's built-in test runner; no package installation required.
 - `vendor/three/`: pinned Three.js 0.187.0 runtime and OrbitControls, MIT license retained.
 

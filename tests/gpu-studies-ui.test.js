@@ -33,10 +33,18 @@ function makeNode(tag = 'div') {
     replaceChildren(...items) { this.children = [...items]; },
     focus() { this.focused = true; },
     getContext() {
-      return {
-        fillStyle: '', strokeStyle: '', lineWidth: 1, font: '',
-        fillRect() {}, strokeRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, fillText() {},
-      };
+      if (!this.ctx) {
+        this.ctx = {
+          fillStyle: '', strokeStyle: '', lineWidth: 1, font: '',
+          fillTextCalls: [],
+          fillRectCalls: [],
+          measureText(text) { return { width: String(text).length * 7 }; },
+          fillRect(x, y, w, h) { this.fillRectCalls.push([x, y, w, h]); },
+          strokeRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {},
+          fillText(text) { this.fillTextCalls.push(String(text)); },
+        };
+      }
+      return this.ctx;
     },
   };
   return node;
@@ -105,6 +113,40 @@ test('createGpuStudiesUI opens on a perfused layout, updates flow slider & outer
     assert.notEqual(outSlow, outFast);
     assert.match(outFast, /1000 µL\/min/);
 
+    // Non-finite and out-of-range slider values fall back or clamp and sync the input value
+    map.get('gpu-pde-flow').value = 'not-a-number';
+    map.get('gpu-pde-flow').dispatch('input');
+    assert.equal(map.get('gpu-pde-flow').value, '3');
+    assert.match(map.get('gpu-pde-flow-value').textContent, /50 µL\/min/);
+    map.get('gpu-pde-flow').value = '999';
+    map.get('gpu-pde-flow').dispatch('input');
+    assert.equal(map.get('gpu-pde-flow').value, '5');
+
+    // Dual-axis flow directions stay readable on the canvas while the aria label carries the full vector text
+    map.get('gpu-pde-case').value = 'dual-interlaced-sheets';
+    map.get('gpu-pde-case').dispatch('change');
+    const pdeCtx = map.get('gpu-pde-canvas').getContext();
+    const canvasTexts = pdeCtx.fillTextCalls;
+    assert.ok(canvasTexts.includes('→ flow +x & +y'), JSON.stringify(canvasTexts));
+    assert.ok(canvasTexts.every(text => !text.includes('(z=')));
+    const flowBadgeRects = pdeCtx.fillRectCalls.filter(([x, y, , h]) => x === 6 && y === 6 && h === 16);
+    assert.ok(flowBadgeRects.at(-1)[2] >= 100, `Expected wide flow badge backdrop, got ${JSON.stringify(flowBadgeRects.at(-1))}`);
+    assert.match(
+      map.get('gpu-pde-canvas').getAttribute('aria-label'),
+      /Flow direction \+x \(z=\+0\.6mm\) & \+y \(z=-0\.6mm\)/,
+    );
+
+    // Topology fair constraints come from fixture data, and the Murray preset discloses the 0.05 tolerance
+    const topoText = () => map.get('gpu-topo-metrics').children.map(tr => tr.children.map(c => c.textContent).join(': ')).join('\n');
+    assert.match(topoText(), /4\.0 mm box · volume 3\.20 mm³ \(5\.0%\) · flow 250 µL\/min/);
+    assert.match(topoText(), /Wall shear vs\. 10 dyn\/cm² cap/);
+    map.get('gpu-topo-select').value = 'murray-bifurcation-tree';
+    map.get('gpu-topo-select').dispatch('change');
+    assert.match(topoText(), /10\.02 dyn\/cm² \(within 0\.05 dyn\/cm² numerical tolerance\)/);
+    const topoSvgTexts = map.get('gpu-topo-svg').children.map(c => c.textContent).filter(Boolean).join('\n');
+    assert.match(topoSvgTexts, /V=3\.2 mm³, Q=250 µL\/min/);
+    assert.match(topoSvgTexts, /Red = inlet P>0 · Slate = P=0 boundary/);
+
     // Toggle 3D flow-network overlay preview
     map.get('gpu-topo-overlay-toggle').checked = true;
     map.get('gpu-topo-overlay-toggle').dispatch('change');
@@ -115,6 +157,14 @@ test('createGpuStudiesUI opens on a perfused layout, updates flow slider & outer
     map.get('gpu-surrogate-compare').dispatch('change');
     assert.equal(map.get('gpu-surrogate-panels').hidden, false);
     assert.ok(map.get('gpu-surrogate-metrics').children.length >= 4);
+    map.get('gpu-surrogate-km').value = 'NaN';
+    map.get('gpu-surrogate-km').dispatch('input');
+    assert.equal(map.get('gpu-surrogate-km').value, '0');
+    assert.match(map.get('gpu-surrogate-km-value').textContent, /^0 \(exact linear box-oxygen\)/);
+    map.get('gpu-surrogate-km').value = '50';
+    map.get('gpu-surrogate-km').dispatch('input');
+    assert.equal(map.get('gpu-surrogate-km').value, '1');
+    assert.equal(map.get('gpu-surrogate-km-value').textContent, '1.00');
 
     // Keyboard navigation on per-ink Monte Carlo SVG grid + switching ink
     const buttons = map.get('gpu-mc-svg').children.filter(c => c.getAttribute('role') === 'button');
@@ -179,5 +229,95 @@ test('createGpuStudiesUI degrades gracefully when fixture loading fails and src/
   for (const file of ['src/gpu-studies.js', 'src/gpu-surrogate.js', 'src/gpu-studies-ui.js']) {
     const src = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
     assert.ok(!/\.innerHTML\b|insertAdjacentHTML\b/.test(src), `${file} must not inject raw HTML`);
+  }
+});
+
+
+test('createGpuStudiesUI handles custom fixture values, tiny Monte Carlo axes, unknown ink ids, missing avascular controls, and partial verification counts', async () => {
+  const prevDoc = globalThis.document;
+  globalThis.document = makeFakeDocument();
+  try {
+    const ids = [
+      'gpu-studies-status', 'gpu-pde-case', 'gpu-pde-outer-bc', 'gpu-pde-flow', 'gpu-pde-flow-value',
+      'gpu-pde-flow-svg', 'gpu-pde-canvas', 'gpu-pde-slice-caption', 'gpu-pde-metrics',
+      'gpu-pde-verif-table', 'gpu-pde-convergence-table',
+      'gpu-topo-select', 'gpu-topo-overlay-toggle', 'gpu-topo-svg', 'gpu-topo-trace-svg', 'gpu-topo-metrics',
+      'gpu-mc-ink', 'gpu-mc-density', 'gpu-mc-threshold', 'gpu-mc-svg', 'gpu-mc-readout',
+      'gpu-surrogate-compare', 'gpu-surrogate-axis', 'gpu-surrogate-km', 'gpu-surrogate-km-value',
+      'gpu-surrogate-status', 'gpu-surrogate-panels', 'gpu-surrogate-pcg-canvas', 'gpu-surrogate-pred-canvas',
+      'gpu-surrogate-diff-canvas', 'gpu-surrogate-metrics',
+    ];
+    const map = new Map(ids.map(id => [id, makeNode()]));
+    map.get('gpu-pde-outer-bc').value = 'bathed';
+    map.get('gpu-pde-flow').value = '3';
+    map.get('gpu-surrogate-axis').value = 'z';
+    map.get('gpu-surrogate-km').value = '0';
+
+    const base = await loadGpuStudies({
+      fetcher: async url => {
+        const rel = url.slice(url.indexOf('assets/gpu-studies/'));
+        return { ok: true, status: 200, json: async () => loadLocalJson(rel) };
+      },
+    });
+    const pdeAtlas = structuredClone(base.pdeAtlas);
+    pdeAtlas.coupledNonlinearAtlas.avascularControls = [];
+    pdeAtlas.verificationBattery.check1_poiseuille_stokes.passed = false;
+    const vascularTopologies = structuredClone(base.vascularTopologies);
+    vascularTopologies.fairComparisonSpec = {
+      ...vascularTopologies.fairComparisonSpec,
+      constructWidthMm: 5.5,
+      targetVolumeMm3: 7.5,
+      lumenVolumePercent: 12.5,
+      targetFlowUlPerMin: 333,
+      shearCeilingDynCm2: 11,
+    };
+    const monteCarloAtlas = structuredClone(base.monteCarloAtlas);
+    monteCarloAtlas.axes.diameterUm = monteCarloAtlas.axes.diameterUm.slice(0, 3);
+    monteCarloAtlas.axes.pressureKpa = monteCarloAtlas.axes.pressureKpa.slice(0, 2);
+    const ink = monteCarloAtlas.inks[0];
+    const oldInkId = ink.id;
+    for (const key of Object.keys(monteCarloAtlas.regimeMaps)) {
+      if (!key.startsWith(`${oldInkId}|`)) continue;
+      monteCarloAtlas.regimeMaps[key.replace(oldInkId, 'custom-bioink')] = monteCarloAtlas.regimeMaps[key];
+      delete monteCarloAtlas.regimeMaps[key];
+    }
+    ink.id = 'custom-bioink';
+    ink.label = 'Custom bioink blend (experimental)';
+
+    const ui = createGpuStudiesUI({
+      elements: id => map.get(id) ?? null,
+      loader: async () => ({
+        manifest: base.manifest,
+        pdeAtlas,
+        vascularTopologies,
+        monteCarloAtlas,
+        surrogate: base.surrogate,
+      }),
+      getFlowDrive: () => 0.6,
+    });
+    await ui.ready;
+
+    const status = map.get('gpu-studies-status').textContent;
+    assert.match(status, /6\/7 verification checks passed/);
+    const pdeText = map.get('gpu-pde-metrics').children.map(tr => tr.children.map(c => c.textContent).join(': ')).join('\n');
+    assert.match(pdeText, /No channels: — · Always full:/);
+    assert.ok(!pdeText.includes('—%'));
+
+    const topoText = map.get('gpu-topo-metrics').children.map(tr => tr.children.map(c => c.textContent).join(': ')).join('\n');
+    assert.match(topoText, /5\.5 mm box · volume 3\.20 mm³ \(12\.5%\) · flow 250 µL\/min/);
+    assert.match(topoText, /Wall shear vs\. 11 dyn\/cm² cap/);
+    const topoSvgText = map.get('gpu-topo-svg').children.map(c => c.textContent).filter(Boolean).join('\n');
+    assert.match(topoSvgText, /V=7\.5 mm³, Q=333 µL\/min/);
+
+    const buttons = map.get('gpu-mc-svg').children.filter(c => c.getAttribute('role') === 'button');
+    assert.equal(buttons.length, 6);
+    const header = map.get('gpu-mc-svg').children[0].textContent;
+    assert.match(header, /^Custom bioink blend · /);
+    assert.ok(!header.includes('Hypothetical'));
+    const readout = map.get('gpu-mc-readout').children.map(tr => tr.children.map(c => c.textContent).join(': ')).join('\n');
+    assert.match(readout, new RegExp(`Nozzle ${monteCarloAtlas.axes.diameterUm[2]} µm × Pressure ${monteCarloAtlas.axes.pressureKpa[1]} kPa`));
+    ui.dispose();
+  } finally {
+    globalThis.document = prevDoc;
   }
 });

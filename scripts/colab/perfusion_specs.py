@@ -38,10 +38,10 @@ PRIMARY_SOURCES: list[dict[str, str]] = [
     },
     {
         "id": "carroll-2021-agarose",
-        "doi": "10.3389/fbioe.2021.652831",
+        "doi": "10.3389/fbioe.2021.591126",
         "pmcid": "PMC8188180",
         "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8188180/",
-        "citation": "Carroll SF, Buckley CT, Kelly DJ, Front Bioeng Biotechnol 2021;9:652831",
+        "citation": "Carroll SF, Buckley CT, Kelly DJ, Front Bioeng Biotechnol 2021;9:591126",
         "locator": "Table 1 (D_ag = 2.77e-3 mm^2/s, 20-40M cells/mL, C_surface = 185 uM at 20% O2; note Table 1 prints a unit typo Km = 63 umol/mm^3 citing Heywood 2010) & Results Fig. 3B (day-0 Qm: BMSC 43.2 +/- 6.2 amol/cell/s, chondrocyte 18.1 +/- 0.6 amol/cell/s).",
     },
     {

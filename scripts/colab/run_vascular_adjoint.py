@@ -9,7 +9,7 @@ Fixes v0.27 Track 2 caveats:
   total volumetric flow (Q_total = 250 uL/min, SWIFT 2019 PMC6731072 Fig. 3C).
 - Physical wall-shear ceiling tau_ceiling = 10.0 dyn/cm^2 (1.0 Pa, inside Roux 2020
   PMC7396610 1-20 dyn/cm^2 arterial/venous range and Shiwarski 2025 PMC12017336 1-10 dyn/cm^2).
-- Starts from a dense 3D lattice (38 nodes, 102 edges, strictly within <=64N / <=128E)
+- Starts from a dense 3D lattice (38 nodes, 93 edges, strictly within <=64N / <=128E)
   and prunes low-flow edges so network topology itself changes (not widths only).
 - Scores every final preset with the v0.28 3D MAC Stokes + 2nd-order TVD advective
   Michaelis-Menten O2 PDE solver (NO lumen_pin, both bathed and sealed outer walls).
@@ -89,7 +89,7 @@ def make_topologies() -> list[dict[str, Any]]:
     })
 
     # 2. Dense 3D 4x3x3 lattice with full axial/transverse/diagonal interconnects -> PRUNABLE topology!
-    # 38 nodes, 102 edges (strictly <= 64 nodes & <= 128 edges!)
+    # 38 nodes, 93 edges (strictly <= 64 nodes & <= 128 edges!)
     dn_nodes = [
         {"id": "inlet", "position": [-1.8, 0.0, 0.0], "boundaryPressure": 0.6},
         {"id": "outlet", "position": [1.8, 0.0, 0.0], "boundaryPressure": 0.0},

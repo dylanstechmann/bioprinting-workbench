@@ -17,7 +17,7 @@ Tracks 3.1, 3.2, and 3.3 were rebuilt offline via the multiplexed Colab MCP sess
 |---|---|
 | `npm run gpu-studies:check` | 6/6 PASS (SHA-256 manifest, `196,953 / 262,144` bytes, live `solveOxygen3D` parity, live pure-JS `16³` perfused parity on 6 anchors, live `solveFlowNetwork` conservation on 6 fair pruned presets, per-ink Monte Carlo parity & pure-JS surrogate bounds) |
 | `npm run scope:check -- --since origin/main` | PASS (all 19 monotonic content floors incl. `gpuMonteCarloDraws: 1512000`, 15 module byte floors, 14 UI panel mounts, empty `ALLOWLIST`, exact `2` allowed sibling skips, `0` deletions, `0` advisory flags) |
-| `npm test` | 514 tests: 513 pass, 0 fail, 1 skipped (`lab-fabrication` sibling repo absent) |
+| `npm test` | 521 tests: 520 pass, 0 fail, 1 skipped (`lab-fabrication` sibling repo absent) |
 | `npm run check` | 257 project modules syntax checked |
 | `npm run provenance:check` | PASS (`assets/model-provenance.json` unchanged — zero edits to the 7 core evaluator closures) |
 | `npm run readiness:check` | PASS (7/7 checks, R0 ceiling verified for 5 GLB assets) |
@@ -32,7 +32,7 @@ Tracks 3.1, 3.2, and 3.3 were rebuilt offline via the multiplexed Colab MCP sess
 
 ## Observed live headless Chromium checks (`v0.28.0-dev`)
 
-Executed offline against a loopback static server (`127.0.0.1`) using cached Playwright (`playwright-core`) and Chromium `155.0.8059.12` with zero external requests:
+Executed offline against a loopback static server (`127.0.0.1`) using cached Playwright (`playwright-core`) and Chromium `155.0.8059.12` with zero external requests. Both `browser-smoke-measurement.cjs` (6/6 PASS) and the interactive desktop/mobile visual & `getScreenCTM()` audit (including `dual-interlaced-sheets` auto-sized flow pill and `murray-bifurcation-tree` `+0.05 dyn/cm²` tolerance disclosure) were re-run cleanly on the final post-hardening working tree:
 
 | Browser harness / matrix | Viewports & graphics modes | Observed result |
 |---|---|---|

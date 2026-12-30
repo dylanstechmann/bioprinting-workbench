@@ -11,9 +11,7 @@ import {
   GPU_STUDIES_MANIFEST_SCHEMA,
   GPU_STUDIES_NOTICES,
   GPU_STUDIES_TOTAL_MAX_BYTES,
-  PDE_ATLAS_SCHEMA,
-  VASCULAR_TOPOS_SCHEMA,
-  MONTE_CARLO_SCHEMA,
+  GPU_STUDY_ARTIFACT_SPECS,
   validateGpuStudiesManifest,
   validatePdeConvergenceAtlas,
   validateVascularTopologies,
@@ -23,7 +21,6 @@ import {
   lookupPhaseCell,
 } from '../src/gpu-studies.js';
 import {
-  GPU_SURROGATE_SCHEMA,
   prepareSurrogate,
   evaluateOxygenSurrogatePoint,
   compareSurrogateToPcg,
@@ -36,12 +33,7 @@ import { solveSmallPerfusedJS } from './verify-perfused-small.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 
-export const GPU_STUDY_SPECS = Object.freeze([
-  { id: 'pde-convergence-atlas', track: '3.1-pde-convergence-coupled', file: 'assets/gpu-studies/pde-convergence-atlas.json', schema: PDE_ATLAS_SCHEMA, maxBytes: 102400 },
-  { id: 'vascular-topologies', track: '3.2-vascular-adjoint-topologies', file: 'assets/gpu-studies/vascular-topologies.json', schema: VASCULAR_TOPOS_SCHEMA, maxBytes: 65536 },
-  { id: 'monte-carlo-phase-atlas', track: '3.3-monte-carlo-phase-atlas', file: 'assets/gpu-studies/monte-carlo-phase-atlas.json', schema: MONTE_CARLO_SCHEMA, maxBytes: 65536 },
-  { id: 'oxygen-surrogate-weights', track: '3.4-oxygen-surrogate-distill', file: 'assets/gpu-studies/oxygen-surrogate-weights.json', schema: GPU_SURROGATE_SCHEMA, maxBytes: 102400 },
-]);
+export const GPU_STUDY_SPECS = GPU_STUDY_ARTIFACT_SPECS;
 
 function sha256Hex(buffer) {
   return createHash('sha256').update(buffer).digest('hex');
@@ -166,6 +158,9 @@ export function checkGpuStudies(directory = root) {
         qUlPerMin: anchor.qUlPerMin,
         outerBc: anchor.outerBc,
       });
+      if (!(live.residualInfinity < 1e-7)) {
+        throw new Error(`Live small perfused Newton residual failed at ${anchor.outerBc} Q=${anchor.qUlPerMin}: ${live.residualInfinity}`);
+      }
       if (live.fluxBalanceRelError > 1e-3) {
         throw new Error(`Live small perfused flux balance failed at ${anchor.outerBc} Q=${anchor.qUlPerMin}: ${live.fluxBalanceRelError}`);
       }

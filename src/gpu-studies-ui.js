@@ -34,6 +34,14 @@ function svgEl(tag, attrs = {}, text = '') {
   return node;
 }
 
+function compactFlowDirection(flowDirection) {
+  if (typeof flowDirection !== 'string') return '';
+  const parts = flowDirection.split(/\s*&\s*/).map(part => part.trim()).filter(Boolean);
+  if (parts.length > 1) return parts.map(part => part.split(/\s+/)[0]).join(' & ');
+  const single = parts[0] ?? '';
+  return single.length > 12 ? `${single.slice(0, 11)}…` : single;
+}
+
 function drawConcCanvas(canvas, values, width, height, { maskBits = null, flowDirection = null, widthMm = null } = {}) {
   if (!canvas?.getContext) return;
   const ctx = canvas.getContext('2d');
@@ -83,11 +91,15 @@ function drawConcCanvas(canvas, values, width, height, { maskBits = null, flowDi
     ctx.fillText('1 mm', 14 + barW, ch - 9);
   }
   if (flowDirection && typeof ctx.fillText === 'function') {
-    ctx.fillStyle = 'rgba(255,255,255,0.86)';
-    ctx.fillRect(6, 6, 86, 16);
-    ctx.fillStyle = '#14363d';
+    const flowLabel = `→ flow ${compactFlowDirection(flowDirection)}`;
     ctx.font = 'bold 10px sans-serif';
-    ctx.fillText(`→ flow ${flowDirection.slice(0, 7)}`, 10, 17);
+    const measuredW = typeof ctx.measureText === 'function' ? ctx.measureText(flowLabel)?.width : NaN;
+    const textW = Number.isFinite(measuredW) ? measuredW : flowLabel.length * 6.2;
+    const badgeW = Math.min(cw - 12, Math.max(86, Math.ceil(textW) + 10));
+    ctx.fillStyle = 'rgba(255,255,255,0.86)';
+    ctx.fillRect(6, 6, badgeW, 16);
+    ctx.fillStyle = '#14363d';
+    ctx.fillText(flowLabel, 10, 17);
   }
 }
 
@@ -259,7 +271,13 @@ export function createGpuStudiesUI({
     const flowSlider = $('gpu-pde-flow');
     const flowOut = $('gpu-pde-flow-value');
     const outerBc = bcSel?.value === 'sealed' ? 'sealed' : 'bathed';
-    const flowIndex = Number(flowSlider?.value ?? 3);
+    const nFlow = data.pdeAtlas.physicalModel.flowRatesUlPerMin.length;
+    const rawSlider = flowSlider?.value ?? '';
+    const parsedFlow = rawSlider === '' ? NaN : Number(rawSlider);
+    const flowIndex = Number.isFinite(parsedFlow)
+      ? Math.max(0, Math.min(nFlow - 1, Math.round(parsedFlow)))
+      : Math.min(3, nFlow - 1);
+    if (flowSlider && String(flowSlider.value) !== String(flowIndex)) flowSlider.value = String(flowIndex);
 
     const res = lookupPerfusedFlowPoint(data.pdeAtlas, select?.value, { outerBc, flowIndex });
     if (!res) return;
@@ -279,7 +297,7 @@ export function createGpuStudiesUI({
       });
       canvas.setAttribute(
         'aria-label',
-        `${chosen.label} at ${point.qUlPerMin} uL/min (${outerBc}): slice at ${chosen.sliceAxis}=${chosen.sliceCoordMm} mm cutting through channels. Starved below 10% C0 is ${(point.hypoxicFractionBelow010 * 100).toFixed(1)}% (+/- ${gridUncertaintyPp.toFixed(1)} pp).`,
+        `${chosen.label} at ${point.qUlPerMin} uL/min (${outerBc}): slice at ${chosen.sliceAxis}=${chosen.sliceCoordMm} mm cutting through channels. Flow direction ${chosen.flowDirection}. Starved below 10% C0 is ${(point.hypoxicFractionBelow010 * 100).toFixed(1)}% (+/- ${gridUncertaintyPp.toFixed(1)} pp).`,
       );
     }
     const cap = $('gpu-pde-slice-caption');
@@ -299,7 +317,7 @@ export function createGpuStudiesUI({
         kvRow('Channel scale & lumen %', `d=${chosen.channelDiameterUm} µm · lumen ${(chosen.lumenVolumeFraction * 100).toFixed(2)}%`),
         kvRow('Flow speed / shear / Re', `${point.qUlPerMin} µL/min · u_max ${point.uMaxMmPerS.toFixed(2)} mm/s · τw ${point.wallShearDynCm2.toFixed(2)} dyn/cm² · Re ${point.reynolds.toFixed(2)}`),
         kvRow('Starved (<10% C₀) ± grid err', `${hypPct.toFixed(1)}% (range ${hypLo.toFixed(1)}–${hypHi.toFixed(1)}%, 128³ vs ${chosen.gridUncertaintyPp.finestGrid}³)`),
-        kvRow('Reference curves (<10% C₀)', `No channels: ${avascularRef ? (avascularRef.hypoxicFractionBelow010 * 100).toFixed(1) : '—'}% · Always full: ${(alwaysFullRef.hypoxicFractionBelow010 * 100).toFixed(1)}%`),
+        kvRow('Reference curves (<10% C₀)', `No channels: ${avascularRef ? `${(avascularRef.hypoxicFractionBelow010 * 100).toFixed(1)}%` : '—'} · Always full: ${(alwaysFullRef.hypoxicFractionBelow010 * 100).toFixed(1)}%`),
         kvRow('Tissue mean / min c/C₀', `${point.tissueMeanConcentration.toFixed(4)} / ${point.tissueMinConcentration.toFixed(4)}`),
         kvRow('Independent flux balance', `in ${point.o2In.toFixed(2)} − out ${point.o2Out.toFixed(2)} vs used ${point.o2Consumed.toFixed(2)} (rel err ${point.fluxBalanceRelError.toExponential(2)})`),
       );
@@ -321,6 +339,7 @@ export function createGpuStudiesUI({
       return;
     }
     const { preset, scaledNetwork, solved, overlayEdges } = evaluated;
+    const fairSpec = data.vascularTopologies.fairComparisonSpec;
     const toggle = $('gpu-topo-overlay-toggle');
     activeOverlayEdges = toggle?.checked ? overlayEdges : null;
     onOverlayTopologyChange(activeOverlayEdges);
@@ -356,8 +375,8 @@ export function createGpuStudiesUI({
           fill, stroke: '#ffffff', 'stroke-width': '1',
         }));
       }
-      svg.append(svgEl('text', { x: 10, y: 16, 'font-size': 11, fill: '#28494e' }, `${preset.nodeCount} nodes · ${preset.edgeCount} edges (${preset.prunedEdgeCount} pruned) · V=3.2 mm³, Q=250 µL/min`));
-      svg.append(svgEl('text', { x: 10, y: 192, 'font-size': 10, fill: '#4e6c70' }, 'Red = inlet P anchor · Slate = outlet P=0 · Width ∝ |edge flow|'));
+      svg.append(svgEl('text', { x: 10, y: 16, 'font-size': 11, fill: '#28494e' }, `${preset.nodeCount} nodes · ${preset.edgeCount} edges (${preset.prunedEdgeCount} pruned) · V=${fairSpec.targetVolumeMm3} mm³, Q=${fairSpec.targetFlowUlPerMin} µL/min`));
+      svg.append(svgEl('text', { x: 10, y: 192, 'font-size': 10, fill: '#4e6c70' }, 'Red = inlet P>0 · Slate = P=0 boundary · Width ∝ |edge flow|'));
     }
 
     const traceSvg = $('gpu-topo-trace-svg');
@@ -388,12 +407,16 @@ export function createGpuStudiesUI({
       const init = preset.initialMetrics;
       const fin = preset.finalMetrics;
       const pde = preset.advectivePdeScore;
+      const cap = fairSpec.shearCeilingDynCm2;
+      const shearStatus = fin.maxWallShearDynCm2 <= cap
+        ? 'within cap'
+        : (fin.shearWithinCeiling ? 'within 0.05 dyn/cm² numerical tolerance' : 'above cap');
       tbody.replaceChildren(
         kvRow('Topology & pruning', `${preset.family} · edges ${preset.initialEdgeCount} → ${preset.edgeCount} (${preset.prunedEdgeCount} pruned) · drive ${drive.toFixed(2)}`),
         kvRow('Live browser solveFlowNetwork', `${solved.status} · max residual ${solved.maxInteriorResidual.toExponential(2)} · balance ${solved.globalBalanceError.toExponential(2)}`),
-        kvRow('Fair equal constraints', `4.0 mm box · volume ${fin.totalVolumeMm3.toFixed(2)} mm³ (5.0%) · flow ${fin.totalFlowUlPerMin} µL/min`),
-        kvRow('Wall shear vs. 10 dyn/cm² cap', `${init.maxWallShearDynCm2.toFixed(2)} → ${fin.maxWallShearDynCm2.toFixed(2)} dyn/cm² (${fin.shearWithinCeiling ? 'within cap' : 'above cap'})`),
-        kvRow('Fair 3D advective PDE (64³)', `Bathed ${(pde.bathedHypoxicFractionBelow010 * 100).toFixed(1)}% starved · Sealed ${(pde.sealedHypoxicFractionBelow010 * 100).toFixed(1)}% starved (flux err <= ${Math.max(pde.bathedFluxBalanceRelError, pde.sealedFluxBalanceRelError).toExponential(1)})`),
+        kvRow('Fair equal constraints', `${fairSpec.constructWidthMm.toFixed(1)} mm box · volume ${fin.totalVolumeMm3.toFixed(2)} mm³ (${fairSpec.lumenVolumePercent.toFixed(1)}%) · flow ${fin.totalFlowUlPerMin} µL/min`),
+        kvRow(`Wall shear vs. ${cap} dyn/cm² cap`, `${init.maxWallShearDynCm2.toFixed(2)} → ${fin.maxWallShearDynCm2.toFixed(2)} dyn/cm² (${shearStatus})`),
+        kvRow(`Fair 3D advective PDE (${pde.pdeGrid}³)`, `Bathed ${(pde.bathedHypoxicFractionBelow010 * 100).toFixed(1)}% starved · Sealed ${(pde.sealedHypoxicFractionBelow010 * 100).toFixed(1)}% starved (flux err <= ${Math.max(pde.bathedFluxBalanceRelError, pde.sealedFluxBalanceRelError).toExponential(1)})`),
         kvRow('Pressure drop / power', `ΔP ${fin.pressureDropPa.toFixed(1)} Pa · hydraulic power ${fin.hydraulicPowerUw.toFixed(3)} µW`),
       );
     }
@@ -436,10 +459,16 @@ export function createGpuStudiesUI({
     const ps = data.monteCarloAtlas.axes.pressureKpa;
     const cols = ds.length;
     const rows = ps.length;
+    selectedPhaseCell = {
+      di: Math.max(0, Math.min(cols - 1, selectedPhaseCell.di)),
+      pi: Math.max(0, Math.min(rows - 1, selectedPhaseCell.pi)),
+    };
     const padL = 62, padT = 26, cellW = 44, cellH = 30;
     const cellMap = new Map();
 
-    const shortInk = phaseMap.ink.id === 'cited-cellink-fit' ? 'Cellink fit' : 'Hypothetical 4 Pa·s';
+    const inkShortNames = { 'cited-cellink-fit': 'Cellink fit', 'hypothetical-4pas': 'Hypothetical 4 Pa·s' };
+    const fallbackInk = phaseMap.ink.label.split(/[·,(]/)[0].trim();
+    const shortInk = inkShortNames[phaseMap.ink.id] ?? (fallbackInk.length > 32 ? `${fallbackInk.slice(0, 31)}…` : fallbackInk);
     svg.append(svgEl('text', { x: 12, y: 15, 'font-size': 10, fill: '#173f46', 'font-weight': '600' }, `${shortInk} · ${phaseMap.density.cellDensityMillionsPerMl}M cells/mL · cutoff ${Math.round(phaseMap.threshold.fractionC0 * 100)}% C₀`));
 
     for (let pi = 0; pi < rows; pi++) {
@@ -448,6 +477,7 @@ export function createGpuStudiesUI({
       for (let di = 0; di < cols; di++) {
         const x = padL + di * cellW;
         const cell = lookupPhaseCell(data.monteCarloAtlas, phaseMap, di, pi);
+        if (!cell) continue;
         const isSel = selectedPhaseCell.di === di && selectedPhaseCell.pi === pi;
         const g = svgEl('g', {
           tabindex: isSel ? '0' : '-1',
@@ -508,7 +538,11 @@ export function createGpuStudiesUI({
     const note = $('gpu-surrogate-status');
     const kmSlider = $('gpu-surrogate-km');
     const kmOut = $('gpu-surrogate-km-value');
-    const kmVal = Number(kmSlider?.value ?? 0);
+    const rawKm = Number(kmSlider?.value ?? 0);
+    const parsedMaxKm = Number(kmSlider?.max);
+    const maxKm = Number.isFinite(parsedMaxKm) && parsedMaxKm > 0 ? Math.min(2, parsedMaxKm) : 1;
+    const kmVal = Number.isFinite(rawKm) ? Math.max(0, Math.min(maxKm, rawKm)) : 0;
+    if (kmSlider && (!Number.isFinite(rawKm) || kmSlider.value !== String(kmVal))) kmSlider.value = String(kmVal);
     if (kmOut) kmOut.textContent = kmVal <= 0 ? '0 (exact linear box-oxygen)' : kmVal.toFixed(2);
     const active = Boolean(toggle?.checked);
     if (panels) panels.hidden = !active;
@@ -606,6 +640,9 @@ export function createGpuStudiesUI({
       }));
       if (data.monteCarloAtlas.thresholds.some(t => t.id === '0.10')) thrSel.value = '0.10';
     }
+    const nD = data.monteCarloAtlas.axes.diameterUm.length;
+    const nP = data.monteCarloAtlas.axes.pressureKpa.length;
+    selectedPhaseCell = { di: Math.min(4, nD - 1), pi: Math.min(2, nP - 1) };
   }
 
   listen($('gpu-pde-case'), 'change', renderPdeCase);
@@ -635,7 +672,13 @@ export function createGpuStudiesUI({
       renderMonteCarloPhase();
       renderSurrogateComparison();
       const gpuName = data.pdeAtlas.compute?.gpuName || 'Colab GPU';
-      setStatus(`Loaded 4 verified offline GPU fixtures (${(data.manifest.totalBytes / 1024).toFixed(1)} KiB total, ${gpuName}; 7/7 verification checks passed; JS↔GPU parity <= ${data.pdeAtlas.jsParityCheck.maxAbsCenterDiff}). Synthetic in-silico reference studies only.`);
+      const checkKeys = [
+        'check1_poiseuille_stokes', 'check2_krogh_axial_drop', 'check3_fast_flow_vs_always_full',
+        'check4_independent_flux_conservation', 'check5_gpu_vs_cpu_48',
+        'check6_grid_convergence_summary', 'check7_flow_sensitivity_vs_grid_error',
+      ];
+      const passedChecks = checkKeys.filter(key => data.pdeAtlas.verificationBattery?.[key]?.passed === true).length;
+      setStatus(`Loaded 4 verified offline GPU fixtures (${(data.manifest.totalBytes / 1024).toFixed(1)} KiB total, ${gpuName}; ${passedChecks}/${checkKeys.length} verification checks passed; JS↔GPU parity <= ${data.pdeAtlas.jsParityCheck.maxAbsCenterDiff}). Synthetic in-silico reference studies only.`);
       onLoaded(data);
       return data;
     })

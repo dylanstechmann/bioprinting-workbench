@@ -387,7 +387,7 @@ def solve_stokes_mac_np(
     dp: float = 1.0,
     mu: float = 1.0,
     tol: float = 1e-6,
-    max_outer: int = 40,
+    max_outer: int = 80,
     extra_rhs: tuple[np.ndarray, np.ndarray, np.ndarray] | None = None,
     p_init: np.ndarray | None = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, dict[str, Any]]:
@@ -486,6 +486,11 @@ def solve_stokes_mac_np(
         rz = rz_new
 
     div_final = _mac_div(ux, uy, uz, mask, h)
+    max_div_final = float(np.abs(div_final[mask]).max()) if mask.any() else 0.0
+    if mask.any() and ((not math.isfinite(max_div_final)) or max_div_final > tol * div_scale * 1.05):
+        raise RuntimeError(
+            f"Stokes Uzawa did not converge: max|div u|={max_div_final:.3e} > tol*scale={tol * div_scale:.3e} after {outer_iters} outer iterations"
+        )
     q_in = float(ux[0].sum()) * (h * h)
     q_out = float(ux[-1].sum()) * (h * h)
     info = {
@@ -494,8 +499,8 @@ def solve_stokes_mac_np(
         "qIn": q_in,
         "qOut": q_out,
         "qRelDiff": abs(q_in - q_out) / max(abs(q_in), 1e-30),
-        "maxDiv": float(np.abs(div_final[mask]).max()) if mask.any() else 0.0,
-        "relDiv": (float(np.abs(div_final[mask]).max()) / max(float(np.abs(ux).max()) / h, 1e-30)) if mask.any() else 0.0,
+        "maxDiv": max_div_final,
+        "relDiv": (max_div_final / max(float(np.abs(ux).max()) / h, 1e-30)) if mask.any() else 0.0,
         "solveSec": round(time.time() - t0, 3),
     }
     return ux, uy, uz, p, info
@@ -586,7 +591,7 @@ def solve_navier_stokes_mac_np(
     mask: np.ndarray,
     re_target: float,
     d_char_norm: float,
-    picard_iters: int = 16,
+    picard_iters: int = 24,
     relax: float = 0.5,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict[str, Any]]:
     """Solve steady incompressible Navier-Stokes (-Lap u + Re_eff (u.grad) u + grad p = 0, div u = 0)
@@ -626,7 +631,7 @@ def solve_navier_stokes_mac_np(
             dp=dp_scaled,
             mu=1.0,
             tol=1e-5,
-            max_outer=25,
+            max_outer=40,
             extra_rhs=(-inv_nu * cx, -inv_nu * cy, -inv_nu * cz),
             p_init=p,
         )
@@ -638,6 +643,11 @@ def solve_navier_stokes_mac_np(
         p = (1.0 - relax) * p + relax * p_n
         if max_delta < 2e-4:
             break
+
+    if (not math.isfinite(max_delta)) or max_delta >= 2e-4:
+        raise RuntimeError(
+            f"Navier-Stokes Picard did not converge: final relative delta={max_delta:.3e} >= 2e-4 after {picard_iters} iterations"
+        )
 
     # Compare normalized velocity profiles (rescaled to same inlet volumetric flow)
     q_s = float(ux_s[0].sum()) * (h * h)
@@ -798,13 +808,17 @@ def solve_advection_mm_np(
     always_full_lumen: bool = False,
     y_inlet_at_zero: bool = False,
     tol: float = 1e-8,
-    max_newton: int = 35,
+    max_newton: int = 100,
 ) -> dict[str, Any]:
     """Solve 3D steady advection-diffusion-Michaelis-Menten O2 transport WITHOUT lumen_pin
     (unless always_full_lumen=True explicitly requested as the infinite-flow reference curve).
     outer_bc: 'bathed' (c=1 on outer gel faces) or 'sealed' (zero-flux on outer gel faces).
     Inlet channel faces (u_in > 0) have Dirichlet c=1 (advective + diffusive);
     outlet channel faces (u_out > 0) have convective outflow (dc/dn = 0).
+    The requested residual tolerance `tol` is constrained to
+    min(1e-3, max(tol, 1e-9 * res_scale)) so float64 residual round-off cannot
+    make an otherwise converged discrete system unsatisfiable; the final gate
+    still fails closed against that effective tolerance.
     """
     t0 = time.time()
     n = mask.shape[0]
@@ -1135,9 +1149,9 @@ def solve_advection_mm_np(
 
     # Stage 1: Fast upwind warm-start when running TVD2 (prevents limiter oscillations from flat c=1 start!)
     res_scale = max(1.0, inv_h2, float(np.abs(ux).max()) * inv_h, float(np.abs(uy).max()) * inv_h, float(np.abs(uz).max()) * inv_h)
-    eff_tol = min(1e-3, max(tol, 1e-9 * res_scale))
+    effective_tol = min(1e-3, max(tol, 1e-9 * res_scale))
     up_tol = min(1e-2, max(1e-5, 1e-6 * res_scale))
-    stages = [("upwind", 12, up_tol), ("tvd2", max_newton, eff_tol)] if (scheme == "tvd2" and not always_full_lumen) else [(scheme, max_newton, eff_tol)]
+    stages = [("upwind", 12, up_tol), ("tvd2", max_newton, effective_tol)] if (scheme == "tvd2" and not always_full_lumen) else [(scheme, max_newton, effective_tol)]
     for stage_scheme, stage_max_it, stage_tol in stages:
         res_stage_init = None
         for _ in range(1, stage_max_it + 1):
@@ -1189,6 +1203,11 @@ def solve_advection_mm_np(
                     step *= 0.5
             if not accepted:
                 break
+
+    if (not math.isfinite(res_inf)) or res_inf >= effective_tol:
+        raise RuntimeError(
+            f"Advection Newton did not converge: residualInfinity={res_inf:.3e} >= effectiveTol={effective_tol:.3e} after {newton_iters} iterations"
+        )
 
     # INDEPENDENT boundary-flux conservation audit (each term summed separately from final field c!)
     h2 = h * h
@@ -1244,7 +1263,7 @@ def run_verification_checks(n_check: int = 48) -> dict[str, Any]:
     s = np.linspace(-1.0 + 1.0 / n_check, 1.0 - 1.0 / n_check, n_check, dtype=np.float64)
     _, Y, Z = np.meshgrid(s, s, s, indexing="ij")
     cyl_mask = (Y ** 2 + Z ** 2) <= r_cyl ** 2
-    _, _, _, _, st_info = solve_stokes_mac_np(cyl_mask, dp=1.0, mu=1.0, tol=1e-7, max_outer=60)
+    _, _, _, _, st_info = solve_stokes_mac_np(cyl_mask, dp=1.0, mu=1.0, tol=1e-7, max_outer=80)
     q_exact = math.pi * (r_cyl ** 4) * 1.0 / (8.0 * 1.0 * 2.0)  # L_len = 2.0
     q_err = abs(st_info["qIn"] - q_exact) / q_exact
     results["check1_poiseuille_stokes"] = {

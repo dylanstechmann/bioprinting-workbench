@@ -48,7 +48,7 @@ automatically even before a second model looks at the branch:
      breast soft-tissue approaches, `>= 6` longevity barriers, `>= 22` hardware cost parts, `>= 9`
      scaffold methods, and `>= 5` synthetic scenario presets.
    - Offline GPU studies: `>= 8` coupled `128³` PDE cases, `>= 257` box convergence grid, `>= 6`
-     vascular topology presets, `>= 100,000` Monte Carlo draws, `>= 1,000` surrogate solves.
+     vascular topology presets, `>= 1,512,000` Monte Carlo draws, `>= 1,000` surrogate solves.
 2. **Protected module byte floors**: verifies all 15 sensitive, speculative, and core evaluator
    modules (`src/acceleration-theory.js`, `src/longevity-theory.js`, `src/applications.js`,
    `src/research-program.js`, `src/tissue-atlas.js`, `src/genome-restore.js`,

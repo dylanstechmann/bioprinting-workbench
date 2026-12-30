@@ -436,7 +436,7 @@ def solve_stokes_mac_torch(
     dp: float = 1.0,
     mu: float = 1.0,
     tol: float = 1e-6,
-    max_outer: int = 45,
+    max_outer: int = 80,
     extra_rhs: tuple[torch.Tensor, torch.Tensor, torch.Tensor] | None = None,
     p_init: torch.Tensor | None = None,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, dict[str, Any]]:
@@ -565,6 +565,11 @@ def solve_stokes_mac_torch(
         rz = rz_new
 
     div_final = _mac_div_t(ux, uy, uz, mask, h)
+    max_div_final = torch.max(torch.abs(div_final)).item()
+    if mask.any().item() and ((not math.isfinite(max_div_final)) or max_div_final > tol * div_scale * 1.05):
+        raise RuntimeError(
+            f"Stokes Uzawa did not converge: max|div u|={max_div_final:.3e} > tol*scale={tol * div_scale:.3e} after {outer_iters} outer iterations"
+        )
     q_in = torch.sum(ux[0]).item() * (h * h)
     q_out = torch.sum(ux[-1]).item() * (h * h)
     u_max = max(torch.max(torch.abs(ux)).item(), 1e-30)
@@ -573,8 +578,8 @@ def solve_stokes_mac_torch(
         "outerIters": outer_iters,
         "qIn": q_in, "qOut": q_out,
         "qRelDiff": abs(q_in - q_out) / max(abs(q_in), 1e-30),
-        "maxDiv": torch.max(torch.abs(div_final)).item(),
-        "relDiv": torch.max(torch.abs(div_final)).item() / (u_max / h),
+        "maxDiv": max_div_final,
+        "relDiv": max_div_final / (u_max / h),
         "solveSec": round(time.time() - t0, 3),
     }
     return ux, uy, uz, p, info
@@ -633,12 +638,12 @@ def _mac_convective_term_t(
 
 @torch.no_grad()
 def solve_navier_stokes_mac_torch(
-    mask: torch.Tensor, re_target: float, d_char_norm: float, picard_iters: int = 12, relax: float = 0.5
+    mask: torch.Tensor, re_target: float, d_char_norm: float, picard_iters: int = 20, relax: float = 0.5
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, dict[str, Any]]:
     t0 = time.time()
     n = mask.shape[0]
     h = 2.0 / n
-    ux_s, uy_s, uz_s, p_s, _ = solve_stokes_mac_torch(mask, dp=1.0, mu=1.0, tol=1e-6, max_outer=45)
+    ux_s, uy_s, uz_s, p_s, _ = solve_stokes_mac_torch(mask, dp=1.0, mu=1.0, tol=1e-6, max_outer=80)
     u_mean_in = ux_s[0][mask[0]].mean().item() if mask[0].any().item() else 1.0
     scale = 1.0 / max(u_mean_in, 1e-30)
     ux, uy, uz, p = ux_s * scale, uy_s * scale, uz_s * scale, p_s * scale
@@ -650,7 +655,7 @@ def solve_navier_stokes_mac_torch(
     for _ in range(1, picard_iters + 1):
         cx, cy, cz = _mac_convective_term_t(ux, uy, uz, ax, ay, az, h)
         ux_n, uy_n, uz_n, p_n, _ = solve_stokes_mac_torch(
-            mask, dp=dp_scaled, mu=1.0, tol=1e-5, max_outer=25,
+            mask, dp=dp_scaled, mu=1.0, tol=1e-5, max_outer=40,
             extra_rhs=(-inv_nu * cx, -inv_nu * cy, -inv_nu * cz), p_init=p
         )
         delta = max(
@@ -666,6 +671,10 @@ def solve_navier_stokes_mac_torch(
         if max_delta < 2e-4:
             break
 
+    if (not math.isfinite(max_delta)) or max_delta >= 2e-4:
+        raise RuntimeError(
+            f"Navier-Stokes Picard did not converge: final relative delta={max_delta:.3e} >= 2e-4 after {picard_iters} iterations"
+        )
     q_s = torch.sum(ux_s[0]).item() * (h * h)
     q_ns = torch.sum(ux[0]).item() * (h * h)
     ux_sn, uy_sn, uz_sn = ux_s / max(q_s, 1e-30), uy_s / max(q_s, 1e-30), uz_s / max(q_s, 1e-30)
@@ -822,10 +831,14 @@ def solve_advection_mm_torch(
     y_inlet_at_zero: bool = False,
     c_init: torch.Tensor | None = None,
     tol: float = 1e-8,
-    max_newton: int = 30,
+    max_newton: int = 100,
 ) -> dict[str, Any]:
     """GPU float64 2nd-order Van Albada TVD-Upwind advection + diffusion + Michaelis-Menten solver.
-    Exact mathematical match to cpu_perfusion_ref.solve_advection_mm_np (verified <= 1e-6 on 48^3)."""
+    Exact mathematical match to cpu_perfusion_ref.solve_advection_mm_np (verified <= 1e-6 on 48^3).
+    The requested residual tolerance `tol` is constrained to
+    min(1e-3, max(tol, 1e-9 * res_scale)) so float64 residual round-off cannot
+    make an otherwise converged discrete system unsatisfiable; the final gate
+    still fails closed against that effective tolerance."""
     t0 = time.time()
     n = mask.shape[0]
     h = 2.0 / n
@@ -1249,12 +1262,12 @@ def solve_advection_mm_torch(
         torch.max(torch.abs(uz)).item() if has_z else 0.0,
     )
     res_scale = max(1.0, inv_h2, max_u_abs * inv_h)
-    eff_tol = min(1e-3, max(tol, 1e-9 * res_scale))
+    effective_tol = min(1e-3, max(tol, 1e-9 * res_scale))
     up_tol = min(1e-2, max(1e-5, 1e-6 * res_scale))
     if (not always_full_lumen) and (has_x or has_y or has_z):
-        stages = [("upwind", 12, up_tol), ("tvd2", max_newton, eff_tol)]
+        stages = [("upwind", 12, up_tol), ("tvd2", max_newton, effective_tol)]
     else:
-        stages = [("tvd2", max_newton, eff_tol)]
+        stages = [("tvd2", max_newton, effective_tol)]
     for st_scheme, st_max, st_tol in stages:
         r_init = None
         for _ in range(1, st_max + 1):
@@ -1304,6 +1317,11 @@ def solve_advection_mm_torch(
                     step *= 0.5
             if not accepted:
                 break
+
+    if (not math.isfinite(res_inf)) or res_inf >= effective_tol:
+        raise RuntimeError(
+            f"Advection Newton did not converge: residualInfinity={res_inf:.3e} >= effectiveTol={effective_tol:.3e} after {newton_iters} iterations"
+        )
 
     # Independent boundary-flux conservation audit
     h2 = h * h
@@ -1385,7 +1403,7 @@ def build_unit_velocity_torch(
         res = (mask, ux, uy, uz, meta)
     else:
         mask, meta = build_channel_mask_torch(n, geom, device)
-        ux_s, uy_s, uz_s, _, st_info = solve_stokes_mac_torch(mask, dp=1.0, mu=1.0, tol=1e-6, max_outer=45)
+        ux_s, uy_s, uz_s, _, st_info = solve_stokes_mac_torch(mask, dp=1.0, mu=1.0, tol=1e-6, max_outer=80)
         h = 2.0 / n
         q_raw = max(torch.sum(ux_s[0]).item() * (h * h), 1e-30)
         ux, uy, uz = ux_s / q_raw, uy_s / q_raw, uz_s / q_raw
@@ -1436,7 +1454,7 @@ def run_seven_point_verification(device: torch.device, ckpt_dir: Path) -> dict[s
     s = torch.linspace(-1.0 + 1.0 / n1, 1.0 - 1.0 / n1, n1, dtype=torch.float64, device=device)
     _, Y, Z = torch.meshgrid(s, s, s, indexing="ij")
     cyl_mask = (Y ** 2 + Z ** 2) <= (r_cyl ** 2)
-    _, _, _, _, st1 = solve_stokes_mac_torch(cyl_mask, dp=1.0, mu=1.0, tol=1e-7, max_outer=40)
+    _, _, _, _, st1 = solve_stokes_mac_torch(cyl_mask, dp=1.0, mu=1.0, tol=1e-7, max_outer=80)
     q_exact = math.pi * (r_cyl ** 4) / 16.0
     c1_err = abs(st1["qIn"] - q_exact) / q_exact
     v["check1_poiseuille_stokes"] = {
@@ -1829,8 +1847,8 @@ def main() -> None:
         prof = TISSUE_PROFILES["bmsc-agarose-40m"]
         dim = derived_dimensionless(prof)
         mb, _ = build_channel_mask_torch(n_ns, "fresh-coaxial-bifurcation", device)
-        ux_st, uy_st, uz_st, _, _ = solve_stokes_mac_torch(mb, dp=1.0, mu=1.0, tol=1e-6, max_outer=45)
-        ux_ns, uy_ns, uz_ns, ns_info = solve_navier_stokes_mac_torch(mb, re_target=12.0, d_char_norm=0.22, picard_iters=12, relax=0.5)
+        ux_st, uy_st, uz_st, _, _ = solve_stokes_mac_torch(mb, dp=1.0, mu=1.0, tol=1e-6, max_outer=80)
+        ux_ns, uy_ns, uz_ns, ns_info = solve_navier_stokes_mac_torch(mb, re_target=12.0, d_char_norm=0.22, picard_iters=20, relax=0.5)
         h_ns = 2.0 / n_ns
         q250 = flow_ul_min_to_dimless_q(250.0, prof["diffusivityM2PerS"], HALF_WIDTH_M)
         s_st = q250 / max(torch.sum(ux_st[0]).item() * (h_ns * h_ns), 1e-30)
