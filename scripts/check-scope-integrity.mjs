@@ -40,7 +40,7 @@ export const MONOTONIC_FLOORS = Object.freeze({
   gpuPdeCases: 8,
   gpuPdeMaxResolution: 257,
   gpuTopologies: 6,
-  gpuMonteCarloDraws: 100000,
+  gpuMonteCarloDraws: 1512000,
   gpuSurrogateSolves: 1000,
 });
 

@@ -1,4 +1,4 @@
-# Working context state (updated 2026-12-29, v0.28 Step 1 label/caveat & CI hygiene off merged `v0.27.0-dev`)
+# Working context state (updated 2026-12-29, v0.28 "make flow matter" complete on wave branch off PR #8)
 
 Private agent working note — supersedes stale current-status claims below while retaining them as
 history. Not a release artifact (root-level file; outside the release inventory walk).
@@ -6,13 +6,18 @@ history. Not a release artifact (root-level file; outside the release inventory 
 ## Current observed state
 
 - Repository: `/workspace/bioprinting-workbench`; `main` is at `24ed66d` (PR #7 merged & allowlisted
-  GitHub Pages deployed live with `v0.27.0-dev` on 2026-12-28). Active branch
-  `wave/v0.28-label-hygiene-2026-12-29` off `main` (`24ed66d`) implements v0.28 Step 1 (corrected
-  UI/doc labels & flow-pinning caveats, `getFlowDrive=0` fix + test, CI `py_compile scripts/colab/*.py`
-  + `#gpu-studies-section` browser smoke, `implementation_plan.md` archival into `PLANNING_ARCHIVES`,
-  `verify:release` 10-minute timeout, and `base-editing-hub` sibling-test fallback). Untracked
-  `COLAB_COMPUTE_SUGGESTIONS.md` and `PLAN_v0.28_to_v0.30.md` remain unstaged and outside Pages.
-- Wave 7 (`v0.27.0-dev` on `wave/v0.27-colab-gpu-studies-2026-12-28`) executed all 4 offline Google Colab
+  GitHub Pages deployed live with `v0.27.0-dev` on 2026-12-28). Wave 8 branches (unmerged pending
+  owner review):
+  - **PR #8 (`wave/v0.28-label-hygiene-2026-12-29`, `0c50fe8`, checkpointed `checkpoint/wave8a-v0.28-label-hygiene-2026-12-29`, 6/6 CI green):** v0.28 Step 1 label/caveat & CI hygiene.
+  - **PR #9 (`wave/v0.28-make-flow-matter-2026-12-29`, checkpointed `checkpoint/wave8b-v0.28-make-flow-matter-2026-12-29`):** v0.28 full advective-perfusion GPU rebuild ("make flow matter") across Tracks 3.1, 3.2, and 3.3 (`Tesla T4`, CUDA `13.0`, PyTorch `2.14.1+cu130`; `8.33 CU` spent across `2,189.53 → 2,181.20 CU` on shared external T4 VM; `bioprint-v028` stopped immediately after downloads while preserving sibling session `regen-w2-docking`), shipping four SHA-256-verified static JSON fixtures (`196,953 / 262,144` bytes = `192.3 KiB` under `assets/gpu-studies/`):
+    1. Track 3.1 (`pde-convergence-atlas.json`, `95,571` B, schema `/2`): physical 4.0 mm cube & 3 profiles sourced from 7 opened NIH PMC papers; `lumen_pin` removed; exact Poiseuille (`X`+`Y` on dual-sheet) & 3D MAC Stokes (branching + gyroid) + 2nd-order Van Albada TVD-Upwind advection across 8 layouts × 6 flows (`0..1000 µL/min`) × 2 outer BCs (`bathed` / `sealed`); 7/7 verification checks passed (max flux conservation error `5.315e-9` across all 96 `128³` runs, `48³` GPU↔CPU NumPy `4.441e-16`, `192³`/`256³` grid diff `0.00–1.24 pp` < min flow swing `8.03 pp`, live pure-JS `16³` perfused re-solve across 6 anchors); collagen permeability (`-4.76 pp` sealed) & Navier–Stokes `Re=12` (`+4.99%` ΔP, `-0.01 pp` O₂) sensitivity checks.
+    2. Track 3.2 (`vascular-topologies.json`, `37,924` B, schema `/2`): fair equal-box (`4.0 mm`), equal-volume (`3.20 mm³ = 5.0%`), equal-flow (`250 µL/min`), `10.0 dyn/cm²` shear-cap optimization (generator accepts `+0.05 dyn/cm²` numerical tolerance; worst final preset `murray-bifurcation-tree` is `10.016 dyn/cm²`) with low-flow edge pruning (`dense-grid-pruned-topology`: `93 → 52` edges, `41` pruned, `64³` advective PDE `0.90%` bathed / `50.22%` sealed; `gyroid-tpms-channel-graph`: `57 → 29` edges, `28` pruned, `0.00%` bathed / `59.54%` sealed), re-solved live via `solveFlowNetwork()`.
+    3. Track 3.3 (`monte-carlo-phase-atlas.json`, `47,957` B, schema `/2`): `1,512,000` classified GPU draws (`3.12s`, JS parity `<= 4.99e-15`) separating `cited-cellink-fit` (`0/63` high-shear, `32/63` non-laminar) and `hypothetical-4pas` (`4/63` high-shear, `0/63` non-laminar) across diameter × pressure (`12.7 mm` tip), `5M–100M cells/mL`, and `5%/10%/20%` cutoffs (`MONOTONIC_FLOORS.gpuMonteCarloDraws` raised to `1512000`).
+    4. Track 3.4 (`oxygen-surrogate-weights.json`, `15,501` B, schema `/1`): retained from v0.27 unchanged (opt-in pure-JS no-flow box surrogate beside default live PCG).
+  - Untracked owner notes `COLAB_COMPUTE_SUGGESTIONS.md` and `PLAN_v0.28_to_v0.30.md` remain unstaged and outside Pages.
+- Observed gates (2026-12-29, `v0.28.0-dev`): `gpu-studies:check` 6/6 PASS; `scope:check -- --since origin/main` PASS (0 failures, 0 advisory flags); `npm test` 521 total (520 pass, 0 fail, 1 skipped); `npm run check` 257 modules; `provenance:check` PASS (unchanged closure); `readiness:check` PASS (7/7); `citations:check` 21/21 PASS; `verify:exchange-parity` 22/22 PASS; `scan-claims.mjs` 0 findings; `check-authoring-isolation.mjs` 43/43 PASS; `audit:settlement-intake` PASS; `verify:release` 32/32 PASS (6 explicit NOT-RUN gates, 182 allowlisted files); `py_compile` PASS; `git diff --check` clean.
+- Observed live headless Chromium (`155.0.8059.12`, offline loopback `127.0.0.1`, 0 external requests): `browser-smoke-measurement.cjs` 6/6 PASS rerun on the final working tree (WebGL + `--disable-webgl`), `verify:browser-exchange` PASS (WebGL + `--disable-webgl`), and desktop (`1440×900`) + mobile (`390×844`) `#gpu-studies-section` visual & `getScreenCTM()` audit PASS on the final post-hardening working tree (`0px` overflow, `0/167` clipped SVG `<text>` nodes, `dual-interlaced-sheets` auto-sized flow pill & `murray-bifurcation-tree` tolerance disclosure verified, rendered screenshots visually inspected, `0` page/console/network errors).
+- Wave 7 (`v0.27.0-dev` on `wave/v0.27-colab-gpu-studies-2026-12-28`, merged via PR #7 `24ed66d`) executed all 4 offline Google Colab
   GPU tracks (`Tesla T4 High-RAM`, CUDA / PyTorch `2.14.1+cu130`; `1.24 CU` total spent across
   `2199.92 → 2198.68 CU`; session terminated and confirmed `0` active assignments) and integrated their
   4 compact provenance-hashed static JSON fixtures (`129,846` bytes combined under `assets/gpu-studies/`):

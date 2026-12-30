@@ -1,3 +1,49 @@
+# Agent-run verification — Wave 8 (`v0.28.0-dev`, Advective Perfusion GPU Studies "Make Flow Matter" & Label Hygiene), December 29, 2026
+
+AI-assisted software and offline GPU numerical verification on a personal hobby/learning project (Step 1 branch `wave/v0.28-label-hygiene-2026-12-29` at `0c50fe8`, PR #8; Step 2–9 branch `wave/v0.28-make-flow-matter-2026-12-29`, PR #9, `v0.28.0-dev`). These are agent-run offline Colab GPU numerical checks and local/CI software checks only; they do not establish wet-lab calibration, biological, clinical, printability, safety, independent scientific review, owner visual acceptance, or publication approval.
+
+## Offline Colab GPU Compute Receipts (`Tesla T4`, CUDA `13.0`, PyTorch `2.14.1+cu130`)
+
+Tracks 3.1, 3.2, and 3.3 were rebuilt offline via the multiplexed Colab MCP session `bioprint-v028` (leaving sibling sessions on the shared external T4 VM untouched; `bioprint-v028` stopped immediately after download; total v0.28 CU delta **`8.33 CU`**: `2,189.53 → 2,181.20 CU`, well under the `15 CU` cap) and combined with the retained v0.27 Track 3.4 no-flow box surrogate into four SHA-256-verified static JSON fixtures (`196,953` bytes / `192.3 KiB` vs. `262,144`-byte cap):
+
+1. **Track 3.1 (`assets/gpu-studies/pde-convergence-atlas.json`, `95,571` bytes, schema `/2`):** Replaced artificial `lumen_pin` with physical 2nd-order Van Albada TVD-Upwind advection + diffusion + Michaelis–Menten transport sourced from seven opened NIH PMC papers (`4.0 mm` cube, `bmsc-agarose-40m` `Da=13.4881`, `chondrocyte-agarose-40m` `Da=5.6513`, `hepg2-collagen-5m` `Da=3.1231`), exact Poiseuille profiles (incl. dual-sheet `X`+`Y`) and 3D MAC Stokes flow (branching + gyroid) across `8` layouts × `6` flow rates (`0..1000 µL/min`) × `2` outer BCs (`bathed` / `sealed`). All 7 verification checks passed: (1) `128³` Stokes Poiseuille `1.26%` (`<= 3%`), (2) `64³` Krogh axial drop `0.28%` (`<= 5%`), (3) `64³` fast-flow vs. always-full `0.19 pp` sealed / `0.00 pp` bathed (`<= 1 pp`), (4) max independent boundary-flux conservation error across all 96 `128³` runs **`5.315e-9`** (`<= 1e-3`), (5) `48³` GPU vs. independent CPU NumPy `4.441e-16` (`<= 1e-6`), (6) `128³` vs. `192³`/`256³` grid diff `0.00–0.30 pp` on 7 layouts and `1.24 pp` on `volumetric-gyroid-network`, (7) min layout flow swing `8.03 pp` > max grid diff `1.24 pp`; plus `24`-case `n = 9..33` JS↔GPU box parity `5.351e-13`, `n = 257` observed order `1.9956`/`1.9962`, live pure-JS `16³` perfused parity across 6 anchors, measured collagen permeability sensitivity (`-4.76 pp` sealed, `0.515%` gel leakage), and steady Navier–Stokes `Re=12` check (`+4.99%` ΔP, `-0.01 pp` bathed / `0.00 pp` sealed).
+2. **Track 3.2 (`assets/gpu-studies/vascular-topologies.json`, `37,924` bytes, schema `/2`):** Fair equal-box (`4.0 mm`), equal-volume (`3.20 mm³ = 5.0%`), equal-flow (`250 µL/min`), `10.0 dyn/cm²` shear-cap optimization across 6 `validateFlowNetwork`-compatible topologies with low-flow edge pruning (`dense-grid-pruned-topology`: `93 → 52` edges, `41` pruned, `64³` advective PDE `0.90%` bathed / `50.22%` sealed vs. baseline `18.83%` / `91.70%`; `gyroid-tpms-channel-graph`: `57 → 29` edges, `28` pruned, `0.00%` bathed / `59.54%` sealed), every preset re-solved live via `solveFlowNetwork()` (`residual <= 6e-15`).
+3. **Track 3.3 (`assets/gpu-studies/monte-carlo-phase-atlas.json`, `47,957` bytes, schema `/2`):** `1,512,000` classified GPU draws (`3.12s` on Tesla T4; JS parity `nozzle = 4.99e-15`, `krogh = 0`, `division = 0`) separating `cited-cellink-fit` (`0/63` high-shear, `32/63` non-laminar at extrapolated high pressure/wide tips) and `hypothetical-4pas` (`4/63` high-shear, `0/63` non-laminar) across nozzle diameter × dispensing pressure (`12.7 mm` tip), `5M–100M cells/mL`, and `5%/10%/20%` O₂ cutoffs.
+4. **Track 3.4 (`assets/gpu-studies/oxygen-surrogate-weights.json`, `15,501` bytes, schema `/1`):** Retained from v0.27 unchanged (pure-JS homogeneous no-flow box surrogate, opt-in beside default live PCG).
+
+## Observed automated Node & Python gates (`v0.28.0-dev`)
+
+| Check | Observed result |
+|---|---|
+| `npm run gpu-studies:check` | 6/6 PASS (SHA-256 manifest, `196,953 / 262,144` bytes, live `solveOxygen3D` parity, live pure-JS `16³` perfused parity on 6 anchors, live `solveFlowNetwork` conservation on 6 fair pruned presets, per-ink Monte Carlo parity & pure-JS surrogate bounds) |
+| `npm run scope:check -- --since origin/main` | PASS (all 19 monotonic content floors incl. `gpuMonteCarloDraws: 1512000`, 15 module byte floors, 14 UI panel mounts, empty `ALLOWLIST`, exact `2` allowed sibling skips, `0` deletions, `0` advisory flags) |
+| `npm test` | 521 tests: 520 pass, 0 fail, 1 skipped (`lab-fabrication` sibling repo absent) |
+| `npm run check` | 257 project modules syntax checked |
+| `npm run provenance:check` | PASS (`assets/model-provenance.json` unchanged — zero edits to the 7 core evaluator closures) |
+| `npm run readiness:check` | PASS (7/7 checks, R0 ceiling verified for 5 GLB assets) |
+| `npm run citations:check` | 21/21 invariants PASS across 9 catalogs (62 sources, 94 claims, 59 unique DOIs) |
+| `npm run verify:exchange-parity` | 22/22 PASS against `regen-workbench` |
+| `node scripts/scan-claims.mjs` | 0 unreviewed findings, 0 reviewed |
+| `node scripts/check-authoring-isolation.mjs` | 43/43 invariants PASS |
+| `npm run audit:settlement-intake` | PASS (`status: verified`) |
+| `npm run verify:release` | 32/32 local checks PASS, 6 explicit `NOT-RUN` gates, 182 allowlisted candidate files |
+| `python3 -B -m py_compile tests/blender_authoring_check.py assets/author_*.py assets/authoring_common.py scripts/colab/*.py` | PASS |
+| `git diff --check` | PASS (0 whitespace diagnostics) |
+
+## Observed live headless Chromium checks (`v0.28.0-dev`)
+
+Executed offline against a loopback static server (`127.0.0.1`) using cached Playwright (`playwright-core`) and Chromium `155.0.8059.12` with zero external requests. Both `browser-smoke-measurement.cjs` (6/6 PASS) and the interactive desktop/mobile visual & `getScreenCTM()` audit (including `dual-interlaced-sheets` auto-sized flow pill and `murray-bifurcation-tree` `+0.05 dyn/cm²` tolerance disclosure) were re-run cleanly on the final post-hardening working tree:
+
+| Browser harness / matrix | Viewports & graphics modes | Observed result |
+|---|---|---|
+| `node scripts/browser-smoke-measurement.cjs` | WebGL active & `--disable-webgl` | 6/6 PASS (measurement fit, fresh-page exchange, and `#gpu-studies-section` smoke in both modes) |
+| `npm run verify:browser-exchange` (`browser-exchange-regression.mjs`) | 1280×720, ANGLE/SwiftShader & `--disable-webgl` | PASS (0 page errors, 0 external requests; `--disable-webgl` presentation properly `blocked`) |
+| Interactive `v0.28.0-dev` `#gpu-studies-section` visual & CTM audit (`verify_v028_browser.mjs`) | 1440×900 & 390×844, ANGLE/SwiftShader | PASS (`0px` horizontal overflow on both viewports, `0` clipped SVG `<text>` nodes across `167` checked nodes via `getScreenCTM()`, verified live flow-slider & sealed/bathed updates on `volumetric-gyroid-network`, pruned `dense-grid-pruned-topology` metrics, per-ink Cellink vs. `4 Pa·s` switching, rendered screenshots visually inspected, `0` page/console errors, `0` external/failed requests) |
+
+## Standing not-run gates
+
+Live Blender 5.1.2 execution (Blender not installed in this Linux container), Firefox/WebKit/Safari and real-GPU physical-device checks, assistive-technology screen-reader traversal, independent citation/scientific review, external claims review, live-provider credentials demo, owner visual/scientific acceptance, independent model-flip scope audit, and `v0.28.0-dev` deployment remain **not-run**.
+
 # Agent-run verification — Wave 7 (`v0.27.0-dev`, Offline Colab GPU Studies & Static Browser Integration), December 28, 2026
 
 AI-assisted software and offline GPU numerical verification on a personal hobby/learning project (branch `wave/v0.27-colab-gpu-studies-2026-12-28` off `main` `ae4a4a7`, `v0.27.0-dev`). These are agent-run offline Colab GPU numerical checks and local/CI software checks only; they do not establish wet-lab calibration, biological, clinical, printability, safety, independent scientific review, owner visual acceptance, or publication approval.

@@ -1,7 +1,8 @@
 // Node verification gate and manifest writer for offline Colab GPU study artifacts
 // under assets/gpu-studies/*.json. Verifies exact SHA-256 digests, strict byte budgets,
 // mandatory synthetic/non-clinical honesty flags, JS<->GPU parity against live evaluators,
-// Kirchhoff conservation via solveFlowNetwork, and pure-JS surrogate error bounds.
+// live small-grid (16^3) pure-JS advective perfusion re-solve + flow sensitivity + independent
+// boundary-flux conservation, Kirchhoff conservation via solveFlowNetwork, and surrogate bounds.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -10,17 +11,16 @@ import {
   GPU_STUDIES_MANIFEST_SCHEMA,
   GPU_STUDIES_NOTICES,
   GPU_STUDIES_TOTAL_MAX_BYTES,
-  PDE_ATLAS_SCHEMA,
-  VASCULAR_TOPOS_SCHEMA,
-  MONTE_CARLO_SCHEMA,
+  GPU_STUDY_ARTIFACT_SPECS,
   validateGpuStudiesManifest,
   validatePdeConvergenceAtlas,
   validateVascularTopologies,
   validateMonteCarloPhaseAtlas,
   evaluateTopologyPreset,
+  lookupPhaseMap,
+  lookupPhaseCell,
 } from '../src/gpu-studies.js';
 import {
-  GPU_SURROGATE_SCHEMA,
   prepareSurrogate,
   evaluateOxygenSurrogatePoint,
   compareSurrogateToPcg,
@@ -29,15 +29,11 @@ import { solveOxygen3D } from '../src/oxygen3d.js';
 import { evaluateNozzleShear } from '../src/nozzle-shear.js';
 import { evaluateVascularSupply } from '../src/vascular-supply.js';
 import { evaluateRelativeDivision } from '../src/cell-division.js';
+import { solveSmallPerfusedJS } from './verify-perfused-small.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 
-export const GPU_STUDY_SPECS = Object.freeze([
-  { id: 'pde-convergence-atlas', track: '3.1-pde-convergence-coupled', file: 'assets/gpu-studies/pde-convergence-atlas.json', schema: PDE_ATLAS_SCHEMA, maxBytes: 49152 },
-  { id: 'vascular-topologies', track: '3.2-vascular-adjoint-topologies', file: 'assets/gpu-studies/vascular-topologies.json', schema: VASCULAR_TOPOS_SCHEMA, maxBytes: 49152 },
-  { id: 'monte-carlo-phase-atlas', track: '3.3-monte-carlo-phase-atlas', file: 'assets/gpu-studies/monte-carlo-phase-atlas.json', schema: MONTE_CARLO_SCHEMA, maxBytes: 65536 },
-  { id: 'oxygen-surrogate-weights', track: '3.4-oxygen-surrogate-distill', file: 'assets/gpu-studies/oxygen-surrogate-weights.json', schema: GPU_SURROGATE_SCHEMA, maxBytes: 102400 },
-]);
+export const GPU_STUDY_SPECS = GPU_STUDY_ARTIFACT_SPECS;
 
 function sha256Hex(buffer) {
   return createHash('sha256').update(buffer).digest('hex');
@@ -139,24 +135,79 @@ export function checkGpuStudies(directory = root) {
         if (diff > 1e-9) throw new Error(`Live JS<->GPU mismatch at ${boundaryMode} n=${resolution}: ${diff}`);
       }
     }
+    // Verify flow-sensitivity gate on shipped 128^3 sweep
+    for (const c of pdeAtlas.coupledNonlinearAtlas.cases) {
+      const maxSwing = Math.max(c.flowSensitivityPp.bathed, c.flowSensitivityPp.sealed);
+      const maxGridErr = Math.max(c.gridUncertaintyPp.bathed, c.gridUncertaintyPp.sealed);
+      if (!(maxSwing > maxGridErr)) {
+        throw new Error(`Flow sensitivity failed on ${c.id}: swing ${maxSwing}pp <= grid error ${maxGridErr}pp`);
+      }
+    }
+  });
+
+  runCheck('small-perfused-live-resolve-and-flow-sensitivity', () => {
+    if (!pdeAtlas) throw new Error('PDE atlas not loaded');
+    const anchors = pdeAtlas.verificationBattery?.smallPerfusedParity16;
+    if (!Array.isArray(anchors) || anchors.length < 4) throw new Error('Missing smallPerfusedParity16 anchors');
+    const sealedByQ = new Map();
+    const bathedByQ = new Map();
+    for (const anchor of anchors) {
+      const live = solveSmallPerfusedJS({
+        n: anchor.grid,
+        geometry: anchor.geometry,
+        qUlPerMin: anchor.qUlPerMin,
+        outerBc: anchor.outerBc,
+      });
+      if (!(live.residualInfinity < 1e-7)) {
+        throw new Error(`Live small perfused Newton residual failed at ${anchor.outerBc} Q=${anchor.qUlPerMin}: ${live.residualInfinity}`);
+      }
+      if (live.fluxBalanceRelError > 1e-3) {
+        throw new Error(`Live small perfused flux balance failed at ${anchor.outerBc} Q=${anchor.qUlPerMin}: ${live.fluxBalanceRelError}`);
+      }
+      const meanDiff = Math.abs(live.tissueMeanConcentration - anchor.tissueMeanConcentration);
+      const hypDiff = Math.abs(live.hypoxicFractionBelow010 - anchor.hypoxicFractionBelow010);
+      if (meanDiff > 1e-5 || hypDiff > 1e-4) {
+        throw new Error(`Live JS<->GPU small perfused parity failed (${anchor.outerBc} Q=${anchor.qUlPerMin}): meanDiff=${meanDiff}, hypDiff=${hypDiff}`);
+      }
+      if (anchor.outerBc === 'sealed') sealedByQ.set(anchor.qUlPerMin, live.hypoxicFractionBelow010);
+      if (anchor.outerBc === 'bathed') bathedByQ.set(anchor.qUlPerMin, live.hypoxicFractionBelow010);
+    }
+    // Verify flow materially reduces starvation in both sealed and bathed modes!
+    if (!((sealedByQ.get(0) - sealedByQ.get(250)) >= 0.15)) {
+      throw new Error(`Live small perfused sealed flow sensitivity too small: ${sealedByQ.get(0)} -> ${sealedByQ.get(250)}`);
+    }
+    if (!((bathedByQ.get(0) - bathedByQ.get(250)) >= 0.10)) {
+      throw new Error(`Live small perfused bathed flow sensitivity too small: ${bathedByQ.get(0)} -> ${bathedByQ.get(250)}`);
+    }
   });
 
   runCheck('vascular-topologies-schema-and-live-kirchhoff-conservation', () => {
     const raw = JSON.parse(readFileSync(resolve(directory, 'assets/gpu-studies/vascular-topologies.json'), 'utf8'));
     vascularTopologies = validateVascularTopologies(raw);
+    const targetVol = vascularTopologies.fairComparisonSpec.targetVolumeMm3;
+    let anyPruned = false;
     for (const preset of vascularTopologies.presets) {
+      if (preset.prunedEdgeCount > 0) anyPruned = true;
+      if (Math.abs(preset.finalMetrics.totalVolumeMm3 - targetVol) > 0.05) {
+        throw new Error(`Preset ${preset.id} volume ${preset.finalMetrics.totalVolumeMm3} != target ${targetVol}`);
+      }
       const { solved } = evaluateTopologyPreset(vascularTopologies, preset.id, { pressureDrive: 0.6 });
       if (solved.status !== 'solved') throw new Error(`Preset ${preset.id} failed live solveFlowNetwork`);
       if (solved.maxInteriorResidual > 1e-9 || solved.globalBalanceError > 1e-9) {
         throw new Error(`Preset ${preset.id} conservation residual exceeded 1e-9`);
       }
     }
+    if (!anyPruned) throw new Error('Expected at least one vascular preset to prune edges (topology change)');
   });
 
   runCheck('monte-carlo-atlas-schema-and-analytical-parity', () => {
     const raw = JSON.parse(readFileSync(resolve(directory, 'assets/gpu-studies/monte-carlo-phase-atlas.json'), 'utf8'));
     monteCarloAtlas = validateMonteCarloPhaseAtlas(raw);
-    // Live analytical sanity checks confirming JS evaluators remain consistent
+    for (const ink of monteCarloAtlas.inks) {
+      const pm = lookupPhaseMap(monteCarloAtlas, { inkId: ink.id, densityId: monteCarloAtlas.densities[2].id, thresholdId: '0.10' });
+      const cell = lookupPhaseCell(monteCarloAtlas, pm, 4, 3);
+      if (!cell || cell.shearPa[0] > cell.shearPa[2]) throw new Error(`Invalid phase cell quantiles for ink ${ink.id}`);
+    }
     const nozzleDefault = evaluateNozzleShear({ diameterUm: 400, flowMm3PerS: 10, viscosityMode: 'cited-cellink-fit', viscosityPas: 1 });
     if (!nozzleDefault.laminarAssumptionHolds || nozzleDefault.wallShearStressPa <= 0) throw new Error('Nozzle baseline sanity failed');
     const kroghDefault = evaluateVascularSupply({ settings: { diffusivityD_m2PerS: 2e-9, consumptionM_molPerM3S: 1e-2, inletC0_molPerM3: 0.13, channelRadiusUm: 100 }, parameterOrigin: 'hypothetical-controls' });
@@ -171,7 +222,6 @@ export function checkGpuStudies(directory = root) {
     const raw = JSON.parse(readFileSync(resolve(directory, 'assets/gpu-studies/oxygen-surrogate-weights.json'), 'utf8'));
     surrogate = prepareSurrogate(raw);
     const bound = raw.errorMetrics.declaredMaxErrorBound;
-    // Verify against GPU verification anchors
     for (const anchor of raw.verificationAnchors) {
       const pred = evaluateOxygenSurrogatePoint(surrogate, {
         position: anchor.position,
@@ -184,7 +234,6 @@ export function checkGpuStudies(directory = root) {
         throw new Error(`Surrogate anchor error ${err.toFixed(5)} > bound ${bound} for ${anchor.boundaryMode} q=${anchor.demand} km=${anchor.km}`);
       }
     }
-    // Verify live PCG linear comparison on n=33 (all-faces & slab-x) stays within bound + coarse discretization margin
     for (const boundaryMode of ['all-faces', 'slab-x']) {
       const pcg = solveOxygen3D({ model: 'steady-3d-box-constant-consumption', demand: 1.0, resolution: 33, boundaryMode });
       const cmp = compareSurrogateToPcg(surrogate, pcg, { axis: 'z', index: 16, km: null });
