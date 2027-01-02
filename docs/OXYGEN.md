@@ -48,3 +48,52 @@ resolution changes presentation rather than the analytical solution.
 For research background on perfusable bioprinted human tissues, see Kolesky et al.
 (2016), DOI 10.1073/pnas.1521342113. That publication is not the source of the chosen
 dimensionless demand, boundary conditions, graph, or biological claims from this model.
+
+## Additive `v0.29.0-dev` real-unit bridge, transient PDEs & pre-registered benchmarks
+
+The additive v0.29 modules sit alongside `src/oxygen.js` and `src/oxygen3d.js` without
+altering either audited core evaluator (`assets/model-provenance.json` stays byte-identical):
+
+- **Unit bridge (`src/unit-bridge.js`, `src/unit-bridge-ui.js`):** Maps fixed physical scale
+  presets (one hypothetical Krogh teaching default plus four primary-literature presets)
+  between `(halfThicknessMm [mm], cellDensityPerMl [cells/mL], ocrAmolPerCellS [amol/cell/s], diffusivityM2PerS [m²/s], boundaryC0MolPerM3 [mol/m³])`
+  and dimensionless demand `q = Vmax * L² / (D * C₀)`, computes equivalent `Vmax` ranges for
+  calibrated `q` intervals, and provides hypothetical teaching-scale context beside Studio
+  controls and Ohm's-law 3-branch network resistance readouts. Any manual edit to preset
+  values downgrades `parameterOrigin` to `hypothetical-controls`.
+- **0D/1D transient oxygen depletion (`src/transient-oxygen.js`, `src/transient-oxygen-ui.js`):**
+  Provides analytical sealed-gel pre-perfusion time estimates (`computePrePerfusionWindow`)
+  and an implicit Crank–Nicolson / Backward-Euler 1D PDE solver (`solveTransientOxygen1D`)
+  covering `slab-1d-symmetric` (half-thickness `L`), `slab-1d-one-sided` (full thickness `H`,
+  insulated bottom `z = 0`, Dirichlet top `z = H`), and `cylinder-1d-radial` (`r ∈ [0, R]`)
+  under either Michaelis–Menten (`Km > 0`) or nonnegative clamped zero-order (`Km = 0`) uptake.
+  Includes Rannacher two-half-step Backward-Euler startup when `theta < 1` with nonsmooth
+  initial/boundary transients or nonzero uptake, a positivity-preserving two-half-step
+  Backward-Euler fallback when a Crank–Nicolson RHS would go negative or exceed remaining
+  oxygen in a single explicit half-step on stiff zero-order or Michaelis–Menten steps, and
+  convergence/stiffness telemetry (`converged`, `maxNewtonResidual`,
+  `unconvergedSteps`, `stiffFallbackSteps`).
+- **2D axisymmetric recessed-disc steady solver (`src/oxygen-axisymmetric2d.js`):** Solves
+  cylindrical `(r, z)` Michaelis–Menten reaction–diffusion on a recessed hydrogel disc
+  resting on an acellular agarose bed (matching Carroll et al. 2021) using pre-scaled finite-
+  volume conductances and Newton–PCG with Eisenstat–Walker inner tolerances and relative
+  Newton stopping criterion `maxResidual <= tol * Cb` (default `tol = 1e-10`, configurable
+  down to `1e-14`).
+- **Coarse 3D transient box parity (`src/transient-oxygen3d.js`):** Solves transient
+  zero-order 3D box depletion (`solveTransientOxygenBox3D`) and compares its long-time state
+  against live `solveOxygen3D` via `compareTransientBoxToSteady`.
+- **Dedicated worker jobs (`src/analysis-worker.js`, `src/analysis-client.js`):**
+  - `'oxygen-transient-3d'`: runs `solveTransientOxygenBox3D` + `compareTransientBoxToSteady`
+    on a dedicated disposable worker owned by `src/transient-oxygen-ui.js` (isolated from the
+    main 3D oxygen/fit worker and basis cache), enforcing coarse safety caps
+    (`resolution <= 17`, `numSteps <= 400`).
+  - `'experiment-benchmarks'`: runs the pre-registered 3-experiment comparison suite
+    (`src/experiment-benchmarks.js`) off the main thread in a dedicated disposable worker
+    owned by `src/experiment-benchmarks-ui.js` on first visit to the Models workspace.
+- **Pre-registered comparison methodology (`src/experiment-benchmarks.js`,
+  `src/experiment-evidence.js`):** Evaluates 16 pre-registered primary checks across three
+  open-access papers (SWIFT 2019 independent out-of-sample check, Carroll 2021 day-0 agarose
+  discs plus separate naive-bathed ablation and `Km` sensitivity sweep anchored to Li et al.
+  2014, and Magliaro 2019 CC-BY Fig. 3 pixel-digitized transient curves), displaying both
+  hits (`11/16`) and misses (`5/16`) openly. These are idealized transport checks only, never
+  wet-lab calibration, biological validation, or clinical readiness.

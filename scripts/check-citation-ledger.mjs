@@ -16,6 +16,9 @@ import { getScaffoldEvidenceCatalog } from '../src/scaffold-evidence.js';
 import { getNozzleShearCatalog } from '../src/nozzle-shear.js';
 import { getVascularSupplyCatalog } from '../src/vascular-supply.js';
 import { getGenomeRestoreCatalog } from '../src/genome-restore.js';
+import { getExperimentEvidenceCatalog } from '../src/experiment-evidence.js';
+import { PRE_REGISTERED_BENCHMARKS } from '../src/experiment-benchmarks.js';
+import { UNIT_PRESETS } from '../src/unit-bridge.js';
 import { getRepairResearchCatalog, validateRepairResearchCatalog } from '../src/repair-research.js';
 import { getRecipeCatalog, validateRecipeCatalog } from '../src/method-recipes.js';
 import { getMechanismCatalog, validateMechanismCatalog } from '../src/acceleration-theory.js';
@@ -30,6 +33,57 @@ import { PROCEDURE_STEPS } from '../src/procedure.js';
 
 export const CITATION_CHECK_SCHEMA = 'bioprinting-workbench/citation-ledger-check/1';
 
+export function validateExperimentBenchmarkCitations(
+  benchmarks = PRE_REGISTERED_BENCHMARKS,
+  catalog = getExperimentEvidenceCatalog(),
+) {
+  if (!benchmarks || typeof benchmarks !== 'object' || Object.keys(benchmarks).length === 0) {
+    throw new RangeError('PRE_REGISTERED_BENCHMARKS must be a non-empty object');
+  }
+  const sourceIds = new Set(catalog.sources.map(s => s.id));
+  const claimIds = new Set(catalog.claims.map(c => c.id));
+  for (const [key, spec] of Object.entries(benchmarks)) {
+    if (!Array.isArray(spec?.sourceIds) || spec.sourceIds.length === 0) {
+      throw new RangeError(`${key}: sourceIds must be a non-empty array`);
+    }
+    if (!Array.isArray(spec?.claimIds) || spec.claimIds.length === 0) {
+      throw new RangeError(`${key}: claimIds must be a non-empty array`);
+    }
+    for (const sid of spec.sourceIds) {
+      if (!sourceIds.has(sid)) throw new Error(`${key}: unknown sourceId ${sid}`);
+    }
+    for (const cid of spec.claimIds) {
+      if (!claimIds.has(cid)) throw new Error(`${key}: unknown claimId ${cid}`);
+    }
+    for (const ocrCase of spec.independentOcrCases ?? []) {
+      if (!ocrCase?.sourceId || !sourceIds.has(ocrCase.sourceId)) {
+        throw new Error(`${key}.${ocrCase?.id}: unknown sourceId ${String(ocrCase?.sourceId)}`);
+      }
+    }
+  }
+  return true;
+}
+
+export function validateUnitBridgeCitations(
+  presets = UNIT_PRESETS,
+  catalog = getExperimentEvidenceCatalog(),
+) {
+  if (!Array.isArray(presets) || presets.length === 0) {
+    throw new RangeError('UNIT_PRESETS must be a non-empty array');
+  }
+  const sourceIds = new Set(catalog.sources.map(s => s.id));
+  for (const preset of presets) {
+    if (preset.parameterOrigin === 'sourced-primary-literature') {
+      if (!preset.sourceId || !sourceIds.has(preset.sourceId)) {
+        throw new Error(`unit-bridge preset ${preset.id}: unknown or missing sourceId ${String(preset.sourceId)}`);
+      }
+    } else if (preset.sourceId !== null && !sourceIds.has(preset.sourceId)) {
+      throw new Error(`unit-bridge preset ${preset.id}: unknown sourceId ${String(preset.sourceId)}`);
+    }
+  }
+  return true;
+}
+
 const PAIRED_AUDITS = Object.freeze([
   { moduleId: 'aging-evidence', file: 'docs/aging-evidence-audit.json', load: getAgingEvidenceCatalog, verbatimInCatalog: false },
   { moduleId: 'applications-evidence', file: 'docs/applications-evidence-audit.json', load: getApplicationsEvidenceCatalog, verbatimInCatalog: false },
@@ -39,6 +93,7 @@ const PAIRED_AUDITS = Object.freeze([
   { moduleId: 'nozzle-shear', file: 'docs/nozzle-shear-audit.json', load: getNozzleShearCatalog, verbatimInCatalog: true },
   { moduleId: 'vascular-supply', file: 'docs/vascular-supply-audit.json', load: getVascularSupplyCatalog, verbatimInCatalog: true },
   { moduleId: 'genome-restore', file: 'docs/genome-restore-audit.json', load: getGenomeRestoreCatalog, verbatimInCatalog: true },
+  { moduleId: 'experiment-evidence', file: 'docs/experiment-evidence-audit.json', load: getExperimentEvidenceCatalog, verbatimInCatalog: true },
 ]);
 
 function readJsonFile(absPath) {
@@ -67,7 +122,7 @@ export function checkCitationLedger(directory, { ledger = buildEvidenceLedger() 
       : ledgerAudit.issues.join('; '),
   );
 
-  // 2. Paired audit JSON parity for the 8 one-to-one catalogs
+  // 2. Paired audit JSON parity for the 9 one-to-one catalogs
   for (const spec of PAIRED_AUDITS) {
     try {
       const audit = readJsonFile(join(directory, spec.file));
@@ -169,6 +224,8 @@ export function checkCitationLedger(directory, { ledger = buildEvidenceLedger() 
     ['cross-ref: scaffold-methods -> scaffold-evidence', () => validateScaffoldMethods(getScaffoldMethods())],
     ['cross-ref: organ-research -> cell-evidence', () => validateOrganBarriers(getOrganResearchSummary('liver').barriers)],
     ['cross-ref: hardware-costs URLs & fetch dates', () => validateHardwareCatalog(getHardwareCatalog())],
+    ['cross-ref: experiment-benchmarks -> experiment-evidence', () => validateExperimentBenchmarkCitations(PRE_REGISTERED_BENCHMARKS, getExperimentEvidenceCatalog())],
+    ['cross-ref: unit-bridge -> experiment-evidence', () => validateUnitBridgeCitations(UNIT_PRESETS, getExperimentEvidenceCatalog())],
   ];
   for (const [name, fn] of crossChecks) {
     try {

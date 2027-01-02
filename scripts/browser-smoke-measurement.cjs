@@ -34,6 +34,9 @@ async function checkFit(browser, url, disableWebGL) {
       name: 'synthetic-example.json', mimeType: 'application/json', buffer: bytes,
     });
     await page.waitForFunction(() => !document.querySelector('#fit3d-apply').disabled);
+    const fitText = await page.locator('#fit3d-result').textContent();
+    assert.match(fitText, /95% fit CI/);
+    assert.match(fitText, /physical Vmax=/);
     const apply = page.locator('#fit3d-apply');
     await apply.click();
     assert.equal(await apply.isDisabled(), true);
@@ -92,8 +95,62 @@ async function checkGpuStudies(browser, url, disableWebGL) {
     assert.match(await page.locator('#gpu-topo-metrics').textContent(), /solved/);
     await page.selectOption('#gpu-mc-ink', 'hypothetical-4pas');
     assert.equal(await page.locator('#gpu-mc-svg g[role="button"]').count(), 63);
+    // External svVascularize 6-row table
+    await page.waitForFunction(() => document.querySelectorAll('#gpu-svv-table tr').length === 6);
+    assert.equal(await page.locator('#gpu-svv-table tr').count(), 6);
+    // Unit bridge preset + apply-q (exact 1.59 on Carroll chondrocytes)
+    await page.selectOption('#slab-unit-preset', 'carroll-2021-cc-20m');
+    await page.locator('#slab-unit-apply-q').click();
+    assert.equal(await page.locator('#demand').inputValue(), '1.59');
+    // Dedicated-worker coarse 3D transient box parity check
+    await page.locator('#transient-box3d-run').click();
+    await page.waitForFunction(() => /\(worker,.*≤ 1e-6 PASS/.test(document.querySelector('#transient-box3d-status')?.textContent || ''));
+    // Pre-registered 3-experiment benchmarks banner resolved off-loading
+    await page.waitForFunction(() => /16 primary pre-registered checks: 11 hits, 5 misses/.test(document.querySelector('#experiment-benchmarks-banner')?.textContent || ''));
+    // Verify native HTML constraint validity on all 3 slab unit inputs
+    const unitValidity = await page.evaluate(() => ({
+      L: document.querySelector('#slab-unit-L')?.checkValidity(),
+      density: document.querySelector('#slab-unit-density')?.checkValidity(),
+      ocr: document.querySelector('#slab-unit-ocr')?.checkValidity(),
+    }));
+    assert.deepEqual(unitValidity, { L: true, density: true, ocr: true });
+    // Studio cell-laden printing workflow Stage 2 mid-print occupancy, 3D cell placement & preset reset
+    await page.locator('[data-workspace-target="studio"]').first().click();
+    await page.locator('#free-exploration').check();
+    await page.selectOption('#printing-workflow', 'cell-laden');
+    await page.locator('#timeline').evaluate(el => { el.value = '1.5'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+    assert.equal(await page.locator('#stage-title').textContent(), 'Cell-laden bioink deposition');
+    assert.equal(await page.locator('#occupancy').textContent(), '30%');
+    const diag = await page.evaluate(() => window.bioprintingWorkbench.diagnostics());
+    assert.equal(diag.printingWorkflow, 'cell-laden');
+    assert.equal(diag.experimentBenchmarks?.status, 'ready');
+    assert.equal(diag.experimentBenchmarks?.mode, 'worker');
+    assert.equal(diag.transientOxygen?.last3D?.mode, 'worker');
+    assert.equal(diag.gpuStudies?.externalLoaded, true);
+    if (!disableWebGL) {
+      assert.equal(diag.graphics?.cellPlacementMode, 'embedded-along-filaments');
+      assert.ok((diag.graphics?.visibleInstances?.constructCells ?? 0) > 0, 'cell-laden Stage 2 mid-print must render construct cells');
+    }
+    // Switching back to scaffold-first zeroes Stage 2 occupancy and exercises Stage 3 surface-and-outer-layers
+    await page.selectOption('#printing-workflow', 'scaffold-first');
+    assert.equal(await page.locator('#occupancy').textContent(), '0%');
+    if (!disableWebGL) {
+      const diagSf2 = await page.evaluate(() => window.bioprintingWorkbench.diagnostics());
+      assert.equal(diagSf2.graphics?.visibleInstances?.constructCells, 0);
+    }
+    await page.locator('#timeline').evaluate(el => { el.value = '2.5'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+    if (!disableWebGL) {
+      const diagSf3 = await page.evaluate(() => window.bioprintingWorkbench.diagnostics());
+      assert.equal(diagSf3.graphics?.cellPlacementMode, 'surface-and-outer-layers');
+      assert.ok((diagSf3.graphics?.visibleInstances?.constructCells ?? 0) > 0);
+    }
+    // Applying a scenario preset restores session-local printingWorkflow to scaffold-first
+    await page.selectOption('#printing-workflow', 'cell-laden');
+    await page.locator('#preset-gallery-list button').first().click();
+    const diagAfterPreset = await page.evaluate(() => window.bioprintingWorkbench.diagnostics());
+    assert.equal(diagAfterPreset.printingWorkflow, 'scaffold-first');
     assert.deepEqual(errors, []);
-    console.log('Offline GPU studies panel smoke passed, WebGL ' + (disableWebGL ? 'unavailable' : 'active'));
+    console.log('Offline GPU studies & v0.29 workflows smoke passed, WebGL ' + (disableWebGL ? 'unavailable' : 'active'));
   } finally {
     await page.close();
   }

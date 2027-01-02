@@ -12,7 +12,7 @@ import { evaluateVascularSupply } from './vascular-supply.js';
 export const CROSS_REFERENCE_NOTICES = Object.freeze([
   'Every number in this view comes from your own hypothetical mapping scales. The scales are guesses, not measurements, and the mapped outputs inherit every limitation of the two idealized references.',
   'This is a teaching juxtaposition, not a physical coupling: the storyboard, nozzle-shear, vascular-supply, slab, oxygen3d and flow models remain independent, and this view changes no other record in the scenario.',
-  'The dimensionless models (slab, oxygen3d, flow network) are deliberately not mapped because they take owner-supplied measurements, not invented unit scales.',
+  'This cross-reference panel maps storyboard knobs only into the nozzle-shear and Krogh evaluators (the dimensionless slab, 3D box, and resistance-network models are not altered here; optional unit-bridge conversions live separately in their own controls).',
   'No viability, cell-damage, survival or outcome prediction is made at any mapped value; shear and supply distances are model outputs only.',
 ]);
 

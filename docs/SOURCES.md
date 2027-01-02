@@ -256,3 +256,20 @@ anchors; all claims carry limitations.
 | Seymour et al., Biofabrication 2022 | 10.1088/1758-5090/ac4fb5; PMC8988885, fetched 2026-11-02 | Printed resolution gap (100-300 um vs 10-50 um); in-vivo function requirements | Any claim a printed network meets them |
 | Yeo et al., Biofabrication 2023 | 10.1088/1758-5090/ad0b3f; PMC10658349, fetched 2026-11-02 | 100-200 um band restated verbatim; anastomosis uncertainty | Band as a threshold; any anastomosis mechanism |
 | Zhang et al., Acta Biomater 2025 | 10.1016/j.actbio.2025.06.006; PMC12277018, fetched 2026-11-02 | Second band restatement; mesoscale printing demonstration | Vascularized-tissue or human outcome |
+
+## 0.29.0-dev experiment-evidence ledger (agent-run, December 30, 2026)
+
+Six open-access primary sources fetched once and quoted verbatim (12 quotes with locators,
+species tags, and source IDs, mirrored in `docs/experiment-evidence-audit.json`, tested for
+exact parity with `src/experiment-evidence.js`, and cross-checked by `scripts/check-citation-ledger.mjs`
+against `src/experiment-benchmarks.js` and `src/unit-bridge.js`). Idealized transport benchmarks
+and literature context only; no biological validation, calibration, or clinical readiness is implied.
+
+| Source | Identifier | Supported scope | Not inferred |
+| --- | --- | --- | --- |
+| Skylar-Scott et al., Sci Adv 2019 | 10.1126/sciadv.aaw2459; PMC6731072 (CC-BY-NC 4.0), fetched 2026-12-30 | SWIFT avascular EB construct necrotic core / ~0.8 mm viable rim (Fig. 3A–B) and 250 µL/min hyperoxygenated perfusion (Fig. 3D) | Viability-threshold prediction from anoxia contour or clinical tissue function |
+| Carroll et al., Front Bioeng Biotechnol 2021 | 10.3389/fbioe.2021.591126; PMC8188180 (CC-BY 4.0), fetched 2026-12-30 | Recessed 1.5 mm agarose dish geometry, day-0 core O₂ & Qm for porcine BMSCs/CCs/FPSCs (Fig. 3A–B), and Table 1 `Km = 63 µmol/mm³` typo disclosure | Long-term adaptation, human translation, or tissue calibration |
+| Li et al., Biotechnol Bioeng 2014 | 10.1002/bit.25241; PMC4284020 (CC-BY 3.0), fetched 2026-12-30 | Human articular chondrocyte `Km = 7.41 ± 0.32 × 10⁻⁹ mol/cm³` (`7.41 µM`) used as open-access anchor in Carroll `Km` sensitivity sweep | Universal `Km` across all cell types or hydrogels |
+| Magliaro et al., Front Bioeng Biotechnol 2019 | 10.3389/fbioe.2019.00251; PMC6796794 (CC-BY 4.0), fetched 2026-12-30 | 1.25 mm HepG2 collagen slab geometry, 0.01 mol/m³ hypoxic overlying medium BC, density-dependent cooperative OCR (Table 2), and CC-BY Fig. 3 curves | Validity of linear OCR scaling or exact match to non-monotone early sensor readings |
+| Wagner et al., Free Radic Biol Med 2011 | 10.1016/j.freeradbiomed.2011.05.024; PMC3147247 (author manuscript, PMC open access), fetched 2026-12-30 | Mammalian cell-culture OCR range (<1 to >350 amol/cell/s) and dissolved-O₂ aqueous medium context (Table 1) | Specific print-run uptake rate or construct viability |
+| Sexton et al., Science 2025 | 10.1126/science.adj6152; PMC12490288 (author manuscript, PMC open access), fetched 2026-12-30 | `SimVascular/svVascularize` (`svv 0.0.58`) synthetic vascular forest synthesis context for outside-tool in-silico comparison | Printability, biocompatibility, or host anastomosis of generated forests |

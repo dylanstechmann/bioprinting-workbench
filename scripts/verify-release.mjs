@@ -21,6 +21,7 @@ import { getScaffoldMethods, validateScaffoldMethods } from '../src/scaffold-met
 import { getNozzleShearCatalog, validateNozzleShearCatalog } from '../src/nozzle-shear.js';
 import { getGenomeRestoreCatalog, validateGenomeRestoreCatalog } from '../src/genome-restore.js';
 import { getVascularSupplyCatalog, validateVascularSupplyCatalog } from '../src/vascular-supply.js';
+import { getExperimentEvidenceCatalog, validateExperimentEvidenceCatalog } from '../src/experiment-evidence.js';
 import { getOrganResearchSummary, validateOrganBarriers } from '../src/organ-research.js';
 import { PLANNING_ARCHIVES, scanClaims } from './scan-claims.mjs';
 import { checkAuthoringIsolation } from './check-authoring-isolation.mjs';
@@ -102,6 +103,7 @@ export function verifyRelease(directory = root, { targetVersion = JSON.parse(rea
   check('nozzle-shear contract', 'validateNozzleShearCatalog', () => validateNozzleShearCatalog(getNozzleShearCatalog()));
   check('genome-restore contract', 'validateGenomeRestoreCatalog', () => validateGenomeRestoreCatalog(getGenomeRestoreCatalog()));
   check('vascular-supply contract', 'validateVascularSupplyCatalog', () => validateVascularSupplyCatalog(getVascularSupplyCatalog()));
+  check('experiment-evidence contract', 'validateExperimentEvidenceCatalog', () => validateExperimentEvidenceCatalog(getExperimentEvidenceCatalog()));
   check('organ-barriers contract', 'validateOrganBarriers', () => validateOrganBarriers(getOrganResearchSummary('liver').barriers));
   check('model provenance manifest', 'node scripts/build-model-provenance.mjs --check', () => execFileSync(process.execPath, ['scripts/build-model-provenance.mjs', '--check'], { cwd: directory, stdio: 'pipe' }));
   check('fabrication readiness manifest', 'node scripts/check-fabrication-readiness.mjs --check', () => execFileSync(process.execPath, ['scripts/check-fabrication-readiness.mjs', '--check'], { cwd: directory, stdio: 'pipe' }));

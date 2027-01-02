@@ -42,6 +42,16 @@ and recomputes derived analyses. Invalid input retains the previous scenario.
 Derived outputs, meshes and numeric fields are not exported. A saved applied-fit
 origin is a declaration, not evidence that a fit or source was independently verified.
 
+**Session-local `v0.29.0-dev` controls excluded from `bioprinting-workbench/13`:** To keep
+`SCENARIO_SCHEMA /13` byte-compatible with existing fixtures and ResearchDesk exchange
+contracts, the Studio printing workflow selector (`printingWorkflow`: `'scaffold-first'` or
+`'cell-laden'`) and the optional real-unit bridge presets (`src/unit-bridge-ui.js`) are
+session-local UI state rather than exported `/13` fields. Importing a scenario or loading a
+scenario preset resets `printingWorkflow` to `'scaffold-first'` so session-local workflow
+state never leaks across restored scenarios. Both the active `printingWorkflow` and compact
+`unitBridge` / `transientOxygen` / `experimentBenchmarks` / `gpuStudies` telemetry are
+exposed on `window.bioprintingWorkbench.diagnostics()`.
+
 ## Version 1 migration
 
 Older exports include only summary progress and sometimes fit summaries, not check

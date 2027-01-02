@@ -1,4 +1,4 @@
-// Unified client-side Evidence & Citation Ledger across all nine authored evidence catalogs.
+// Unified client-side Evidence & Citation Ledger across all ten authored evidence catalogs.
 // Pure browser ESM (no Node APIs, no network fetches). Preserves species separation,
 // secondhand-restatement labeling, verbatim quotes where authored, locators, and DOI links.
 import { getEvidenceCatalog } from './cell-evidence.js';
@@ -10,6 +10,7 @@ import { getScaffoldEvidenceCatalog } from './scaffold-evidence.js';
 import { getNozzleShearCatalog } from './nozzle-shear.js';
 import { getVascularSupplyCatalog } from './vascular-supply.js';
 import { getGenomeRestoreCatalog } from './genome-restore.js';
+import { getExperimentEvidenceCatalog } from './experiment-evidence.js';
 
 export const EVIDENCE_LEDGER_SCHEMA = 'bioprinting-workbench/evidence-ledger/1';
 const DOI_RE = /^10\.\d{4,9}\/\S+$/;
@@ -24,6 +25,7 @@ export const EVIDENCE_MODULES = Object.freeze([
   Object.freeze({ id: 'nozzle-shear', label: 'Nozzle shear reference', style: 'verbatim-fulltext', load: getNozzleShearCatalog }),
   Object.freeze({ id: 'vascular-supply', label: 'Vascular Krogh supply reference', style: 'verbatim-fulltext', load: getVascularSupplyCatalog }),
   Object.freeze({ id: 'genome-restore', label: 'Genome backup & restore desk', style: 'verbatim-fulltext', load: getGenomeRestoreCatalog }),
+  Object.freeze({ id: 'experiment-evidence', label: 'Experiment benchmark literature', style: 'verbatim-fulltext', load: getExperimentEvidenceCatalog }),
 ]);
 
 export function isValidHttpsUrl(raw) {

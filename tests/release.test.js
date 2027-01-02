@@ -87,14 +87,27 @@ test('v0.26 browser modules are in the web inventory while citation script stays
     'assets/gpu-studies/vascular-topologies.json',
     'assets/gpu-studies/monte-carlo-phase-atlas.json',
     'assets/gpu-studies/oxygen-surrogate-weights.json',
+    'assets/gpu-studies/svvascularize-benchmark.json',
+    'src/unit-bridge.js',
+    'src/unit-bridge-ui.js',
+    'src/transient-oxygen.js',
+    'src/oxygen-axisymmetric2d.js',
+    'src/transient-oxygen3d.js',
+    'src/transient-oxygen-ui.js',
+    'src/experiment-evidence.js',
+    'src/experiment-benchmarks.js',
+    'src/experiment-benchmarks-ui.js',
+    'src/external-vascular-benchmark.js',
+    'src/printing-workflows.js',
   ]) {
-    assert.ok(paths.has(mod), `missing v0.26/v0.27 browser module or static asset from release inventory: ${mod}`);
+    assert.ok(paths.has(mod), `missing v0.26/v0.27/v0.29 browser module or static asset from release inventory: ${mod}`);
   }
   assert.ok(!paths.has('scripts/check-citation-ledger.mjs'), 'CLI check script must stay out of web inventory');
   assert.ok(!paths.has('scripts/check-gpu-studies.mjs'), 'GPU check script must stay out of web inventory');
   assert.ok(!paths.has('scripts/check-scope-integrity.mjs'), 'Scope integrity CLI script must stay out of web inventory');
   assert.ok(!paths.has('docs/MODEL_AUDIT_PROTOCOL.md'), 'Internal model audit playbook stays out of public web inventory');
   assert.ok(!paths.has('scripts/colab/run_pde_convergence.py'), 'Colab Python scripts must stay out of web inventory');
+  assert.ok(!paths.has('scripts/colab/run_svvascularize_benchmark.py'), 'Colab svVascularize script must stay out of web inventory');
   const srcFiles = readdirSync(new URL('../src', import.meta.url)).filter(f => f.endsWith('.js'));
   for (const file of srcFiles) {
     const content = readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');

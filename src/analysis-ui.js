@@ -1,13 +1,24 @@
 import { createAnalysisClient } from './analysis-client.js';
 import { OXYGEN_DEFAULTS, extractOxygenSlice, validateOxygen3DSettings } from './oxygen3d.js';
-import { oxygen3DExample } from './calibration3d.js';
+import { oxygen3DExample, normalizeGpuGridReference } from './calibration3d.js';
 import { createTeachingNetwork, solveFlowNetwork, validateFlowSettings } from './flow.js';
 import { MEASUREMENT_BYTES } from './validation.js';
 import { createDatasetRecord, buildFitRun, recordFitApplication } from './measurement-provenance.js';
+import { formatPhysicalCalibrationSummary } from './unit-bridge.js';
 
-export function createAnalysisUI({ elements: $, client = createAnalysisClient(), onStateChange = () => {}, onFlow = () => {}, onFieldChange = () => {}, onFitRun = () => {} }) {
+export function createAnalysisUI({
+  elements: $,
+  client = createAnalysisClient(),
+  onStateChange = () => {},
+  onFlow = () => {},
+  onFieldChange = () => {},
+  onFitRun = () => {},
+  onInputRevert = () => {},
+  getGpuConvergenceReference = () => null,
+  getUnitContext = () => null,
+}) {
   let settings = { ...OXYGEN_DEFAULTS }, parameterOrigin = 'synthetic-controls', input = null, result = null, fit = null, generation = 0, fileGeneration = 0;
-  let flow = { enabled: true, pressureDrive: .6, branchResistances: [1,1,1] }, flowResult = null, fitGeneration = 0;
+  let flow = { enabled: true, pressureDrive: .6, branchResistances: [1,1,1] }, flowResult = null, fitGeneration = 0, fitInFlightWithoutGpuRef = false, fitApplied = false;
   let datasetRecord = null, fitRun = null, disposed = false;
   const listeners = [];
   const listen = (id, event, handler) => {
@@ -20,7 +31,7 @@ export function createAnalysisUI({ elements: $, client = createAnalysisClient(),
       notice: datasetRecord ? 'Exact imported-byte and normalized-content digests; declarations remain unverified. Implementation digest is explicitly unavailable.' : 'No original-byte provenance available (for example, a restored legacy scenario).' }, null, 2);
   }
   const status = value => { $('oxygen3d-status').textContent = value; };
-  function invalidateFit() { fitGeneration++; client.invalidate('oxygen-fit'); fit = null; fitRun = null; renderProvenance(); $('fit3d-apply').disabled = true; $('fit3d-result').textContent = input ? 'Dataset loaded; fit needs recomputation.' : 'No 3D dataset. Nothing is calibrated.'; }
+  function invalidateFit() { fitGeneration++; fitInFlightWithoutGpuRef = false; fitApplied = false; client.invalidate('oxygen-fit'); fit = null; fitRun = null; renderProvenance(); $('fit3d-apply').disabled = true; $('fit3d-result').textContent = input ? 'Dataset loaded; fit needs recomputation.' : 'No 3D dataset. Nothing is calibrated.'; }
   function invalidateField() { generation++; client.invalidate('oxygen-solve'); result = null; $('oxygen3d-canvas').hidden = true; $('oxygen3d-values').textContent = ''; status('Settings changed. Solve the normalized box to refresh.'); onFieldChange(); }
   function notify() { onStateChange(); }
   function drawSlice() {
@@ -50,30 +61,77 @@ export function createAnalysisUI({ elements: $, client = createAnalysisClient(),
       onFieldChange();
     } catch (error) { if (!disposed && error.name !== 'AbortError' && current === generation) status(error.message); }
   }
+  function formatFitResult(next) {
+    const base = `${next.dataKind} (unverified declaration) · n=${next.n} · q=${next.q === null ? 'unidentifiable' : next.q.toFixed(5)} · ratio RMSE=${next.residualRMSE.toExponential(3)} · sensitivity²=${next.sensitivityNormSquared.toExponential(3)}`;
+    const extras = [];
+    const u = next.uncertainty;
+    if (u && u.estimable && next.q !== null && Number.isFinite(u.combinedHalfWidth)) {
+      const hasGrid = u.gridDiscretizationErrorQ !== null && Number.isFinite(u.gridDiscretizationErrorQ);
+      const ciPart = hasGrid
+        ? `, GPU n=${u.gpuRefResolution ?? 257} grid ±${u.gridDiscretizationErrorQ.toFixed(5)}; combined [${u.ci95Low.toFixed(5)}, ${u.ci95High.toFixed(5)}]`
+        : `; fit-only [${u.ci95Low.toFixed(5)}, ${u.ci95High.toFixed(5)}] (GPU grid reference unavailable)`;
+      extras.push(`q=${next.q.toFixed(5)} ± ${u.combinedHalfWidth.toFixed(5)} (95% fit CI ±${u.fitHalfWidth95.toFixed(5)}${ciPart})`);
+    } else if (u && u.note) {
+      extras.push(u.note);
+    }
+    const unitCtx = getUnitContext();
+    const physSummary = formatPhysicalCalibrationSummary(next, unitCtx);
+    if (physSummary?.inlineText) {
+      const ctxTag = unitCtx && !physSummary.outOfDomain
+        ? ` (${unitCtx.parameterOrigin}, L=${Number(unitCtx.halfThicknessMm).toPrecision(3)} mm; L/D/C₀ uncertainties not propagated)`
+        : '';
+      extras.push(`${physSummary.inlineText}${ctxTag}`);
+    }
+    const extraText = extras.length ? ` · ${extras.join(' · ')}` : '';
+    return `${base}${extraText}. ${next.assumptionNotice}${next.inDomain ? '' : ' Estimate cannot be applied: unidentifiable or outside [0,2].'}`;
+  }
   async function runFit() {
     if (disposed || !input) return;
     const current = ++fitGeneration;
     const startedAt = new Date().toISOString();
     const capturedDataset = datasetRecord;
-    const settingsSnapshot = { ...settings };
+    const rawGpuReference = getGpuConvergenceReference({ boundaryMode: settings.boundaryMode, resolution: settings.resolution, demand: 1.0 }) ?? null;
+    const gpuReference = normalizeGpuGridReference(rawGpuReference, {
+      resolution: settings.resolution,
+      boundaryMode: settings.boundaryMode,
+    });
+    fitInFlightWithoutGpuRef = !gpuReference;
+    fitApplied = false;
+    const settingsSnapshot = {
+      ...settings,
+      gpuReferenceApplied: gpuReference
+        ? {
+          boundaryMode: gpuReference.boundaryMode,
+          resolution: gpuReference.resolution,
+          unitCenterW257: gpuReference.unitCenterW257,
+          matchedUnitCenterW: gpuReference.matchedUnitCenterW,
+          gpuRefResolution: gpuReference.gpuRefResolution,
+        }
+        : null,
+    };
     fit = null;
     fitRun = null;
     renderProvenance();
     $('fit3d-apply').disabled = true;
     $('fit3d-result').textContent = 'Fitting scalar demand under fixed box assumptions…';
     try {
-      const next = await client.request('oxygen-fit', structuredClone({ settings, input }));
+      const reqPayload = gpuReference ? { settings, input, gpuReference } : { settings, input };
+      const next = await client.request('oxygen-fit', structuredClone(reqPayload));
       if (disposed || current !== fitGeneration) return;
       const capturedRun = capturedDataset ? await buildFitRun({ id: `fit-${current}`, dataset: capturedDataset,
         settingsSnapshot, implementationSha256: null, startedAt, finishedAt: new Date().toISOString() }, next) : null;
       if (disposed || current !== fitGeneration) return;
+      fitInFlightWithoutGpuRef = false;
       fitRun = capturedRun;
       if (capturedRun) onFitRun(capturedRun);
       renderProvenance();
       fit = next;
-      $('fit3d-result').textContent = `${next.dataKind} (unverified declaration) · n=${next.n} · q=${next.q === null ? 'unidentifiable' : next.q.toFixed(5)} · ratio RMSE=${next.residualRMSE.toExponential(3)} · sensitivity²=${next.sensitivityNormSquared.toExponential(3)}. ${next.assumptionNotice}${next.inDomain ? '' : ' Estimate cannot be applied: unidentifiable or outside [0,2].'}`;
+      $('fit3d-result').textContent = formatFitResult(next);
       $('fit3d-apply').disabled = !next.identifiable || !next.inDomain || !next.converged;
-    } catch (error) { if (!disposed && error.name !== 'AbortError' && current === fitGeneration) $('fit3d-result').textContent = error.message; }
+    } catch (error) {
+      if (current === fitGeneration) fitInFlightWithoutGpuRef = false;
+      if (!disposed && error.name !== 'AbortError' && current === fitGeneration) $('fit3d-result').textContent = error.message;
+    }
   }
   function setInput(next, provenance = null) {
     fileGeneration++;
@@ -104,6 +162,7 @@ export function createAnalysisUI({ elements: $, client = createAnalysisClient(),
       $('oxygen3d-resolution').value = settings.resolution;
       $('oxygen3d-boundary').value = settings.boundaryMode;
       status(error.message);
+      onInputRevert();
       return;
     }
     parameterOrigin = 'synthetic-controls'; invalidateField(); invalidateFit();
@@ -143,6 +202,7 @@ export function createAnalysisUI({ elements: $, client = createAnalysisClient(),
     const button = $('fit3d-apply');
     if (button.disabled || !fit?.inDomain || !fit.identifiable || !fit.converged) return;
     if (fitRun) fitRun = recordFitApplication(fitRun, { appliedAt: new Date().toISOString(), previousDemand: settings.demand, demand: fit.q });
+    fitApplied = true;
     button.disabled = true;
     if (fitRun) onFitRun(fitRun);
     settings.demand=fit.q; parameterOrigin='explicit-fit-application';$('oxygen3d-demand').value=fit.q;
@@ -183,9 +243,40 @@ export function createAnalysisUI({ elements: $, client = createAnalysisClient(),
       };
     },
     getMeasurementProvenance: () => structuredClone({ dataset: datasetRecord, fitRun }),
+    refreshUnitContext() { if (!disposed && fit) $('fit3d-result').textContent = formatFitResult(fit); },
+    refreshGpuReference() {
+      if (disposed || !input || fitApplied || fitRun?.applied) return;
+      const needsRef = fitInFlightWithoutGpuRef
+        || Boolean(fit && fit.identifiable && (fit.uncertainty?.gridDiscretizationErrorQ === null || fit.uncertainty?.gridDiscretizationErrorQ === undefined));
+      if (!needsRef) return;
+      const ref = normalizeGpuGridReference(
+        getGpuConvergenceReference({ boundaryMode: settings.boundaryMode, resolution: settings.resolution, demand: 1.0 }),
+        { resolution: settings.resolution, boundaryMode: settings.boundaryMode },
+      );
+      if (ref) runFit();
+    },
     setFlowControls(enabled,pressureDrive){if(!disposed&&(flow.enabled!==enabled||flow.pressureDrive!==pressureDrive)){flow={...flow,enabled,pressureDrive};drawFlow();}},
     getState:()=>({oxygen3d:{settings:{...settings},parameterOrigin},flow:{...flow,branchResistances:[...flow.branchResistances]},dataset:input}),
-    diagnostics:()=>({oxygen3d:result?{converged:result.converged,center:result.center,residual:result.residualInfinity,balanceError:result.balanceError}:null,fit:fit?{q:fit.q,identifiable:fit.identifiable,inDomain:fit.inDomain,dataKind:fit.dataKind}:null,flow:flowResult}),
-    dispose(){if(disposed)return;disposed=true;fileGeneration++; fitGeneration++; generation++; listeners.splice(0).forEach(remove=>remove()); client.dispose();},
+    diagnostics:()=>({
+      oxygen3d:result?{converged:result.converged,center:result.center,residual:result.residualInfinity,balanceError:result.balanceError}:null,
+      fit:fit?{
+        q:fit.q,
+        identifiable:fit.identifiable,
+        inDomain:fit.inDomain,
+        dataKind:fit.dataKind,
+        uncertainty:fit.uncertainty?{
+          estimable:Boolean(fit.uncertainty.estimable),
+          degreesOfFreedom:fit.uncertainty.degreesOfFreedom??null,
+          fitHalfWidth95:fit.uncertainty.fitHalfWidth95??null,
+          gridDiscretizationErrorQ:fit.uncertainty.gridDiscretizationErrorQ??null,
+          combinedHalfWidth:fit.uncertainty.combinedHalfWidth??null,
+          ci95Low:fit.uncertainty.ci95Low??null,
+          ci95High:fit.uncertainty.ci95High??null,
+          gpuRefResolution:fit.uncertainty.gpuRefResolution??null,
+        }:null,
+      }:null,
+      flow:flowResult,
+    }),
+    dispose(){if(disposed)return;disposed=true;fileGeneration++; fitGeneration++; fitInFlightWithoutGpuRef = false; generation++; listeners.splice(0).forEach(remove=>remove()); client.dispose();},
   };
 }

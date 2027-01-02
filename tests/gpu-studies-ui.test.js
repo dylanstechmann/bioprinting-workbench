@@ -38,9 +38,14 @@ function makeNode(tag = 'div') {
           fillStyle: '', strokeStyle: '', lineWidth: 1, font: '',
           fillTextCalls: [],
           fillRectCalls: [],
+          strokeSegments: [],
+          _lastMove: null,
           measureText(text) { return { width: String(text).length * 7 }; },
-          fillRect(x, y, w, h) { this.fillRectCalls.push([x, y, w, h]); },
-          strokeRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {},
+          fillRect(x, y, w, h) { this.fillRectCalls.push([x, y, w, h, this.fillStyle]); },
+          strokeRect() {}, beginPath() {},
+          moveTo(x, y) { this._lastMove = [x, y]; },
+          lineTo(x, y) { if (this._lastMove) this.strokeSegments.push([this._lastMove[0], this._lastMove[1], x, y]); },
+          stroke() {},
           fillText(text) { this.fillTextCalls.push(String(text)); },
         };
       }
@@ -319,5 +324,212 @@ test('createGpuStudiesUI handles custom fixture values, tiny Monte Carlo axes, u
     ui.dispose();
   } finally {
     globalThis.document = prevDoc;
+  }
+});
+
+test('createGpuStudiesUI renders the 5th outside-tool SimVascular/svVascularize comparison card, switches cases & outer BCs, and cleans listeners on dispose', async () => {
+  const prevDoc = globalThis.document;
+  globalThis.document = makeFakeDocument();
+  try {
+    const ids = [
+      'gpu-studies-status',
+      'gpu-svv-status', 'gpu-svv-case', 'gpu-svv-outer-bc', 'gpu-svv-visuals', 'gpu-svv-table-wrap',
+      'gpu-svv-svg', 'gpu-svv-canvas', 'gpu-svv-slice-caption', 'gpu-svv-table', 'gpu-svv-note',
+    ];
+    const map = new Map(ids.map(id => [id, makeNode()]));
+    map.get('gpu-svv-outer-bc').value = 'bathed';
+
+    const ui = createGpuStudiesUI({
+      elements: id => map.get(id) ?? null,
+      loader: () => loadGpuStudies({
+        fetcher: async url => {
+          const rel = url.slice(url.indexOf('assets/gpu-studies/'));
+          return { ok: true, status: 200, json: async () => loadLocalJson(rel) };
+        },
+      }),
+      externalLoader: async () => loadLocalJson('assets/gpu-studies/svvascularize-benchmark.json'),
+    });
+
+    await ui.ready;
+    assert.match(map.get('gpu-svv-status').textContent, /SimVascular\/svVascularize.*0\.0\.58.*3\.20 mm³.*250 µL\/min/);
+    assert.equal(map.get('gpu-svv-case').children.length, 2);
+    assert.equal(map.get('gpu-svv-case').value, 'svv-forest-8-terminals');
+    assert.equal(map.get('gpu-svv-table').children.length, 6);
+    assert.ok(map.get('gpu-svv-svg').children.length > 180);
+    // Anastomosis segments carry dashed stroke & darkened construct boundary
+    assert.ok(map.get('gpu-svv-svg').children.some(c => c.getAttribute('stroke-dasharray') === '3 2'));
+    assert.ok(map.get('gpu-svv-svg').children.some(c => c.tagName === 'RECT' && c.getAttribute('stroke') === '#647c78'));
+    // Murray row renders explicit tolerance label
+    const tableText = map.get('gpu-svv-table').children.map(tr => tr.children.map(c => c.textContent).join(' ')).join('\n');
+    assert.match(tableText, /10\.02 dyn\/cm² \(≈ cap, ≤0\.05 tol\)/);
+    assert.match(map.get('gpu-svv-note').textContent, /0\.07405 mm³/);
+    assert.match(map.get('gpu-svv-note').textContent, /3\.676 dyn\/cm²/);
+    assert.deepEqual(ui.diagnostics(), {
+      loaded: true,
+      coreStatus: 'ready',
+      externalLoaded: true,
+      externalStatus: 'ready',
+      externalCaseCount: 2,
+      overlayActive: false,
+    });
+
+    // Toggling outerBc ONLY must NOT rebuild SVG or table
+    const svgRefBefore = map.get('gpu-svv-svg').children[0];
+    const tableRowBefore = map.get('gpu-svv-table').children[0];
+    map.get('gpu-svv-outer-bc').value = 'sealed';
+    map.get('gpu-svv-outer-bc').dispatch('change');
+    assert.strictEqual(map.get('gpu-svv-svg').children[0], svgRefBefore, 'outerBc toggle should not rebuild SVG');
+    assert.strictEqual(map.get('gpu-svv-table').children[0], tableRowBefore, 'outerBc toggle should not rebuild table');
+    assert.match(map.get('gpu-svv-slice-caption').textContent, /sealed/);
+
+    // Switch to 14-terminal forest rebuilds SVG & note
+    map.get('gpu-svv-case').value = 'svv-forest-14-terminals';
+    map.get('gpu-svv-case').dispatch('change');
+    assert.match(map.get('gpu-svv-note').textContent, /0\.12394 mm³/);
+    assert.match(map.get('gpu-svv-note').textContent, /4\.608 dyn\/cm²/);
+    assert.ok(map.get('gpu-svv-svg').children.length > 320);
+
+    ui.dispose();
+    assert.equal(map.get('gpu-svv-case').listenerCount('change'), 0);
+    assert.equal(map.get('gpu-svv-outer-bc').listenerCount('change'), 0);
+  } finally {
+    globalThis.document = prevDoc;
+  }
+});
+
+test('createGpuStudiesUI handles non-percolating raw geometry, null 128^3 scores, rejecting externalLoader, primary loader failure, and zero unmocked live fetches when custom loader is supplied', async () => {
+  const prevDoc = globalThis.document;
+  const prevFetch = globalThis.fetch;
+  globalThis.document = makeFakeDocument();
+  let unexpectedFetchCalls = 0;
+  globalThis.fetch = async () => { unexpectedFetchCalls++; throw new Error('unexpected live fetch'); };
+  try {
+    const coreLoader = () => loadGpuStudies({
+      fetcher: async url => {
+        const rel = url.slice(url.indexOf('assets/gpu-studies/'));
+        return { ok: true, status: 200, json: async () => loadLocalJson(rel) };
+      },
+    });
+
+    // 1. Custom loader with no externalLoader MUST NOT fire globalThis.fetch and marks svv disabled cleanly
+    const ids = ['gpu-studies-status', 'gpu-svv-status', 'gpu-svv-case', 'gpu-svv-outer-bc', 'gpu-svv-visuals', 'gpu-svv-table-wrap', 'gpu-svv-svg', 'gpu-svv-canvas', 'gpu-svv-slice-caption', 'gpu-svv-table', 'gpu-svv-note'];
+    const map1 = new Map(ids.map(id => [id, makeNode()]));
+    const ui1 = createGpuStudiesUI({ elements: id => map1.get(id) ?? null, loader: coreLoader });
+    await ui1.ready;
+    assert.equal(unexpectedFetchCalls, 0);
+    assert.equal(map1.get('gpu-svv-case').disabled, true);
+    assert.equal(map1.get('gpu-svv-visuals').hidden, true);
+    assert.equal(map1.get('gpu-svv-table-wrap').hidden, true);
+    assert.equal(ui1.diagnostics().externalStatus, 'disabled');
+    ui1.dispose();
+
+    // 2. Rejecting externalLoader does not block onLoaded(data) and disables/hides svv card cleanly
+    const map2 = new Map(ids.map(id => [id, makeNode()]));
+    let onLoadedFired = false;
+    let releaseExt;
+    const extDeferred = new Promise((_res, rej) => { releaseExt = rej; });
+    const ui2 = createGpuStudiesUI({
+      elements: id => map2.get(id) ?? null,
+      loader: coreLoader,
+      externalLoader: () => extDeferred,
+      onLoaded: () => { onLoadedFired = true; },
+    });
+    for (let i = 0; i < 50 && !onLoadedFired; i++) await new Promise(r => setTimeout(r, 2));
+    assert.equal(onLoadedFired, true, 'onLoaded must fire without waiting for externalLoader');
+    releaseExt(new Error('network blocked'));
+    await ui2.ready;
+    assert.match(map2.get('gpu-svv-status').textContent, /unavailable \(network blocked\)/);
+    assert.equal(map2.get('gpu-svv-case').disabled, true);
+    assert.equal(map2.get('gpu-svv-visuals').hidden, true);
+    assert.equal(ui2.diagnostics().externalStatus, 'unavailable');
+    ui2.dispose();
+
+    // 3. Primary loader failure also updates #gpu-svv-status (never stuck on "Loading...")
+    const map3 = new Map(ids.map(id => [id, makeNode()]));
+    const ui3 = createGpuStudiesUI({
+      elements: id => map3.get(id) ?? null,
+      loader: async () => { throw new Error('core offline'); },
+      externalLoader: async () => loadLocalJson('assets/gpu-studies/svvascularize-benchmark.json'),
+    });
+    await ui3.ready;
+    assert.match(map3.get('gpu-svv-status').textContent, /unavailable because core Track 3\.2 fixtures failed/);
+    assert.equal(map3.get('gpu-svv-visuals').hidden, true);
+    ui3.dispose();
+
+    // 4. Non-percolating raw geometry + advectivePdeScore128: null render cleanly without crashing
+    const map4 = new Map(ids.map(id => [id, makeNode()]));
+    const extFixture = loadLocalJson('assets/gpu-studies/svvascularize-benchmark.json');
+    extFixture.cases[0].rawGeometry.kirchhoffAt250UlMin = { graphPercolates: false, nodeCount: 178, edgeCount: 184 };
+    extFixture.cases[0].advectivePdeScore128 = null;
+    extFixture.cases[0].gridUncertaintyPp = null;
+    // Asymmetric 17x17 slice: row j=16 (top +y) = 1.0, row j=0 (bottom -y) = 0.0, lumen mask at (i=0, j=16)
+    const asymSlice = new Uint8Array(289);
+    for (let i = 0; i < 17; i++) asymSlice[16 * 17 + i] = 255;
+    extFixture.cases[0].advectivePdeScore64.bathedSliceB64 = Buffer.from(asymSlice).toString('base64');
+    const asymMask = Array(289).fill('0');
+    asymMask[16 * 17 + 0] = '1';
+    extFixture.cases[0].advectivePdeScore64.channelMaskBits17 = asymMask.join('');
+    const ui4 = createGpuStudiesUI({
+      elements: id => map4.get(id) ?? null,
+      loader: coreLoader,
+      externalLoader: async () => extFixture,
+    });
+    await ui4.ready;
+    assert.match(map4.get('gpu-svv-note').textContent, /non-percolating \(178N \/ 184E\)/);
+    const rows4 = map4.get('gpu-svv-table').children.map(tr => tr.children.map(c => c.textContent).join(' | ')).join('\n');
+    assert.match(rows4, /svv-forest-8-terminals.*— \(64³ only\)/);
+
+    // Verify Y-axis flip: j=16 (high +y) renders at canvas y=0 (top), j=0 (low -y) at canvas bottom
+    const canvasCtx = map4.get('gpu-svv-canvas').ctx;
+    const topCell = canvasCtx.fillRectCalls.find(c => c[0] === 0 && c[1] === 0 && c[2] === 12);
+    const botCell = canvasCtx.fillRectCalls.find(c => c[0] === 0 && c[1] === 16 * 12 && c[2] === 12);
+    assert.ok(topCell && botCell && topCell[4] !== botCell[4], 'j=16 must map to top canvas row y=0 with high-O2 color distinct from bottom row');
+    assert.ok(canvasCtx.strokeSegments.some(s => s[0] === 0 && s[1] === 0 && s[2] === 12 && s[3] === 0), 'flipped lumen mask at (i=0,j=16) must outline top-left cell y=0');
+    assert.ok(!canvasCtx.strokeSegments.some(s => s[1] >= 16 * 12), 'flipped lumen mask must not outline bottom row y=192');
+
+    // Verify inlet/outlet SVG <circle> markers match extreme arterial/venous endpoints of previewSegmentsMm
+    const circles = map4.get('gpu-svv-svg').children.filter(c => c.tagName === 'CIRCLE');
+    assert.equal(circles.length, 2);
+    const inletCy = Number(circles[0].getAttribute('cy'));
+    const outletCy = Number(circles[1].getAttribute('cy'));
+    assert.ok(Number.isFinite(inletCy) && Number.isFinite(outletCy) && inletCy < outletCy, 'arterial inlet (+y) must sit above venous outlet (-y)');
+    ui4.dispose();
+
+    // 5. Schema-invalid externalLoader payload is rejected cleanly without crashing
+    const map5 = new Map(ids.map(id => [id, makeNode()]));
+    const ui5 = createGpuStudiesUI({
+      elements: id => map5.get(id) ?? null,
+      loader: coreLoader,
+      externalLoader: async () => ({ schema: 'bogus/0', cases: [] }),
+    });
+    await ui5.ready;
+    assert.equal(ui5.diagnostics().externalStatus, 'unavailable');
+    assert.match(map5.get('gpu-svv-status').textContent, /benchmark rejected/);
+    assert.equal(map5.get('gpu-svv-case').disabled, true);
+    assert.equal(map5.get('gpu-svv-visuals').hidden, true);
+    ui5.dispose();
+
+    // 6. dispose() while loaders are in flight aborts AbortSignal and suppresses late onLoaded
+    const map6 = new Map(ids.map(id => [id, makeNode()]));
+    let coreSignal = null;
+    let extSignal = null;
+    let resolveCore;
+    let lateOnLoaded = false;
+    const ui6 = createGpuStudiesUI({
+      elements: id => map6.get(id) ?? null,
+      loader: ({ signal }) => { coreSignal = signal; return new Promise(r => { resolveCore = r; }); },
+      externalLoader: ({ signal }) => { extSignal = signal; return new Promise(() => {}); },
+      onLoaded: () => { lateOnLoaded = true; },
+    });
+    await new Promise(r => setTimeout(r, 5));
+    ui6.dispose();
+    assert.equal(coreSignal?.aborted, true);
+    assert.equal(extSignal?.aborted, true);
+    resolveCore(await coreLoader());
+    await new Promise(r => setTimeout(r, 5));
+    assert.equal(lateOnLoaded, false);
+  } finally {
+    globalThis.document = prevDoc;
+    globalThis.fetch = prevFetch;
   }
 });

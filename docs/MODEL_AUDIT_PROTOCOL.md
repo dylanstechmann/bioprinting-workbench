@@ -40,22 +40,30 @@ Do not edit files during the audit unless I ask you to fix findings.
 automatically even before a second model looks at the branch:
 
 1. **Monotonic content floors** (may grow, may never silently drop):
-   - Evidence ledger: `>= 94` claims, `>= 62` sources, `>= 59` unique DOIs across all 9 catalogs.
+   - Evidence ledger: `>= 106` claims, `>= 68` sources, `>= 65` unique DOIs across all 10 catalogs.
    - Research & speculative modules: `>= 13` Research Program nodes, `>= 9` Tissue Atlas targets
      (including all 9 named IDs from `lung-alveoli` through `elite-muscle-architecture`), `>= 2`
      Ideas Desk assessments (`genome-backup-restore`, `myonuclear-memory`), `>= 3` published-method
      reference recipes with `>= 43` locator-backed parameters, `>= 6` applications ledger + `>= 5`
      breast soft-tissue approaches, `>= 6` longevity barriers, `>= 22` hardware cost parts, `>= 9`
      scaffold methods, and `>= 5` synthetic scenario presets.
-   - Offline GPU studies: `>= 8` coupled `128³` PDE cases, `>= 257` box convergence grid, `>= 6`
-     vascular topology presets, `>= 1,512,000` Monte Carlo draws, `>= 1,000` surrogate solves.
-2. **Protected module byte floors**: verifies all 15 sensitive, speculative, and core evaluator
-   modules (`src/acceleration-theory.js`, `src/longevity-theory.js`, `src/applications.js`,
-   `src/research-program.js`, `src/tissue-atlas.js`, `src/genome-restore.js`,
-   `src/method-recipes.js`, `src/hardware-costs.js`, `src/nozzle-shear.js`,
-   `src/vascular-supply.js`, `src/scaffold-methods.js`, `src/oxygen3d.js`, `src/flow.js`,
-   `src/cell-division.js`, `src/scenario.js`) exist and have not been gutted into stubs.
-3. **Visible UI mount guard**: confirms all 14 major interactive & sensitive research panel IDs
+   - Offline GPU studies & v0.29 experiment benchmarks: `>= 8` coupled `128³` PDE cases, `>= 257`
+     box convergence grid, `>= 6` vascular topology presets, `>= 1,512,000` Monte Carlo draws,
+     `>= 1,000` surrogate solves, `>= 2` outside-tool `svVascularize` benchmark cases
+     (`externalSvvCases`), and `>= 16` primary pre-registered experiment benchmark checks
+     (`experimentBenchmarkChecks`).
+2. **Protected module byte floors**: verifies all 23 sensitive, speculative, core evaluator, and
+   v0.29 transport/benchmark modules (`src/acceleration-theory.js`, `src/longevity-theory.js`,
+   `src/applications.js`, `src/research-program.js`, `src/tissue-atlas.js`,
+   `src/genome-restore.js`, `src/method-recipes.js`, `src/hardware-costs.js`,
+   `src/nozzle-shear.js`, `src/vascular-supply.js`, `src/scaffold-methods.js`,
+   `src/oxygen3d.js`, `src/flow.js`, `src/cell-division.js`, `src/scenario.js`,
+   `src/transient-oxygen.js`, `src/oxygen-axisymmetric2d.js`, `src/transient-oxygen3d.js`,
+   `src/experiment-benchmarks.js`, `src/experiment-evidence.js`,
+   `src/external-vascular-benchmark.js`, `src/unit-bridge.js`, `src/printing-workflows.js`) exist
+   and have not been gutted into stubs.
+3. **Visible UI mount guard**: confirms all 17 major interactive & sensitive research panel IDs
+   (including `transient-oxygen-section`, `experiment-benchmarks-section`, and `gpu-svv-card`)
    remain present and unhidden in `index.html`.
 4. **Anti-sabotage guard**:
    - `scripts/scan-claims.mjs` `ALLOWLIST` must remain `[]` (zero blanket bypasses).
