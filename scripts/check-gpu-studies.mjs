@@ -29,11 +29,23 @@ import { solveOxygen3D } from '../src/oxygen3d.js';
 import { evaluateNozzleShear } from '../src/nozzle-shear.js';
 import { evaluateVascularSupply } from '../src/vascular-supply.js';
 import { evaluateRelativeDivision } from '../src/cell-division.js';
+import {
+  EXTERNAL_VASCULAR_MAX_BYTES,
+  parseExternalVascularBenchmark,
+  buildExternalComparisonRows,
+} from '../src/external-vascular-benchmark.js';
 import { solveSmallPerfusedJS } from './verify-perfused-small.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 
 export const GPU_STUDY_SPECS = GPU_STUDY_ARTIFACT_SPECS;
+
+export const EXTERNAL_SVV_SPEC = Object.freeze({
+  file: 'assets/gpu-studies/svvascularize-benchmark.json',
+  bytes: 32802,
+  maxBytes: EXTERNAL_VASCULAR_MAX_BYTES,
+  sha256: 'b790b7a9bb974c92f1ed50eb03fa6f67e683d6f44d33daac79cb512ea90a7155',
+});
 
 function sha256Hex(buffer) {
   return createHash('sha256').update(buffer).digest('hex');
@@ -240,6 +252,30 @@ export function checkGpuStudies(directory = root) {
       if (cmp.maxAbsDiff > Math.max(bound, 0.015)) {
         throw new Error(`Surrogate vs n=33 PCG maxAbsDiff ${cmp.maxAbsDiff.toFixed(5)} exceeded threshold for ${boundaryMode}`);
       }
+    }
+  });
+
+  runCheck('external-svvascularize-benchmark', () => {
+    const abs = resolve(directory, EXTERNAL_SVV_SPEC.file);
+    if (!existsSync(abs)) throw new Error(`Missing external benchmark artifact: ${EXTERNAL_SVV_SPEC.file}`);
+    const buf = readFileSync(abs);
+    if (buf.length !== EXTERNAL_SVV_SPEC.bytes) {
+      throw new Error(`${EXTERNAL_SVV_SPEC.file} byte length mismatch (${buf.length} != ${EXTERNAL_SVV_SPEC.bytes})`);
+    }
+    if (buf.length > EXTERNAL_SVV_SPEC.maxBytes) {
+      throw new Error(`${EXTERNAL_SVV_SPEC.file} exceeds cap (${buf.length} > ${EXTERNAL_SVV_SPEC.maxBytes})`);
+    }
+    const digest = sha256Hex(buf);
+    if (digest !== EXTERNAL_SVV_SPEC.sha256) {
+      throw new Error(`${EXTERNAL_SVV_SPEC.file} SHA-256 mismatch (${digest} != ${EXTERNAL_SVV_SPEC.sha256})`);
+    }
+    const ext = parseExternalVascularBenchmark(buf.toString('utf8'));
+    const topos = vascularTopologies ?? validateVascularTopologies(
+      JSON.parse(readFileSync(resolve(directory, 'assets/gpu-studies/vascular-topologies.json'), 'utf8')),
+    );
+    const comparison = buildExternalComparisonRows(ext, topos);
+    if (comparison.rows.length !== 6) {
+      throw new Error(`Expected 6 external comparison rows (4 Track 3.2 + 2 svVascularize), got ${comparison.rows.length}`);
     }
   });
 

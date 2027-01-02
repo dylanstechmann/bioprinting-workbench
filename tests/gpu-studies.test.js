@@ -19,10 +19,10 @@ import { solveSmallPerfusedJS } from '../scripts/verify-perfused-small.mjs';
 
 const loadLocalJson = rel => JSON.parse(readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8'));
 
-test('checkGpuStudies passes all 6 manifest, SHA-256, byte-cap, live small-perfused re-solve, parity, conservation, and surrogate checks', () => {
+test('checkGpuStudies passes all 7 manifest, SHA-256, byte-cap, live small-perfused re-solve, parity, conservation, surrogate, and external svVascularize checks', () => {
   const report = checkGpuStudies(new URL('../', import.meta.url).pathname);
   assert.equal(report.ok, true, JSON.stringify(report.failures, null, 2));
-  assert.equal(report.checksRun, 6);
+  assert.equal(report.checksRun, 7);
   assert.ok(report.totalBytes > 0 && report.totalBytes <= 262144);
 });
 

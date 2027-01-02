@@ -1,3 +1,46 @@
+# Agent-run verification — Wave 9 (`v0.29.0-dev`, Compare with Real Experiments), January 2, 2027
+
+AI-assisted software and offline GPU numerical verification on a personal hobby/learning project (branch `wave/v0.29-experiment-comparisons-2026-12-30`, `v0.29.0-dev`). These are agent-run software checks, idealized transport benchmarks, and offline Colab numerical checks only; they do not establish wet-lab calibration, biological validation, viability, printability, safety, independent scientific review, owner visual acceptance, or publication approval.
+
+## Offline Colab External Benchmark Receipt (`SimVascular/svVascularize`, `svv 0.0.58`)
+
+- **Fixture:** `assets/gpu-studies/svvascularize-benchmark.json` (`32,802` bytes `<= 49,152`-byte cap; SHA-256 `b790b7a9bb974c92f1ed50eb03fa6f67e683d6f44d33daac79cb512ea90a7155`, pinned as Check #7 in `scripts/check-gpu-studies.mjs`).
+- **Compute receipt:** Dedicated Colab Tesla T4 (`CUDA 13.0`, `PyTorch 2.14.1+cu130`, `svv 0.0.58`); **`1.14 CU`** spent (`4,169.78 → 4,168.64 CU`; session `bioprint-v029` stopped cleanly after download).
+- **Results:** `svv-forest-8-terminals` (`178N/184E`, `rawVol 0.07405 → fairVol 3.2000 mm³`, `fairShear 3.676 dyn/cm² ≤ 10`, `ΔP 15.85 Pa`, `64³` `1.03% / 67.06%`, `128³` `1.09% / 67.38%`, `±0.06 / ±0.32 pp`) and `svv-forest-14-terminals` (`310N/322E`, `rawVol 0.12394 → fairVol 3.2000 mm³`, `fairShear 4.608 dyn/cm² ≤ 10`, `ΔP 22.60 Pa`, `64³` `2.45% / 53.38%`, `128³` `2.62% / 55.11%`, `±0.17 / ±1.74 pp`).
+
+## Observed automated Node & Python gates (`v0.29.0-dev`)
+
+| Check | Observed result |
+|---|---|
+| `npm test` | 564 tests: 563 pass, 0 fail, 1 skipped (`lab-fabrication` sibling repo absent) |
+| `npm run check` | 272 project modules syntax checked |
+| `npm run gpu-studies:check` | 7/7 PASS (4 manifest artifacts `196,953 / 262,144` B + Check #7 `svvascularize-benchmark.json` `32,802` B SHA-256 & 6-row Track 3.2 comparison) |
+| `npm run citations:check` | 22/22 invariants PASS across 10 catalogs (68 sources, 106 claims, 65 unique DOIs) |
+| `npm run provenance:check` | PASS (`assets/model-provenance.json` byte-identical — zero edits to the 26 provenance-closure files or 12 `settlement-006` pinned files) |
+| `npm run readiness:check` | PASS (R0 ceiling verified for 5 GLB assets) |
+| `npm run scope:check -- --since origin/main` | PASS (all 19 monotonic content floors, 15 module byte floors, 16 UI panel mounts incl. `transient-oxygen-section` and `experiment-benchmarks-section`, empty `ALLOWLIST`, exact `2` allowed sibling skips, `0` deletions, `0` advisory flags) |
+| `PYTHON=/home/vscode/.local/bin/python3.12 npm run verify:exchange-parity` | 22/22 PASS against `regen-workbench` (note: system Python `3.14.4` accepts ISO-8601 `T24:00:00Z` in `datetime.fromisoformat`, causing `timestamp-next-midnight` to fail on Python 3.14 until `regen-workbench` rejects hour `24` explicitly) |
+| `node scripts/scan-claims.mjs` | 0 unreviewed findings, 0 reviewed across 170 files |
+| `node scripts/check-authoring-isolation.mjs` | 43/43 invariants PASS |
+| `npm run audit:settlement-intake` | PASS (`status: verified`) |
+| `npm run verify:release` | 33/33 local checks PASS, 6 explicit `NOT-RUN` gates, 191 allowlisted candidate files |
+| `python3 -B -m py_compile tests/blender_authoring_check.py assets/author_*.py assets/authoring_common.py scripts/colab/*.py` | PASS |
+| `git diff --check` | PASS (0 whitespace diagnostics) |
+
+## Observed live headless Chromium checks (`v0.29.0-dev`)
+
+Executed offline against a loopback static server (`127.0.0.1`) using cached `playwright-core` and Chromium `155.0.8059.12` (`DISPLAY=` unset for ANGLE/SwiftShader WebGL2) with zero external requests:
+
+| Browser harness / matrix | Viewports & graphics modes | Observed result |
+|---|---|---|
+| `node scripts/browser-smoke-measurement.cjs` | WebGL active & `--disable-webgl` | 6/6 PASS (measurement fit, fresh-page exchange, and `#gpu-studies-section` smoke in both modes) |
+| `npm run verify:browser-exchange` | 1280×720, ANGLE/SwiftShader & `--disable-webgl` | PASS (0 page errors, 0 external requests; `--disable-webgl` presentation properly `blocked`) |
+| Interactive `v0.29.0-dev` desktop & mobile audit (adversarial browser check) | 1440×900 & 390×844, ANGLE/SwiftShader | PASS (`0px` horizontal overflow across Studio, Models, Research, Evidence on both viewports; `0` clipped or overlapping SVG `<text>` nodes and `>= 12px` margins across all 4 new v0.29 SVGs on all 3 transient geometries & time extremes; Studio Stage 2 & Stage 3 3D WebGL screenshots visually verified in both `scaffold-first` and `cell-laden` modes with glass closed and cutaway open — opaque cell material renders visibly along deposited filaments through transmissive glass with `0` floating cells at `filaments = 0`, exact `/13` scenario invariance; exact `1.59` apply-q on Carroll chondrocytes; blank/negative input fallbacks; lazy Studio load deferring benchmarks until first Models visit; `n=1` and negative-`q` 1D/3D calibration edge paths; transient 1D & coarse `n=9` 3D worker `≤ 1e-6 PASS`; pre-registered 11-hit/5-miss benchmarks + Carroll `<details>` open/close; 5th `#gpu-svv-card` 6-row table & case/BC toggles; `0` page/network errors) |
+
+## Standing not-run gates
+
+Live Blender 5.1.2 execution, Firefox/WebKit/Safari and real-GPU physical-device checks, assistive-technology screen-reader traversal, independent citation/scientific review, external claims review, live-provider credentials demo, owner visual/scientific acceptance, independent model-flip scope audit, and `v0.29.0-dev` deployment remain **not-run**.
+
 # Agent-run verification — Wave 8 (`v0.28.0-dev`, Advective Perfusion GPU Studies "Make Flow Matter" & Label Hygiene), December 29, 2026
 
 AI-assisted software and offline GPU numerical verification on a personal hobby/learning project (Step 1 branch `wave/v0.28-label-hygiene-2026-12-29` at `0c50fe8`, PR #8; Step 2–9 branch `wave/v0.28-make-flow-matter-2026-12-29`, PR #9, `v0.28.0-dev`). These are agent-run offline Colab GPU numerical checks and local/CI software checks only; they do not establish wet-lab calibration, biological, clinical, printability, safety, independent scientific review, owner visual acceptance, or publication approval.

@@ -13,6 +13,7 @@ import { createMagnifiedViewport } from './magnified-viewport.js';
 import { createScientificViews } from './scientific-views.js';
 import { createScientificOverlays } from './scientific-overlays.js';
 import { disposeObjectResources } from './scene-resources.js';
+import { sceneCellLayoutForWorkflow } from './printing-workflows.js';
 
 export function createLab(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
@@ -203,7 +204,9 @@ export function createLab(canvas) {
   construct.add(fibers, cells, vessels);
   const tissueMaterial = mat('#c28ca4', 0, .5, .43);
   const matrix = box([2.5, .65, 2.5], [0, .48, 0], tissueMaterial, construct);
-  const cellMaterial = physical('#a86497', { roughness: .36, opacity: .72, clearcoat: .25 }), nucleusMaterial = mat('#583c70');
+  // Opaque glossy cell material so cells render in Three.js's opaque pass and remain
+  // clearly visible through transmissive bioprinter enclosure glass (Stage 2 cell-laden & Stage 3).
+  const cellMaterial = physical('#b05e9c', { roughness: .32, clearcoat: .35, clearcoatRoughness: .22 }), nucleusMaterial = mat('#583c70');
   const cellGeometry = new THREE.SphereGeometry(.06, 12, 8), nucleusGeometry = new THREE.SphereGeometry(.024, 8, 6);
   const cellInstances = new THREE.InstancedMesh(cellGeometry, cellMaterial, 360), nucleusInstances = new THREE.InstancedMesh(nucleusGeometry, nucleusMaterial, 360);
   cellInstances.instanceMatrix.setUsage(THREE.DynamicDrawUsage); nucleusInstances.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -233,7 +236,7 @@ export function createLab(canvas) {
   box([4.4, .09, 3.7], [0, 0, 0], mat('#deb0a0'), recipient);
   label('HYPOTHETICAL RECIPIENT INTERFACE', [0, .15, 2.3], 3.8, recipient, '#92544f');
   const fiberMaterial = mat('#e8c2a0', .05, .5);
-  let lineData = [], lastKey = '', currentStage = 0, currentView = 'lab', lastAspect = 0;
+  let lineData = [], lastKey = '', currentStage = 0, currentView = 'lab', lastAspect = 0, currentWorkflow = 'scaffold-first';
   const previousConstructPosition = new THREE.Vector3(), cameraShift = new THREE.Vector3();
   function disposeChildren(group) { while (group.children.length) { const c = group.children[0]; c.geometry?.dispose(); group.remove(c); } }
   function rebuild(p) {
@@ -274,7 +277,8 @@ export function createLab(canvas) {
     controls.update();
   }
   let motionMode = 'system', frozenClock = null;
-  function update(s, p, reveal, clock) {
+  function update(s, p, reveal, clock, workflowId = 'scaffold-first') {
+    currentWorkflow = workflowId;
     if (motionMode === 'reduced') {
       // Reduced motion freezes animated presentation at one clock instant without touching
       // scenario time or any control value.
@@ -306,17 +310,59 @@ export function createLab(canvas) {
       camera.position.add(cameraShift); controls.target.add(cameraShift); previousConstructPosition.copy(construct.position);
     }
     recipient.visible = s.stage === 4; printer.visible = s.stage !== 4;
-    cells.visible = s.stage >= 2;
-    const cellCount = Math.floor(360 * s.occupancy);
+    const cellLayout = sceneCellLayoutForWorkflow(workflowId, s, p);
+    cells.visible = cellLayout.visible;
+    const cellCount = Math.min(360, cellLayout.count);
     cellInstances.count = cellCount; nucleusInstances.count = cellCount;
-    if (cells.visible) {
-      for (let i = 0; i < cellCount; i++) {
-        const [x, y, z] = positions[i], snapped = Math.round(z / p.spacing) * p.spacing;
-        instanceTransform.position.set(x, .15 + Math.min(p.layers - 1, Math.floor(y / .11)) * .11 + .04, z + (snapped - z) * Math.min(1, s.occupancy));
-        instanceTransform.scale.set(1, 1, 1); instanceTransform.updateMatrix();
-        cellInstances.setMatrixAt(i, instanceTransform.matrix); nucleusInstances.setMatrixAt(i, instanceTransform.matrix);
+    if (cells.visible && cellCount > 0) {
+      if (cellLayout.embedAlongFilaments) {
+        if (visibleCount === 0) {
+          cells.visible = false;
+          cellInstances.count = 0;
+          nucleusInstances.count = 0;
+        } else {
+          for (let i = 0; i < cellCount; i++) {
+            const segIdx = Math.min(visibleCount - 1, Math.floor((i / cellCount) * visibleCount));
+            const seg = lineData[segIdx];
+            const frac = (i * 0.61803398875) % 1;
+            const jitter = ((i % 5) - 2) * 0.006;
+            instanceTransform.position.set(
+              seg.a[0] + (seg.b[0] - seg.a[0]) * frac,
+              seg.a[1] + (seg.b[1] - seg.a[1]) * frac + jitter,
+              seg.a[2] + (seg.b[2] - seg.a[2]) * frac,
+            );
+            instanceTransform.scale.set(1, 1, 1); instanceTransform.updateMatrix();
+            cellInstances.setMatrixAt(i, instanceTransform.matrix); nucleusInstances.setMatrixAt(i, instanceTransform.matrix);
+          }
+          cellInstances.instanceMatrix.needsUpdate = true; nucleusInstances.instanceMatrix.needsUpdate = true;
+        }
+      } else if (cellLayout.placementMode === 'surface-and-outer-layers') {
+        const surfaceBias = 1 - Math.min(1, s.occupancy);
+        const topY = .15 + (p.layers - 1) * .11 + .05;
+        for (let i = 0; i < cellCount; i++) {
+          const [x, y, z] = positions[i], snapped = Math.round(z / p.spacing) * p.spacing;
+          const innerY = .15 + Math.min(p.layers - 1, Math.floor(y / .11)) * .11 + .04;
+          const rMax = Math.max(Math.abs(x), Math.abs(z), 0.05);
+          const edgeScale = 1 + surfaceBias * (1.18 / rMax - 1) * 0.65;
+          const pz = z + (snapped - z) * Math.min(1, s.occupancy);
+          instanceTransform.position.set(
+            Math.max(-1.22, Math.min(1.22, x * edgeScale)),
+            innerY + (topY - innerY) * surfaceBias * 0.7,
+            Math.max(-1.22, Math.min(1.22, pz * edgeScale)),
+          );
+          instanceTransform.scale.set(1, 1, 1); instanceTransform.updateMatrix();
+          cellInstances.setMatrixAt(i, instanceTransform.matrix); nucleusInstances.setMatrixAt(i, instanceTransform.matrix);
+        }
+        cellInstances.instanceMatrix.needsUpdate = true; nucleusInstances.instanceMatrix.needsUpdate = true;
+      } else {
+        for (let i = 0; i < cellCount; i++) {
+          const [x, y, z] = positions[i], snapped = Math.round(z / p.spacing) * p.spacing;
+          instanceTransform.position.set(x, .15 + Math.min(p.layers - 1, Math.floor(y / .11)) * .11 + .04, z + (snapped - z) * Math.min(1, s.occupancy));
+          instanceTransform.scale.set(1, 1, 1); instanceTransform.updateMatrix();
+          cellInstances.setMatrixAt(i, instanceTransform.matrix); nucleusInstances.setMatrixAt(i, instanceTransform.matrix);
+        }
+        cellInstances.instanceMatrix.needsUpdate = true; nucleusInstances.instanceMatrix.needsUpdate = true;
       }
-      cellInstances.instanceMatrix.needsUpdate = true; nucleusInstances.instanceMatrix.needsUpdate = true;
     }
     dishCells.count = Math.floor(140 * s.expansion * p.population);
     for (let i = 0; i < dishCells.count; i++) {
@@ -324,7 +370,7 @@ export function createLab(canvas) {
       dishCells.setMatrixAt(i, instanceTransform.matrix);
     }
     dishCells.instanceMatrix.needsUpdate = true;
-    matrix.visible = s.stage >= 2 && !reveal; matrix.scale.y = Math.max(.02, s.occupancy);
+    matrix.visible = cellLayout.showMatrix && !reveal; matrix.scale.y = cellLayout.matrixScaleY;
     vessels.visible = s.stage >= 3 && p.channels;
     let tracerCount = 0;
     for (const t of tracers) {
@@ -445,5 +491,5 @@ export function createLab(canvas) {
     }
   }
   view('lab');
-  return { update, draw, view, setQuality, presentation: { setScale: setPresentationScale, setConstructBuild: (params, visibleLayers) => { presentation.setConstructBuild(params, visibleLayers); const activePlane = presentation.diagnostics().cutPlane; if (activePlane) applyCutPlane(activePlane); }, setOverlay: (id, data, { applyClip = true } = {}) => { presentationOverlays.setOverlay(id, data); if (applyClip) { const activePlane = presentation.diagnostics().cutPlane; if (activePlane) applyCutPlane(activePlane); } }, clearOverlays: () => presentationOverlays.clear(), legend: () => presentationOverlays.getLegend(), scale: () => presentationScale, setRepresentation: rep => presentation.setRepresentation(rep), setCutPlane: applyCutPlane, setMotion: mode => { presentation.setMotion(mode); motionMode = mode; }, state: () => presentation.diagnostics() }, setEnvironment: id => environment.setEnvironment(id), setMagnified: on => magnifiedViewport.setEnabled(on), setFlowResult(result) { flowResult = result; }, dispose, diagnostics: () => ({ webgl: true, disposed, renderedFrames, quality, pixelRatio: renderer.getPixelRatio(), shadowMapSize: sun.shadow.mapSize.x, reducedMotion: prefersReducedMotion, stage: currentStage, cameraMode: currentView, cameraPosition: camera.position.toArray(), cameraTarget: controls.target.toArray(), presentationScale, presentationState: presentation.diagnostics(), activeOverlays: presentationOverlays.active(), instances: { constructCells: 360, dishCells: 140, tracers: tracers.length }, filamentCount: lineData.length, geometries: renderer.info.memory.geometries, calls: frameRenderStats.totalCalls, frameRenderStats: { ...frameRenderStats }, environment: environment.diagnostics(), textures: renderer.info.memory.textures, printerAsset: ({ loading: 'procedural', loaded: 'glb-loaded', fallback: 'procedural-fallback' })[equipment.diagnostics().bioprinter.status], equipment: equipment.diagnostics(), printheadPosition: head.position.toArray(), tracerModel: flowResult ? 'network-relative-illustration' : 'scripted', magnified: magnifiedViewport.diagnostics() }) };
+  return { update, draw, view, setQuality, presentation: { setScale: setPresentationScale, setConstructBuild: (params, visibleLayers) => { presentation.setConstructBuild(params, visibleLayers); const activePlane = presentation.diagnostics().cutPlane; if (activePlane) applyCutPlane(activePlane); }, setOverlay: (id, data, { applyClip = true } = {}) => { presentationOverlays.setOverlay(id, data); if (applyClip) { const activePlane = presentation.diagnostics().cutPlane; if (activePlane) applyCutPlane(activePlane); } }, clearOverlays: () => presentationOverlays.clear(), legend: () => presentationOverlays.getLegend(), scale: () => presentationScale, setRepresentation: rep => presentation.setRepresentation(rep), setCutPlane: applyCutPlane, setMotion: mode => { presentation.setMotion(mode); motionMode = mode; }, state: () => presentation.diagnostics() }, setEnvironment: id => environment.setEnvironment(id), setMagnified: on => magnifiedViewport.setEnabled(on), setFlowResult(result) { flowResult = result; }, dispose, diagnostics: () => ({ webgl: true, disposed, renderedFrames, quality, pixelRatio: renderer.getPixelRatio(), shadowMapSize: sun.shadow.mapSize.x, reducedMotion: prefersReducedMotion, stage: currentStage, printingWorkflow: currentWorkflow, cameraMode: currentView, cameraPosition: camera.position.toArray(), cameraTarget: controls.target.toArray(), presentationScale, presentationState: presentation.diagnostics(), activeOverlays: presentationOverlays.active(), instances: { constructCells: 360, dishCells: 140, tracers: tracers.length }, filamentCount: lineData.length, geometries: renderer.info.memory.geometries, calls: frameRenderStats.totalCalls, frameRenderStats: { ...frameRenderStats }, environment: environment.diagnostics(), textures: renderer.info.memory.textures, printerAsset: ({ loading: 'procedural', loaded: 'glb-loaded', fallback: 'procedural-fallback' })[equipment.diagnostics().bioprinter.status], equipment: equipment.diagnostics(), printheadPosition: head.position.toArray(), tracerModel: flowResult ? 'network-relative-illustration' : 'scripted', magnified: magnifiedViewport.diagnostics() }) };
 }

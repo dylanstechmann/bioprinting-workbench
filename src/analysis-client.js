@@ -1,3 +1,4 @@
+const ALLOWED_KINDS = ['oxygen-solve', 'oxygen-fit', 'oxygen-convergence', 'oxygen-transient-3d'];
 export function createAnalysisClient({ workerFactory = () => new Worker(new URL('./analysis-worker.js', import.meta.url), { type: 'module' }), timeoutMs = 30000 } = {}) {
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 30000) throw new RangeError('Invalid worker timeout');
   let worker, unavailable = null, serial = 0;
@@ -7,7 +8,7 @@ export function createAnalysisClient({ workerFactory = () => new Worker(new URL(
     worker = workerFactory();
     worker.onmessage = ({ data }) => {
       if (unavailable) return;
-      if (!data || !Number.isSafeInteger(data.requestId) || !['oxygen-solve','oxygen-fit','oxygen-convergence'].includes(data.kind) || !['ok','error'].includes(data.status)) { fail(new Error('Malformed analysis worker reply')); return; }
+      if (!data || !Number.isSafeInteger(data.requestId) || !ALLOWED_KINDS.includes(data.kind) || !['ok','error'].includes(data.status)) { fail(new Error('Malformed analysis worker reply')); return; }
       const job = pending.get(data.requestId);
       if (!job || data.kind !== job.kind) return;
       pending.delete(data.requestId); clearTimeout(job.timer);
@@ -21,7 +22,7 @@ export function createAnalysisClient({ workerFactory = () => new Worker(new URL(
   }
   return {
     request(kind, payload) {
-      if (!['oxygen-solve','oxygen-fit','oxygen-convergence'].includes(kind)) return Promise.reject(new TypeError('Unsupported analysis kind'));
+      if (!ALLOWED_KINDS.includes(kind)) return Promise.reject(new TypeError('Unsupported analysis kind'));
       if (unavailable) return Promise.reject(unavailable);
       invalidate(kind);
       return new Promise((resolve, reject) => {

@@ -6,6 +6,22 @@ import { parseBoundedJson, assertAllowedKeys, validateSource, validateDataKind, 
 export const CALIBRATION_INPUT_SCHEMA = 'bioprinting-workbench/calibration-input/1';
 export const NO_CALIBRATION = Object.freeze({ status: 'no-dataset', message: 'No measurement file loaded. Nothing is calibrated.' });
 
+// Exact two-sided 95% Student-t critical values t_{0.975, dof} for dof = 1..30 (normal 1.96 above 30).
+const STUDENT_T_95 = Object.freeze([
+  null,
+  12.7062, 4.3027, 3.1824, 2.7764, 2.5706,
+  2.4469, 2.3646, 2.3060, 2.2622, 2.2281,
+  2.2010, 2.1788, 2.1604, 2.1448, 2.1314,
+  2.1199, 2.1098, 2.1009, 2.0930, 2.0860,
+  2.0796, 2.0739, 2.0687, 2.0639, 2.0595,
+  2.0555, 2.0518, 2.0484, 2.0452, 2.0423,
+]);
+
+export function studentT95(dof) {
+  if (!Number.isInteger(dof) || dof < 1) throw new RangeError('Degrees of freedom must be a positive integer');
+  return dof <= 30 ? STUDENT_T_95[dof] : 1.96;
+}
+
 export function parseCalibrationInput(text) {
   let raw;
   try { raw = parseBoundedJson(text, MEASUREMENT_BYTES); }
@@ -34,11 +50,47 @@ export function fitSlabDemand(input) {
   const qValues = input.measurements.map(m => 2 * (1 - m.center / m.boundary));
   const n = qValues.length;
   const q = qValues.reduce((a, b) => a + b, 0) / n;
-  const variance = qValues.reduce((a, v) => a + (v - q) ** 2, 0) / n;
+  const sumSq = qValues.reduce((a, v) => a + (v - q) ** 2, 0);
+  const variance = sumSq / n;
   if (!Number.isFinite(q) || !Number.isFinite(variance)) throw new RangeError('Fit arithmetic overflows');
+  const minQ = Math.min(...qValues), maxQ = Math.max(...qValues);
+  const degreesOfFreedom = n - 1;
+  const rangeHalfWidth = (maxQ - minQ) / 2;
+  let uncertainty;
+  if (degreesOfFreedom >= 1) {
+    const sampleStd = Math.sqrt(sumSq / degreesOfFreedom);
+    const standardError = sampleStd / Math.sqrt(n);
+    const halfWidth95 = studentT95(degreesOfFreedom) * standardError;
+    uncertainty = {
+      degreesOfFreedom,
+      sampleStd,
+      standardError,
+      halfWidth95,
+      ci95Low: q - halfWidth95,
+      ci95High: q + halfWidth95,
+      rangeHalfWidth,
+      estimable: true,
+      note: sampleStd === 0
+        ? 'Zero replicate spread across measurements; 95% interval collapses to 0 and does not reflect systematic or model-structure error.'
+        : 'Two-sided 95% Student-t interval from replicate scatter under steady 1D slab assumptions; omits geometry, diffusivity, and boundary model error.',
+    };
+  } else {
+    uncertainty = {
+      degreesOfFreedom: 0,
+      sampleStd: null,
+      standardError: null,
+      halfWidth95: null,
+      ci95Low: null,
+      ci95High: null,
+      rangeHalfWidth: 0,
+      estimable: false,
+      note: 'Single measurement (dof = 0); replicate uncertainty requires at least 2 measurements.',
+    };
+  }
   return {
     model: 'steady-1d-slab-constant-consumption', n, q,
-    residualStd: Math.sqrt(variance), minQ: Math.min(...qValues), maxQ: Math.max(...qValues),
+    residualStd: Math.sqrt(variance), minQ, maxQ,
+    uncertainty,
     inDomain: q >= 0 && q <= 2, sourceCitation: input.source.citation, dataKind: input.dataKind,
     assumptionNotice: 'Estimate assumes the steady 1D slab model with uniform consumption and unit boundary concentration; it is not a tissue measurement, viability or safety result.',
   };

@@ -27,12 +27,12 @@ function makeFakeDom() {
   return { doc, $ };
 }
 
-test('unified evidence ledger aggregates all 9 catalogs cleanly with valid metadata', () => {
+test('unified evidence ledger aggregates all 10 catalogs cleanly with valid metadata', () => {
   const ledger = buildEvidenceLedger();
   assert.equal(ledger.modules.length, EVIDENCE_MODULES.length);
-  assert.equal(ledger.modules.length, 9);
-  assert.ok(ledger.sources.length >= 60);
-  assert.ok(ledger.entries.length >= 90);
+  assert.equal(ledger.modules.length, 10);
+  assert.ok(ledger.sources.length >= 68);
+  assert.ok(ledger.entries.length >= 106);
   const audit = auditEvidenceLedger(ledger);
   assert.equal(audit.ok, true, JSON.stringify(audit.issues));
   assert.equal(audit.claimCount, ledger.entries.length);

@@ -8,8 +8,15 @@ import {
   evaluateTopologyPreset,
   lookupPhaseMap,
   lookupPhaseCell,
+  decodeBase64Slice17,
+  gpuStudyAssetUrl,
 } from './gpu-studies.js';
 import { compareSurrogateToPcg } from './gpu-surrogate.js';
+import {
+  parseExternalVascularBenchmark,
+  validateExternalVascularBenchmark,
+  buildExternalComparisonRows,
+} from './external-vascular-benchmark.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const REGIME_FILLS = Object.freeze([
@@ -132,9 +139,18 @@ function kvRow(k, v) {
   return tr;
 }
 
+async function loadDefaultExternalSvv() {
+  if (typeof globalThis.fetch !== 'function') throw new Error('Fetch API unavailable');
+  const resp = await globalThis.fetch(gpuStudyAssetUrl('assets/gpu-studies/svvascularize-benchmark.json'));
+  if (!resp?.ok) throw new Error(`HTTP ${resp?.status ?? 'error'} loading svvascularize-benchmark.json`);
+  if (typeof resp.text === 'function') return parseExternalVascularBenchmark(await resp.text());
+  return validateExternalVascularBenchmark(await resp.json());
+}
+
 export function createGpuStudiesUI({
   elements: $,
   loader = loadGpuStudies,
+  externalLoader = loadDefaultExternalSvv,
   getPcgSnapshot = () => ({ snapshot: null, reason: 'No solved box field yet.' }),
   getFlowDrive = () => 0.6,
   onOverlayTopologyChange = () => {},
@@ -143,6 +159,7 @@ export function createGpuStudiesUI({
   if (typeof $ !== 'function') throw new TypeError('GPU studies UI requires an elements lookup');
   let disposed = false;
   let data = null;
+  let externalData = null;
   let selectedPhaseCell = { di: 4, pi: 2 };
   let activeOverlayEdges = null;
   const listeners = [];
@@ -645,6 +662,145 @@ export function createGpuStudiesUI({
     selectedPhaseCell = { di: Math.min(4, nD - 1), pi: Math.min(2, nP - 1) };
   }
 
+  function renderSvvBenchmark() {
+    if (disposed || !data || !externalData) return;
+    const caseSel = $('gpu-svv-case');
+    if (caseSel && caseSel.children.length === 0) {
+      caseSel.replaceChildren(...externalData.cases.map(c => {
+        const opt = el('option', `${c.id} (${c.terminalsPerTree} terminal pairs, ${c.segmentCounts.totalSegments} segs)`);
+        opt.value = c.id;
+        return opt;
+      }));
+      caseSel.value = externalData.cases[0]?.id ?? '';
+    }
+    const chosen = externalData.cases.find(c => c.id === caseSel?.value) ?? externalData.cases[0];
+    if (!chosen) return;
+    const outerBc = $('gpu-svv-outer-bc')?.value === 'sealed' ? 'sealed' : 'bathed';
+    const fairSpec = externalData.fairComparisonSpec;
+
+    const svg = $('gpu-svv-svg');
+    if (svg) {
+      svg.replaceChildren();
+      const boxW = fairSpec.constructWidthMm;
+      const half = boxW * 0.5;
+      const sqSize = 148;
+      const cx0 = 240;
+      const cy0 = 108;
+      const scale = sqSize / boxW;
+      const px = xMm => cx0 + xMm * scale;
+      const py = yMm => cy0 - yMm * scale;
+
+      svg.append(svgEl('text', { x: 16, y: 23, 'font-size': 10, 'font-weight': '600', fill: '#173f46' }, `${chosen.id} · ${chosen.segmentCounts.totalSegments} segs (XY projection)`));
+      svg.append(svgEl('rect', {
+        x: (cx0 - sqSize / 2).toFixed(1),
+        y: (cy0 - sqSize / 2).toFixed(1),
+        width: sqSize,
+        height: sqSize,
+        fill: '#fbfdfc',
+        stroke: '#9ab0aa',
+        'stroke-dasharray': '4 3',
+        'stroke-width': '1',
+      }));
+
+      const kindColor = { 0: '#b84a55', 1: '#2b6b94', 2: '#267b72' };
+      const drawOrder = [2, 1, 0];
+      for (const k of drawOrder) {
+        for (const seg of chosen.previewSegmentsMm) {
+          if (seg[7] !== k) continue;
+          const [x0, y0, , x1, y1, , rMm] = seg;
+          const sw = Math.max(1.0, Math.min(4.8, rMm * 14));
+          svg.append(svgEl('line', {
+            x1: px(x0).toFixed(1),
+            y1: py(y0).toFixed(1),
+            x2: px(x1).toFixed(1),
+            y2: py(y1).toFixed(1),
+            stroke: kindColor[k],
+            'stroke-width': sw.toFixed(2),
+            'stroke-opacity': k === 2 ? '0.72' : '0.92',
+            'stroke-linecap': 'round',
+          }));
+        }
+      }
+
+      // Inlet (-half, +0.6) & Outlet (+half, -0.6) markers
+      svg.append(svgEl('circle', { cx: px(-half).toFixed(1), cy: py(0.6).toFixed(1), r: '4.5', fill: '#b84a55', stroke: '#ffffff', 'stroke-width': '1.2' }));
+      svg.append(svgEl('text', { x: (cx0 - sqSize / 2 - 8).toFixed(1), y: (py(0.6) + 3).toFixed(1), 'text-anchor': 'end', 'font-size': 9, 'font-weight': '600', fill: '#b84a55' }, 'Inlet'));
+      svg.append(svgEl('circle', { cx: px(half).toFixed(1), cy: py(-0.6).toFixed(1), r: '4.5', fill: '#2b6b94', stroke: '#ffffff', 'stroke-width': '1.2' }));
+      svg.append(svgEl('text', { x: (cx0 + sqSize / 2 + 8).toFixed(1), y: (py(-0.6) + 3).toFixed(1), 'text-anchor': 'start', 'font-size': 9, 'font-weight': '600', fill: '#2b6b94' }, 'Outlet'));
+
+      // Compact color legend safely in left margin
+      const legRows = [
+        { y: 54, color: '#b84a55', label: `Arterial (${chosen.segmentCounts.arterialSegments})` },
+        { y: 70, color: '#2b6b94', label: `Venous (${chosen.segmentCounts.venousSegments})` },
+        { y: 86, color: '#267b72', label: `Anast. (${chosen.segmentCounts.anastomosisSegments})` },
+      ];
+      for (const lr of legRows) {
+        svg.append(svgEl('line', { x1: 16, y1: lr.y - 3, x2: 30, y2: lr.y - 3, stroke: lr.color, 'stroke-width': '2.5', 'stroke-linecap': 'round' }));
+        svg.append(svgEl('text', { x: 35, y: lr.y, 'font-size': 9, fill: '#28494e' }, lr.label));
+      }
+
+      // 1 mm scale bar in bottom-left margin & box span in bottom-right margin
+      svg.append(svgEl('line', { x1: 16, y1: 186, x2: (16 + scale).toFixed(1), y2: 186, stroke: '#173f46', 'stroke-width': '2.4' }));
+      svg.append(svgEl('text', { x: 16, y: 178, 'font-size': 9, fill: '#173f46' }, '1 mm'));
+      svg.append(svgEl('text', { x: 424, y: 186, 'text-anchor': 'end', 'font-size': 9, fill: '#4e6c70' }, `${boxW.toFixed(1)} mm cube`));
+      svg.setAttribute('aria-label', `${chosen.label}: XY projection of ${chosen.segmentCounts.totalSegments} vascular segments (${chosen.segmentCounts.arterialSegments} arterial, ${chosen.segmentCounts.venousSegments} venous, ${chosen.segmentCounts.anastomosisSegments} anastomosis) inside ${boxW.toFixed(1)} mm box.`);
+    }
+
+    const s64 = chosen.advectivePdeScore64;
+    const canvas = $('gpu-svv-canvas');
+    if (canvas) {
+      const sliceValues = decodeBase64Slice17(outerBc === 'sealed' ? s64.sealedSliceB64 : s64.bathedSliceB64);
+      drawConcCanvas(canvas, sliceValues, 17, 17, {
+        maskBits: s64.channelMaskBits17,
+        widthMm: fairSpec.constructWidthMm,
+      });
+      const hypPct = (outerBc === 'sealed' ? s64.sealedHypoxicFractionBelow010 : s64.bathedHypoxicFractionBelow010) * 100;
+      canvas.setAttribute('aria-label', `${chosen.id} 64-cubed advective O2 slice (${outerBc} outer walls): ${hypPct.toFixed(2)}% tissue below 10% C0.`);
+    }
+    if ($('gpu-svv-slice-caption')) {
+      $('gpu-svv-slice-caption').textContent = `64³ advective O₂ slice (${outerBc}) · ${fairSpec.constructWidthMm.toFixed(1)} mm box · dark outlines = lumens`;
+    }
+
+    const tbody = $('gpu-svv-table');
+    if (tbody) {
+      const cmp = buildExternalComparisonRows(externalData, data.vascularTopologies);
+      tbody.replaceChildren();
+      for (const row of cmp.rows) {
+        const tr = document.createElement('tr');
+        const thNet = el('th', row.id);
+        thNet.setAttribute('scope', 'row');
+        const originLabel = row.origin === 'external-svvascularize' ? 'SimVascular / svv' : 'In-repo Track 3.2';
+        const shearTxt = row.maxWallShearDynCm2 !== null
+          ? `${row.maxWallShearDynCm2.toFixed(2)} dyn/cm² (${row.shearWithin10DynCap ? '≤ cap' : '> cap'})`
+          : 'n/a';
+        const dpTxt = row.pressureDropPa !== null ? `${row.pressureDropPa.toFixed(2)}` : 'n/a';
+        const p64Txt = row.bathedHypoxicPct64 !== null && row.sealedHypoxicPct64 !== null
+          ? `${row.bathedHypoxicPct64.toFixed(2)}% / ${row.sealedHypoxicPct64.toFixed(2)}%`
+          : 'n/a';
+        const p128Txt = row.bathedHypoxicPct128 !== null && row.sealedHypoxicPct128 !== null
+          ? `${row.bathedHypoxicPct128.toFixed(2)}% / ${row.sealedHypoxicPct128.toFixed(2)}% (±${row.gridUncertaintyBathedPp.toFixed(2)} / ±${row.gridUncertaintySealedPp.toFixed(2)} pp)`
+          : '— (64³ only)';
+        tr.append(
+          thNet,
+          el('td', originLabel),
+          el('td', `${row.nodeCount}N / ${row.edgeCount}E${row.exceedsFlowNetworkCap ? ' (>cap)' : ''}`),
+          el('td', shearTxt),
+          el('td', dpTxt),
+          el('td', p64Txt),
+          el('td', p128Txt),
+        );
+        tbody.append(tr);
+      }
+    }
+
+    const noteEl = $('gpu-svv-note');
+    if (noteEl) {
+      const raw = chosen.rawGeometry;
+      const eq = chosen.equalVolumeScaledGeometry;
+      noteEl.textContent = `Raw unmodified svVascularize radii (${chosen.id}): volume ${raw.totalVolumeMm3.toFixed(5)} mm³ (${raw.lumenVolumePercent.toFixed(3)}%), radii ${raw.radiusMinMedianMaxUm.join(' / ')} µm (min/med/max), max shear ${raw.kirchhoffAt250UlMin.maxWallShearDynCm2.toFixed(1)} dyn/cm², ΔP ${raw.kirchhoffAt250UlMin.pressureDropPa.toFixed(1)} Pa. Uniformly scaled ×${eq.radiusScaleFactor.toFixed(4)} to match Track 3.2 equal volume (${eq.totalVolumeMm3.toFixed(2)} mm³ = ${eq.lumenVolumePercent.toFixed(1)}%): radii ${eq.radiusMinMedianMaxUm.join(' / ')} µm, max shear ${eq.kirchhoffAt250UlMin.maxWallShearDynCm2.toFixed(3)} dyn/cm² (within ${fairSpec.shearCeilingDynCm2} cap), ΔP ${eq.kirchhoffAt250UlMin.pressureDropPa.toFixed(2)} Pa. Synthetic in-silico comparison only; not biological validation.`;
+    }
+  }
+
   listen($('gpu-pde-case'), 'change', renderPdeCase);
   listen($('gpu-pde-outer-bc'), 'change', renderPdeCase);
   listen($('gpu-pde-flow'), 'input', renderPdeCase);
@@ -657,11 +813,13 @@ export function createGpuStudiesUI({
   listen($('gpu-surrogate-compare'), 'change', renderSurrogateComparison);
   listen($('gpu-surrogate-km'), 'input', renderSurrogateComparison);
   listen($('gpu-surrogate-axis'), 'change', renderSurrogateComparison);
+  listen($('gpu-svv-case'), 'change', renderSvvBenchmark);
+  listen($('gpu-svv-outer-bc'), 'change', renderSvvBenchmark);
 
   setStatus('Loading provenance-hashed offline Colab GPU fixtures…');
   const ready = Promise.resolve()
     .then(() => loader())
-    .then(loaded => {
+    .then(async loaded => {
       if (disposed) return null;
       data = loaded;
       populateControls();
@@ -679,6 +837,26 @@ export function createGpuStudiesUI({
       ];
       const passedChecks = checkKeys.filter(key => data.pdeAtlas.verificationBattery?.[key]?.passed === true).length;
       setStatus(`Loaded 4 verified offline GPU fixtures (${(data.manifest.totalBytes / 1024).toFixed(1)} KiB total, ${gpuName}; ${passedChecks}/${checkKeys.length} verification checks passed; JS↔GPU parity <= ${data.pdeAtlas.jsParityCheck.maxAbsCenterDiff}). Synthetic in-silico reference studies only.`);
+
+      if (typeof externalLoader === 'function') {
+        try {
+          const ext = await externalLoader();
+          if (!disposed && ext) {
+            externalData = ext;
+            renderSvvBenchmark();
+            const svvStatus = $('gpu-svv-status');
+            if (svvStatus) {
+              svvStatus.textContent = `Loaded ${ext.tool.name} v${ext.tool.version} benchmark (${ext.cases.length} connected arterial–venous forests on ${ext.compute.gpuName}; fair 3.20 mm³ / 250 µL/min comparison against Track 3.2). Synthetic in-silico comparison only.`;
+            }
+          }
+        } catch (extErr) {
+          const svvStatus = $('gpu-svv-status');
+          if (!disposed && svvStatus) {
+            svvStatus.textContent = `Outside-tool svVascularize benchmark unavailable (${extErr.message}). The 4 main GPU studies remain active.`;
+          }
+        }
+      }
+
       onLoaded(data);
       return data;
     })
@@ -690,6 +868,7 @@ export function createGpuStudiesUI({
   return {
     ready,
     getData: () => data,
+    getExternalData: () => externalData,
     getConvergenceReference: spec => (data ? lookupConvergenceReference(data.pdeAtlas, spec) : null),
     getActiveOverlayEdges: () => activeOverlayEdges,
     refreshSurrogateComparison: () => renderSurrogateComparison(),

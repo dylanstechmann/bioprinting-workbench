@@ -321,3 +321,53 @@ test('createGpuStudiesUI handles custom fixture values, tiny Monte Carlo axes, u
     globalThis.document = prevDoc;
   }
 });
+
+test('createGpuStudiesUI renders the 5th outside-tool SimVascular/svVascularize comparison card, switches cases & outer BCs, and cleans listeners on dispose', async () => {
+  const prevDoc = globalThis.document;
+  globalThis.document = makeFakeDocument();
+  try {
+    const ids = [
+      'gpu-studies-status',
+      'gpu-svv-status', 'gpu-svv-case', 'gpu-svv-outer-bc', 'gpu-svv-svg',
+      'gpu-svv-canvas', 'gpu-svv-slice-caption', 'gpu-svv-table', 'gpu-svv-note',
+    ];
+    const map = new Map(ids.map(id => [id, makeNode()]));
+    map.get('gpu-svv-outer-bc').value = 'bathed';
+
+    const ui = createGpuStudiesUI({
+      elements: id => map.get(id) ?? null,
+      loader: () => loadGpuStudies({
+        fetcher: async url => {
+          const rel = url.slice(url.indexOf('assets/gpu-studies/'));
+          return { ok: true, status: 200, json: async () => loadLocalJson(rel) };
+        },
+      }),
+      externalLoader: async () => loadLocalJson('assets/gpu-studies/svvascularize-benchmark.json'),
+    });
+
+    await ui.ready;
+    assert.match(map.get('gpu-svv-status').textContent, /SimVascular\/svVascularize.*0\.0\.58/);
+    assert.equal(map.get('gpu-svv-case').children.length, 2);
+    assert.equal(map.get('gpu-svv-case').value, 'svv-forest-8-terminals');
+    assert.equal(map.get('gpu-svv-table').children.length, 6);
+    assert.ok(map.get('gpu-svv-svg').children.length > 180);
+    assert.match(map.get('gpu-svv-note').textContent, /0\.07405 mm³/);
+    assert.match(map.get('gpu-svv-note').textContent, /3\.676 dyn\/cm²/);
+
+    // Switch to 14-terminal forest and sealed outer walls
+    map.get('gpu-svv-case').value = 'svv-forest-14-terminals';
+    map.get('gpu-svv-case').dispatch('change');
+    map.get('gpu-svv-outer-bc').value = 'sealed';
+    map.get('gpu-svv-outer-bc').dispatch('change');
+    assert.match(map.get('gpu-svv-note').textContent, /0\.12394 mm³/);
+    assert.match(map.get('gpu-svv-note').textContent, /4\.608 dyn\/cm²/);
+    assert.match(map.get('gpu-svv-slice-caption').textContent, /sealed/);
+    assert.ok(map.get('gpu-svv-svg').children.length > 320);
+
+    ui.dispose();
+    assert.equal(map.get('gpu-svv-case').listenerCount('change'), 0);
+    assert.equal(map.get('gpu-svv-outer-bc').listenerCount('change'), 0);
+  } finally {
+    globalThis.document = prevDoc;
+  }
+});

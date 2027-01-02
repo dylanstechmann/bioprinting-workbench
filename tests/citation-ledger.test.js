@@ -14,10 +14,10 @@ test('citation-ledger consistency check passes across all authored catalogs and 
   assert.equal(report.schema, CITATION_CHECK_SCHEMA);
   assert.equal(report.ok, true, JSON.stringify(report.failures));
   assert.equal(report.failures.length, 0);
-  assert.equal(report.totals.modules, 9);
-  assert.ok(report.totals.sources >= 60);
-  assert.ok(report.totals.claims >= 90);
-  assert.ok(report.totals.checksRun >= 21);
+  assert.equal(report.totals.modules, 10);
+  assert.ok(report.totals.sources >= 68);
+  assert.ok(report.totals.claims >= 106);
+  assert.ok(report.totals.checksRun >= 22);
   assert.ok(report.checks.some(c => c.check === 'cross-ref: organ-research -> cell-evidence' && c.ok));
 });
 

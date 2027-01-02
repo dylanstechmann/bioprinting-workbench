@@ -1,9 +1,22 @@
-# Working context state (updated 2026-12-29, v0.28 "make flow matter" complete on wave branch off PR #8)
+# Working context state (updated 2027-01-02, v0.29 "Compare with Real Experiments" Batch 1 & Batch 2 complete on wave branch)
 
 Private agent working note — supersedes stale current-status claims below while retaining them as
 history. Not a release artifact (root-level file; outside the release inventory walk).
 
-## Current observed state
+## Current observed state (`v0.29.0-dev`, `wave/v0.29-experiment-comparisons-2026-12-30`)
+
+- Repository: `/workspace/bioprinting-workbench`; `main` is at `24ed66d` (PR #7 merged & allowlisted
+  GitHub Pages deployed live with `v0.27.0-dev` on 2026-12-28). Wave 9 (`v0.29.0-dev`, branch
+  `wave/v0.29-experiment-comparisons-2026-12-30` off Wave 8 `9396a9d`) implements "Compare with
+  Real Experiments" while preserving byte-identical core provenance closures (`assets/model-provenance.json`,
+  26 files), all 12 `examples/settlement-006/owner-s3-worksheet.json` pinned files, `SCENARIO_SCHEMA /13`,
+  `PROCEDURE_STEPS`, and `assets/gpu-studies/manifest.json` (`4` artifacts, `196,953 B`):
+  - **Batch 1 (pure-ESM core + evidence + live Colab `svVascularize` benchmark):** `src/unit-bridge.js`, `src/transient-oxygen.js`, `src/experiment-evidence.js`, `docs/experiment-evidence-audit.json`, `src/experiment-benchmarks.js`, `src/calibration.js` & `src/calibration3d.js` uncertainty intervals, `src/printing-workflows.js`, `src/external-vascular-benchmark.js`, `scripts/colab/run_svvascularize_benchmark.py`, and live Colab artifact `assets/gpu-studies/svvascularize-benchmark.json` (`32,802` B, SHA-256 `b790b7a9bb974c92f1ed50eb03fa6f67e683d6f44d33daac79cb512ea90a7155`, `1.14 CU` on Tesla T4, session `bioprint-v029` stopped cleanly).
+  - **Batch 2 (full UI wiring, 3D workflow separation, SHA-256 gate, version bump `0.29.0-dev`, tests & docs):** `src/v029-ui.js`, `src/analysis-client.js`, `src/analysis-worker.js`, `src/analysis-ui.js`, `src/gpu-studies-ui.js` (5th `#gpu-svv-card`), `src/scene.js` & `src/app.js` (`Scaffold-first seeding` vs. `Cell-laden bioink printing` + 1D/3D calibration CI/physical `Vmax`), `scripts/check-gpu-studies.mjs` (Check #7 `external-svvascularize-benchmark`), `scripts/check-scope-integrity.mjs` (`transient-oxygen-section`, `experiment-benchmarks-section`), `index.html`, `src/instrument.css`, `tests/v029-ui.test.js`, `tests/gpu-studies*.test.js`, `tests/external-vascular-benchmark.test.js`, `tests/analysis-worker.test.js`.
+- Observed gates (2027-01-02, `v0.29.0-dev`): `npm test` 564 total (563 pass, 0 fail, 1 skipped); `npm run check` 272 modules; `gpu-studies:check` 7/7 PASS; `citations:check` 22/22 PASS (10 catalogs, 68 sources, 106 claims, 65 unique DOIs); `provenance:check` PASS; `readiness:check` PASS; `scope:check -- --since origin/main` PASS (0 failures, 0 advisory flags); `PYTHON=/home/vscode/.local/bin/python3.12 npm run verify:exchange-parity` 22/22 PASS (note: Python 3.14.4 accepts `T24:00:00Z` in sibling `regen-workbench` `bioprint_exchange.py`); `scan-claims.mjs` 0 findings across 170 files; `check-authoring-isolation.mjs` 43/43 PASS; `audit:settlement-intake` PASS; `verify:release` 33/33 local PASS (6 NOT-RUN gates, 191 allowlisted candidate files); `py_compile` PASS; `git diff --check` clean.
+- Observed live headless Chromium (`155.0.8059.12`, offline loopback `127.0.0.1`, `DISPLAY=` unset for ANGLE/SwiftShader, 0 external requests): `browser-smoke-measurement.cjs` 6/6 PASS, `verify:browser-exchange` PASS (WebGL + `--disable-webgl`), and desktop (`1440×900`) + mobile (`390×844`) v0.29 interactive, `getScreenCTM()`, and Stage 2/Stage 3 3D visual audit PASS (`0px` overflow across all 4 workspace tabs, `0` clipped or overlapping SVG `<text>` nodes and `>= 12px` margins across all 4 new SVGs, opaque cells visibly embedded along Stage 2 `cell-laden` filaments through transmissive glass with `0` floating cells at `filaments = 0`, `0` page/network errors).
+
+## Prior state (2026-12-29, v0.28 "make flow matter" on wave branches)
 
 - Repository: `/workspace/bioprinting-workbench`; `main` is at `24ed66d` (PR #7 merged & allowlisted
   GitHub Pages deployed live with `v0.27.0-dev` on 2026-12-28). Wave 8 branches (unmerged pending

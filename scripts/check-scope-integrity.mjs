@@ -23,9 +23,9 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 
 /** Monotonic floors: legitimate work may increase these; dropping below any floor fails closed. */
 export const MONOTONIC_FLOORS = Object.freeze({
-  evidenceClaims: 94,
-  evidenceSources: 62,
-  uniqueDOIs: 59,
+  evidenceClaims: 106,
+  evidenceSources: 68,
+  uniqueDOIs: 65,
   programNodes: 13,
   tissueTargets: 9,
   ideasDeskEntries: 2,
@@ -84,6 +84,8 @@ export const REQUIRED_IDEAS_DESK_IDS = Object.freeze([
 export const REQUIRED_UI_PANEL_IDS = Object.freeze([
   'preset-gallery-panel',
   'tradeoff-explorer-section',
+  'transient-oxygen-section',
+  'experiment-benchmarks-section',
   'gpu-studies-section',
   'program-dag',
   'evidence-ledger-panel',

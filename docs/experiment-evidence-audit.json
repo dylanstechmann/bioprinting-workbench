@@ -1,0 +1,141 @@
+{
+  "schema": "bioprinting-workbench/experiment-evidence-audit/1",
+  "fetchDate": "2026-12-30",
+  "transcriptionNote": "Verbatim quotes transcribed from PubMed Central open-access full texts for the six primary benchmark sources (PMC6731072, PMC8188180, PMC4284020, PMC6796794, PMC3147247, PMC12490288) on 2026-12-30. Inline equations and symbols are preserved in linear Unicode form.",
+  "sources": [
+    {
+      "id": "skylar-scott-2019-swift",
+      "doi": "10.1126/sciadv.aaw2459",
+      "journalYear": "Sci Adv 2019",
+      "fullTextUrl": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6731072/",
+      "license": "CC-BY-NC 4.0",
+      "citation": "Skylar-Scott MA, Uzel SGM, Nam LL, Ahrens JH, Truby RL, Damaraju S, Lewis JA. Biomanufacturing of organ-specific tissues with high cellular density and embedded vascular channels. Sci Adv. 2019;5(9):eaaw2459. doi:10.1126/sciadv.aaw2459"
+    },
+    {
+      "id": "carroll-2021-agarose",
+      "doi": "10.3389/fbioe.2021.591126",
+      "journalYear": "Front Bioeng Biotechnol 2021",
+      "fullTextUrl": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8188180/",
+      "license": "CC-BY 4.0",
+      "citation": "Carroll SF, Buckley CT, Kelly DJ. Measuring and Modeling Oxygen Transport and Consumption in 3D Hydrogels Containing Chondrocytes and Stem Cells of Different Tissue Origins. Front Bioeng Biotechnol. 2021;9:591126. doi:10.3389/fbioe.2021.591126"
+    },
+    {
+      "id": "li-2014-chondrocyte",
+      "doi": "10.1002/bit.25241",
+      "journalYear": "Biotechnol Bioeng 2014",
+      "fullTextUrl": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4284020/",
+      "license": "CC-BY 3.0",
+      "citation": "Li C, Oreffo ROC, Sengers BG, Tare RS. The effect of oxygen tension on human articular chondrocyte matrix synthesis: Integration of experimental and computational approaches. Biotechnol Bioeng. 2014;111(10):2043-2055. doi:10.1002/bit.25241"
+    },
+    {
+      "id": "magliaro-2019-collagen",
+      "doi": "10.3389/fbioe.2019.00251",
+      "journalYear": "Front Bioeng Biotechnol 2019",
+      "fullTextUrl": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6796794/",
+      "license": "CC-BY 4.0",
+      "citation": "Magliaro C, Mattei G, Iacoangeli F, Corti A, Piemonte V, Ahluwalia A. Oxygen Consumption Characteristics in 3D Constructs Depend on Cell Density. Front Bioeng Biotechnol. 2019;7:251. doi:10.3389/fbioe.2019.00251"
+    },
+    {
+      "id": "wagner-2011-ocr",
+      "doi": "10.1016/j.freeradbiomed.2011.05.024",
+      "journalYear": "Free Radic Biol Med 2011",
+      "fullTextUrl": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3147247/",
+      "license": "author manuscript (PMC open access)",
+      "citation": "Wagner BA, Venkataraman S, Buettner GR. The Rate of Oxygen Utilization by Cells. Free Radic Biol Med. 2011;51(3):700-712. doi:10.1016/j.freeradbiomed.2011.05.024"
+    },
+    {
+      "id": "sexton-2025-svvascularize",
+      "doi": "10.1126/science.adj6152",
+      "journalYear": "Science 2025",
+      "fullTextUrl": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12490288/",
+      "license": "author manuscript (PMC open access)",
+      "citation": "Sexton ZA, Rutsche D, Herrmann JE, Hudson AR, Sinha S, Du J, Shiwarski DJ, Masaltseva A, Solberg FS, Pham J, Szafron JM, Wu SM, Feinberg AW, Skylar-Scott MA, Marsden AL. Rapid model-guided design of organ-scale synthetic vasculature for biomanufacturing. Science. 2025;388(6752):1198-1204. doi:10.1126/science.adj6152"
+    }
+  ],
+  "claims": [
+    {
+      "id": "exp-bench-swift-avascular-rim",
+      "sourceId": "skylar-scott-2019-swift",
+      "species": "human",
+      "verbatimQuote": "We find that the control tissue (cross section, 4.2 mm by 4.2 mm) developed a necrotic core within 12 hours with viable, metabolically active cells (per calcein-acetoxymethyl (AM) ester staining) restricted to a narrow “band” (~0.8 mm thick) at the tissue periphery (Fig. 3B and fig. S8).",
+      "locator": "Results, Cell viability in perfusable EB-based tissues (Fig. 3A-B)"
+    },
+    {
+      "id": "exp-bench-swift-perfusion-250",
+      "sourceId": "skylar-scott-2019-swift",
+      "species": "human",
+      "verbatimQuote": "After printing, the tissue construct is warmed, the sacrificial ink is removed, and the resulting channels are perfused with hyperoxygenated medium (95% O2, 5% CO2) at a flow rate of 250 μl/min.",
+      "locator": "Results, Bulk perfusable EB-based tissues (Fig. 3D)"
+    },
+    {
+      "id": "exp-bench-carroll-recess-geometry",
+      "sourceId": "carroll-2021-agarose",
+      "species": "porcine",
+      "verbatimQuote": "Sample test dishes were prepared by pouring acellular 2% agarose into cell culture dishes (Iwaki, Ø60 mm), thus creating a 3 mm deep agarose bed. A recess (1.5 mm deep, Ø5 mm) was created in the center of the dish, into which samples to be tested were placed (thus leaving a 1.5 mm deep agarose bed underneath the sample).",
+      "locator": "Materials and Methods, Measurement of Local Oxygen Concentrations"
+    },
+    {
+      "id": "exp-bench-carroll-day0-o2",
+      "sourceId": "carroll-2021-agarose",
+      "species": "porcine",
+      "verbatimQuote": "By day 24, O2c levels had increased in BMSC constructs (4.2% ± 0.3) and were similar to those observed in FPSC seeded constructs (3.0% ± 1.0). The oxygen levels in CC constructs also increased over the duration of the study (from 4.6% ± 0.3 at day 0 to 7.6% ± 0.7 at day 24), whereas no significant change in oxygen levels were measured in FPSC constructs.",
+      "locator": "Results, Influence of Cell Source on Oxygen Gradients (Fig. 3A)"
+    },
+    {
+      "id": "exp-bench-carroll-qm-drop",
+      "sourceId": "carroll-2021-agarose",
+      "species": "porcine",
+      "verbatimQuote": "FE modeling of oxygen transport revealed that BMSCs were found to have highest cellular oxygen consumption rate at day 0 (Figure 3B), but this value dropped by approximately 70% (Qm = 43.2 ± 6.2 vs. 13.1 ± 0.6 amol/cell/s) to a level similar to that of CCs by day 24. The CC oxygen consumption rate remained relatively unchanged throughout the study (Qm = 18.1 ± 0.6 vs. 14.9 ± 0.9 amol/cell/s)",
+      "locator": "Results, Influence of Cell Source on Oxygen Gradients (Fig. 3B)"
+    },
+    {
+      "id": "exp-bench-carroll-km-typo",
+      "sourceId": "carroll-2021-agarose",
+      "species": "porcine",
+      "verbatimQuote": "The Michaelis-Menten constant, Km was set to 63 μmol/mm3 (Heywood et al., 2010). The construct was modeled as axisymmetric (Figure 2C). Oxygen diffusion through the culture media, Dmedia (= 3.0 × 10–3 mm2/s), was assumed to be the same as in water",
+      "locator": "Materials and Methods, Prediction of Oxygen Concentration (Table 1)"
+    },
+    {
+      "id": "exp-bench-li-chondrocyte-km",
+      "sourceId": "li-2014-chondrocyte",
+      "species": "human",
+      "verbatimQuote": "the Michaelis–Menten constant (Km), that is, the oxygen concentration at which half-maximum uptake rate (Qcell/2) occurred, was found to be 7.41 ± 0.32 × 10−9 [mol cm−3] based on the [O2] depletion curve over time.",
+      "locator": "Results, Oxygen consumption kinetics of human articular chondrocytes"
+    },
+    {
+      "id": "exp-bench-magliaro-geometry-bc",
+      "sourceId": "magliaro-2019-collagen",
+      "species": "human",
+      "verbatimQuote": "The oxygen concentration within the collagen gel of thickness H = 1.25 mm and radius of 7.5 mm is a function of both the vertical coordinate and time, C(z, t). The bulk environment (i.e., culture medium) directly above the collagen gel is assumed to maintain a uniform and time-invariant oxygen concentration, C(H, t) = Cb, representing the hypoxic boundary.",
+      "locator": "Materials and Methods, Mathematical Model"
+    },
+    {
+      "id": "exp-bench-magliaro-hypoxic-medium",
+      "sourceId": "magliaro-2019-collagen",
+      "species": "human",
+      "verbatimQuote": "Even though the medium was the same as that used for sensor calibration, we found that—in presence of the hydrogel—the oxygen concentration in the overlying medium was maintained at a constant level of 1·10−2 mol·m−3, instead of the expected 0 mol·m−3, during the whole experiment",
+      "locator": "Materials and Methods, Oxygen Consumption Measurements"
+    },
+    {
+      "id": "exp-bench-magliaro-cooperative-ocr",
+      "sourceId": "magliaro-2019-collagen",
+      "species": "human",
+      "verbatimQuote": "Notably, the expected increase in Vmax with increasing cell density was concomitant with a decrease in sOCR and an increase in Km, both of which suggest the presence of cooperative behavior in the cell oxygen consumption characteristics, which are dependent on cell density.",
+      "locator": "Results and Discussion, Table 2"
+    },
+    {
+      "id": "exp-bench-wagner-ocr-range",
+      "sourceId": "wagner-2011-ocr",
+      "species": "mammalian-in-vitro",
+      "verbatimQuote": "Measured rates of oxygen utilization by mammalian cells in culture range from <1 to >350 amol cell-1 s-1. There is a loose positive linear correlation of the rate of oxygen consumption (OCR) by mammalian cells in culture with cell volume and cell protein.",
+      "locator": "Abstract & Results, Table 1"
+    },
+    {
+      "id": "exp-bench-sexton-svvascularize",
+      "sourceId": "sexton-2025-svvascularize",
+      "species": "in-silico-and-human",
+      "verbatimQuote": "Key algorithmic advances accelerate vascular generation 230-fold and enable application to arbitrarily complex shapes. We demonstrate that organ-scale vascular network models can be generated and used to computationally vascularize >200 engineered and anatomic models.",
+      "locator": "Abstract & Data and materials availability"
+    }
+  ]
+}

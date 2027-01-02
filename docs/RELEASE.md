@@ -1,10 +1,10 @@
 # Local candidate review and publication boundaries
 
-Current development version: **0.28.0-dev** (v0.27.0-dev was merged to `main` via PR #7 `24ed66d`
-and deployed via allowlisted GitHub Pages on 2026-12-28; v0.28 PR #8 label/caveat hygiene is
-6/6 CI green and unmerged, and PR #9 carries the advective-flow GPU studies wave). This personal
-learning project is AI-assisted; software verification is agent-run and does not establish
-biological validation.
+Current development version: **0.29.0-dev** (v0.27.0-dev was merged to `main` via PR #7 `24ed66d`
+and deployed via allowlisted GitHub Pages on 2026-12-28; v0.28 PR #8 label/caveat hygiene and
+PR #9 advective-flow GPU studies are staged on wave branches, and v0.29 builds "Compare with Real
+Experiments" on top). This personal learning project is AI-assisted; software verification is
+agent-run and does not establish biological validation.
 
 ## Authorization
 

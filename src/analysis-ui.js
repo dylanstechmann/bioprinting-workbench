@@ -4,8 +4,18 @@ import { oxygen3DExample } from './calibration3d.js';
 import { createTeachingNetwork, solveFlowNetwork, validateFlowSettings } from './flow.js';
 import { MEASUREMENT_BYTES } from './validation.js';
 import { createDatasetRecord, buildFitRun, recordFitApplication } from './measurement-provenance.js';
+import { mapCalibrationUncertaintyToPhysical } from './unit-bridge.js';
 
-export function createAnalysisUI({ elements: $, client = createAnalysisClient(), onStateChange = () => {}, onFlow = () => {}, onFieldChange = () => {}, onFitRun = () => {} }) {
+export function createAnalysisUI({
+  elements: $,
+  client = createAnalysisClient(),
+  onStateChange = () => {},
+  onFlow = () => {},
+  onFieldChange = () => {},
+  onFitRun = () => {},
+  getGpuConvergenceReference = () => null,
+  getUnitContext = () => null,
+}) {
   let settings = { ...OXYGEN_DEFAULTS }, parameterOrigin = 'synthetic-controls', input = null, result = null, fit = null, generation = 0, fileGeneration = 0;
   let flow = { enabled: true, pressureDrive: .6, branchResistances: [1,1,1] }, flowResult = null, fitGeneration = 0;
   let datasetRecord = null, fitRun = null, disposed = false;
@@ -50,6 +60,54 @@ export function createAnalysisUI({ elements: $, client = createAnalysisClient(),
       onFieldChange();
     } catch (error) { if (!disposed && error.name !== 'AbortError' && current === generation) status(error.message); }
   }
+  function normalizeGpuRef(rawRef) {
+    if (!rawRef || typeof rawRef !== 'object') return null;
+    if (Number.isFinite(rawRef.wAtResolution) && Number.isFinite(rawRef.w257)) return rawRef;
+    if (rawRef.boxConvergence || Number.isFinite(rawRef.unitCenterW257)) return rawRef;
+    if (Number.isFinite(rawRef.center257) && Number.isFinite(rawRef.matchedLevel?.center) && Number.isFinite(rawRef.demand) && rawRef.demand > 0) {
+      const w257 = (1 - rawRef.center257) / rawRef.demand;
+      const wAtResolution = (1 - rawRef.matchedLevel.center) / rawRef.demand;
+      const maxLevel = Array.isArray(rawRef.levels) && rawRef.levels.length
+        ? Math.max(...rawRef.levels.map(l => l.resolution))
+        : 257;
+      if (w257 > 0 && wAtResolution > 0) {
+        return { wAtResolution, w257, gpuRefResolution: Number.isFinite(maxLevel) ? maxLevel : 257 };
+      }
+    }
+    return null;
+  }
+  function formatFitResult(next) {
+    const base = `${next.dataKind} (unverified declaration) · n=${next.n} · q=${next.q === null ? 'unidentifiable' : next.q.toFixed(5)} · ratio RMSE=${next.residualRMSE.toExponential(3)} · sensitivity²=${next.sensitivityNormSquared.toExponential(3)}`;
+    const extras = [];
+    const u = next.uncertainty;
+    if (u && u.estimable && next.q !== null && Number.isFinite(u.combinedHalfWidth)) {
+      const gridPart = u.gridDiscretizationErrorQ !== null && Number.isFinite(u.gridDiscretizationErrorQ)
+        ? `, GPU n=${u.gpuRefResolution ?? 257} grid ±${u.gridDiscretizationErrorQ.toFixed(5)}`
+        : '';
+      extras.push(`q=${next.q.toFixed(5)} ± ${u.combinedHalfWidth.toFixed(5)} (95% fit CI ±${u.fitHalfWidth95.toFixed(5)}${gridPart}; combined [${u.ci95Low.toFixed(5)}, ${u.ci95High.toFixed(5)}])`);
+    } else if (u && u.note) {
+      extras.push(u.note);
+    }
+    const unitCtx = getUnitContext();
+    if (unitCtx && next.q !== null && Number.isFinite(next.q)) {
+      if (next.q < 0) {
+        extras.push('physical Vmax unavailable (q < 0 lies outside [0, 2] consumption domain)');
+      } else {
+        try {
+          const phys = mapCalibrationUncertaintyToPhysical(next, unitCtx);
+          if (phys.estimable && Number.isFinite(phys.vmaxCi95Low) && Number.isFinite(phys.vmaxCi95High)) {
+            extras.push(`physical Vmax=${phys.vmaxMolPerM3S.toExponential(3)} mol/(m³·s) [95% ${phys.vmaxCi95Low.toExponential(3)}–${phys.vmaxCi95High.toExponential(3)}]`);
+          } else if (Number.isFinite(phys.vmaxMolPerM3S)) {
+            extras.push(`physical Vmax=${phys.vmaxMolPerM3S.toExponential(3)} mol/(m³·s) (CI unavailable)`);
+          }
+        } catch {
+          // Ignore invalid optional unit context
+        }
+      }
+    }
+    const extraText = extras.length ? ` · ${extras.join(' · ')}` : '';
+    return `${base}${extraText}. ${next.assumptionNotice}${next.inDomain ? '' : ' Estimate cannot be applied: unidentifiable or outside [0,2].'}`;
+  }
   async function runFit() {
     if (disposed || !input) return;
     const current = ++fitGeneration;
@@ -62,7 +120,11 @@ export function createAnalysisUI({ elements: $, client = createAnalysisClient(),
     $('fit3d-apply').disabled = true;
     $('fit3d-result').textContent = 'Fitting scalar demand under fixed box assumptions…';
     try {
-      const next = await client.request('oxygen-fit', structuredClone({ settings, input }));
+      const gpuReference = normalizeGpuRef(
+        getGpuConvergenceReference({ boundaryMode: settings.boundaryMode, resolution: settings.resolution, demand: 1.0 }),
+      );
+      const reqPayload = gpuReference ? { settings, input, gpuReference } : { settings, input };
+      const next = await client.request('oxygen-fit', structuredClone(reqPayload));
       if (disposed || current !== fitGeneration) return;
       const capturedRun = capturedDataset ? await buildFitRun({ id: `fit-${current}`, dataset: capturedDataset,
         settingsSnapshot, implementationSha256: null, startedAt, finishedAt: new Date().toISOString() }, next) : null;
@@ -71,7 +133,7 @@ export function createAnalysisUI({ elements: $, client = createAnalysisClient(),
       if (capturedRun) onFitRun(capturedRun);
       renderProvenance();
       fit = next;
-      $('fit3d-result').textContent = `${next.dataKind} (unverified declaration) · n=${next.n} · q=${next.q === null ? 'unidentifiable' : next.q.toFixed(5)} · ratio RMSE=${next.residualRMSE.toExponential(3)} · sensitivity²=${next.sensitivityNormSquared.toExponential(3)}. ${next.assumptionNotice}${next.inDomain ? '' : ' Estimate cannot be applied: unidentifiable or outside [0,2].'}`;
+      $('fit3d-result').textContent = formatFitResult(next);
       $('fit3d-apply').disabled = !next.identifiable || !next.inDomain || !next.converged;
     } catch (error) { if (!disposed && error.name !== 'AbortError' && current === fitGeneration) $('fit3d-result').textContent = error.message; }
   }
@@ -183,6 +245,7 @@ export function createAnalysisUI({ elements: $, client = createAnalysisClient(),
       };
     },
     getMeasurementProvenance: () => structuredClone({ dataset: datasetRecord, fitRun }),
+    refreshUnitContext() { if (!disposed && fit) $('fit3d-result').textContent = formatFitResult(fit); },
     setFlowControls(enabled,pressureDrive){if(!disposed&&(flow.enabled!==enabled||flow.pressureDrive!==pressureDrive)){flow={...flow,enabled,pressureDrive};drawFlow();}},
     getState:()=>({oxygen3d:{settings:{...settings},parameterOrigin},flow:{...flow,branchResistances:[...flow.branchResistances]},dataset:input}),
     diagnostics:()=>({oxygen3d:result?{converged:result.converged,center:result.center,residual:result.residualInfinity,balanceError:result.balanceError}:null,fit:fit?{q:fit.q,identifiable:fit.identifiable,inDomain:fit.inDomain,dataKind:fit.dataKind}:null,flow:flowResult}),

@@ -16,6 +16,7 @@ import { getScaffoldEvidenceCatalog } from '../src/scaffold-evidence.js';
 import { getNozzleShearCatalog } from '../src/nozzle-shear.js';
 import { getVascularSupplyCatalog } from '../src/vascular-supply.js';
 import { getGenomeRestoreCatalog } from '../src/genome-restore.js';
+import { getExperimentEvidenceCatalog } from '../src/experiment-evidence.js';
 import { getRepairResearchCatalog, validateRepairResearchCatalog } from '../src/repair-research.js';
 import { getRecipeCatalog, validateRecipeCatalog } from '../src/method-recipes.js';
 import { getMechanismCatalog, validateMechanismCatalog } from '../src/acceleration-theory.js';
@@ -39,6 +40,7 @@ const PAIRED_AUDITS = Object.freeze([
   { moduleId: 'nozzle-shear', file: 'docs/nozzle-shear-audit.json', load: getNozzleShearCatalog, verbatimInCatalog: true },
   { moduleId: 'vascular-supply', file: 'docs/vascular-supply-audit.json', load: getVascularSupplyCatalog, verbatimInCatalog: true },
   { moduleId: 'genome-restore', file: 'docs/genome-restore-audit.json', load: getGenomeRestoreCatalog, verbatimInCatalog: true },
+  { moduleId: 'experiment-evidence', file: 'docs/experiment-evidence-audit.json', load: getExperimentEvidenceCatalog, verbatimInCatalog: true },
 ]);
 
 function readJsonFile(absPath) {
@@ -67,7 +69,7 @@ export function checkCitationLedger(directory, { ledger = buildEvidenceLedger() 
       : ledgerAudit.issues.join('; '),
   );
 
-  // 2. Paired audit JSON parity for the 8 one-to-one catalogs
+  // 2. Paired audit JSON parity for the 9 one-to-one catalogs
   for (const spec of PAIRED_AUDITS) {
     try {
       const audit = readJsonFile(join(directory, spec.file));
