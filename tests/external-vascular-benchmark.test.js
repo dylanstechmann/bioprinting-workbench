@@ -8,6 +8,7 @@ import {
   EXTERNAL_COMPARATOR_TRACK32_IDS,
   validateExternalVascularBenchmark,
   parseExternalVascularBenchmark,
+  loadExternalVascularBenchmark,
   buildExternalComparisonRows,
 } from '../src/external-vascular-benchmark.js';
 
@@ -267,10 +268,10 @@ test('validateExternalVascularBenchmark fails closed on missing honesty flags, b
 
 test('shipped live Colab svvascularize-benchmark.json passes SHA-256, parseExternalVascularBenchmark, and 6-row Track 3.2 comparison', () => {
   const rawBuf = readFileSync(new URL('../assets/gpu-studies/svvascularize-benchmark.json', import.meta.url));
-  assert.equal(rawBuf.length, 32802);
+  assert.equal(rawBuf.length, 32954);
   assert.ok(rawBuf.length <= EXTERNAL_VASCULAR_MAX_BYTES);
   const sha = createHash('sha256').update(rawBuf).digest('hex');
-  assert.equal(sha, 'b790b7a9bb974c92f1ed50eb03fa6f67e683d6f44d33daac79cb512ea90a7155');
+  assert.equal(sha, '8d74d0c150c888f5f1ae845b62b34804042bb495dcdc514c2db9b19dc9cb9c8e');
 
   const ext = parseExternalVascularBenchmark(rawBuf.toString('utf8'));
   assert.equal(ext.cases.length, 2);
@@ -288,8 +289,38 @@ test('shipped live Colab svvascularize-benchmark.json passes SHA-256, parseExter
   assert.equal(extRows.length, 2);
   assert.equal(extRows[0].shearWithin10DynCap, true);
   assert.equal(extRows[1].shearWithin10DynCap, true);
-  assert.ok(Math.abs(extRows[0].bathedHypoxicPct64 - 1.03) < 0.02);
-  assert.ok(Math.abs(extRows[0].sealedHypoxicPct64 - 67.06) < 0.02);
+  assert.ok(Math.abs(extRows[0].bathedHypoxicPct64 - 1.055) < 0.02);
+  assert.ok(Math.abs(extRows[0].sealedHypoxicPct64 - 67.50) < 0.02);
+  assert.ok(Math.abs(extRows[0].bathedHypoxicPct128 - 1.105) < 0.02);
+  assert.ok(Math.abs(extRows[0].sealedHypoxicPct128 - 67.78) < 0.02);
+  assert.ok(Math.abs(extRows[1].bathedHypoxicPct64 - 2.48) < 0.02);
+  assert.ok(Math.abs(extRows[1].sealedHypoxicPct64 - 53.73) < 0.02);
   assert.ok(Math.abs(extRows[1].bathedHypoxicPct128 - 2.62) < 0.02);
   assert.ok(Math.abs(extRows[1].sealedHypoxicPct128 - 55.11) < 0.02);
+});
+
+test('loadExternalVascularBenchmark forwards AbortSignal, validates byte budget, and rejects HTTP/oversize failures', async () => {
+  const fixture = makeValidBenchmarkFixture();
+  const seen = [];
+  const ac = new AbortController();
+  const loaded = await loadExternalVascularBenchmark({
+    signal: ac.signal,
+    fetcher: async (url, init) => {
+      seen.push({ url, signal: init?.signal });
+      return { ok: true, status: 200, text: async () => JSON.stringify(fixture) };
+    },
+  });
+  assert.equal(loaded.schema, EXTERNAL_VASCULAR_SCHEMA);
+  assert.equal(seen.length, 1);
+  assert.match(seen[0].url, /assets\/gpu-studies\/svvascularize-benchmark\.json$/);
+  assert.strictEqual(seen[0].signal, ac.signal);
+
+  await assert.rejects(
+    loadExternalVascularBenchmark({ fetcher: async () => ({ ok: false, status: 404 }) }),
+    /HTTP 404/,
+  );
+  await assert.rejects(
+    loadExternalVascularBenchmark({ fetcher: async () => ({ ok: true, status: 200, text: async () => ' '.repeat(EXTERNAL_VASCULAR_MAX_BYTES + 1) }) }),
+    RangeError,
+  );
 });

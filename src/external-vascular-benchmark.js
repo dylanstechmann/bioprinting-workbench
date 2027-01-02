@@ -3,7 +3,7 @@
 // scripts/colab/run_svvascularize_benchmark.py. Pure browser ESM (zero Node APIs).
 // Synthetic in-silico comparison only; not wet-lab or clinical validation.
 import { assertAllowedKeys, assertPlainRecord, finite, parseBoundedJson, text } from './validation.js';
-import { decodeBase64Slice17 } from './gpu-studies.js';
+import { decodeBase64Slice17, gpuStudyAssetUrl } from './gpu-studies.js';
 
 export const EXTERNAL_VASCULAR_SCHEMA = 'bioprinting-workbench/external-vascular-benchmark/1';
 export const EXTERNAL_VASCULAR_MAX_BYTES = 49152;
@@ -75,7 +75,6 @@ function validateKirchhoff(k, shearCeiling, targetFlowUlPerMin, label, { require
     );
   }
   finite(k.kirchhoffMaxResidual, 0, 1e-3, `${label}.kirchhoffMaxResidual`);
-  if (!Number.isFinite(medShear)) throw new RangeError(`${label}.medianWallShearDynCm2 invalid`);
 }
 
 function validateAdvectiveScore(score, expectedGrid, expectedFlow, requireSlices, label) {
@@ -313,6 +312,25 @@ export function validateExternalVascularBenchmark(raw) {
 /** Parse and validate an external svVascularize JSON string within the 48 KiB artifact budget. */
 export function parseExternalVascularBenchmark(jsonText) {
   return validateExternalVascularBenchmark(parseBoundedJson(jsonText, EXTERNAL_VASCULAR_MAX_BYTES));
+}
+
+/** Load and fail-closed validate the dedicated SimVascular/svVascularize fixture via same-origin GET. */
+export async function loadExternalVascularBenchmark({ fetcher = globalThis.fetch, signal } = {}) {
+  if (typeof fetcher !== 'function') throw new TypeError('loadExternalVascularBenchmark requires a fetch function');
+  const url = gpuStudyAssetUrl('assets/gpu-studies/svvascularize-benchmark.json');
+  const response = signal !== undefined ? await fetcher(url, { signal }) : await fetcher(url);
+  if (!response?.ok) {
+    throw new Error(`Unable to load svvascularize-benchmark.json (HTTP ${response?.status ?? 'error'})`);
+  }
+  if (typeof response.text === 'function') {
+    return parseExternalVascularBenchmark(await response.text());
+  }
+  const raw = await response.json();
+  const encodedBytes = new TextEncoder().encode(JSON.stringify(raw)).byteLength;
+  if (encodedBytes > EXTERNAL_VASCULAR_MAX_BYTES) {
+    throw new RangeError(`svvascularize-benchmark.json exceeds ${EXTERNAL_VASCULAR_MAX_BYTES}-byte budget`);
+  }
+  return validateExternalVascularBenchmark(raw);
 }
 
 /** Build fair equal-volume (3.20 mm^3), equal-flow (250 uL/min) side-by-side comparison rows

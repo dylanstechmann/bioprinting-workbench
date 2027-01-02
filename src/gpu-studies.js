@@ -743,18 +743,21 @@ export function lookupConvergenceReference(atlas, { boundaryMode, demand, resolu
     boundaryMode,
     demand: q,
     referenceKind: modeEntry.referenceKind,
+    unitCenterW257: modeEntry.unitCenterW257,
     center257,
     centerRichardson,
     highResObservedOrder: modeEntry.highResObservedOrder,
     levels: modeEntry.levels.map(l => ({
       resolution: l.resolution,
       h: l.h,
+      unitCenterW: l.unitCenterW,
       center: 1 - q * l.unitCenterW,
       errVs257: q * l.errVs257Unit,
       errVsContinuum: q * l.errVsContinuumUnit,
     })),
     matchedLevel: level ? {
       resolution: level.resolution,
+      unitCenterW: level.unitCenterW,
       center: 1 - q * level.unitCenterW,
       errVs257: q * level.errVs257Unit,
       errVsContinuum: q * level.errVsContinuumUnit,
@@ -861,22 +864,23 @@ export function gpuStudyAssetUrl(relPath) {
   return new URL(`../${relPath}`, import.meta.url).href;
 }
 
-async function fetchJson(fetcher, relPath) {
-  const response = await fetcher(gpuStudyAssetUrl(relPath));
+async function fetchJson(fetcher, relPath, signal) {
+  const url = gpuStudyAssetUrl(relPath);
+  const response = signal !== undefined ? await fetcher(url, { signal }) : await fetcher(url);
   if (!response?.ok) throw new Error(`Unable to load ${relPath} (HTTP ${response?.status ?? 'error'})`);
   return response.json();
 }
 
 /** Loads and validates the manifest and all four static GPU study artifacts via same-origin GET. */
-export async function loadGpuStudies({ fetcher = globalThis.fetch } = {}) {
+export async function loadGpuStudies({ fetcher = globalThis.fetch, signal } = {}) {
   if (typeof fetcher !== 'function') throw new TypeError('loadGpuStudies requires a fetch function');
-  const manifest = validateGpuStudiesManifest(await fetchJson(fetcher, 'assets/gpu-studies/manifest.json'));
+  const manifest = validateGpuStudiesManifest(await fetchJson(fetcher, 'assets/gpu-studies/manifest.json', signal));
   const byId = new Map(manifest.artifacts.map(item => [item.id, item.file]));
   const [pdeRaw, vascularRaw, mcRaw, surrogateRaw] = await Promise.all([
-    fetchJson(fetcher, byId.get('pde-convergence-atlas')),
-    fetchJson(fetcher, byId.get('vascular-topologies')),
-    fetchJson(fetcher, byId.get('monte-carlo-phase-atlas')),
-    fetchJson(fetcher, byId.get('oxygen-surrogate-weights')),
+    fetchJson(fetcher, byId.get('pde-convergence-atlas'), signal),
+    fetchJson(fetcher, byId.get('vascular-topologies'), signal),
+    fetchJson(fetcher, byId.get('monte-carlo-phase-atlas'), signal),
+    fetchJson(fetcher, byId.get('oxygen-surrogate-weights'), signal),
   ]);
   return {
     manifest,

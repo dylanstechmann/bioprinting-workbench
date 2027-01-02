@@ -5,7 +5,8 @@
 // in PRE_REGISTERED_BENCHMARKS before executing solvers; both hits and misses are reported.
 // Numerical consistency and out-of-sample checks only: never biological or clinical validation.
 import { computeVmaxMolPerM3S } from './unit-bridge.js';
-import { solveTransientOxygen1D, solveAxisymmetricDisc2D } from './transient-oxygen.js';
+import { solveTransientOxygen1D } from './transient-oxygen.js';
+import { solveAxisymmetricDisc2D } from './oxygen-axisymmetric2d.js';
 
 export const EXPERIMENT_BENCHMARKS_SCHEMA = 'bioprinting-workbench/experiment-benchmarks/1';
 
@@ -259,6 +260,12 @@ export function runSwiftBenchmark() {
   const allCriteria = runs.flatMap(r => r.criteriaResults);
   const hits = allCriteria.filter(x => x.hit).length;
   const misses = allCriteria.length - hits;
+  const bmscRun = runs[0];
+  const ccRun = runs[1];
+  const lowRun = runs[2];
+  const primaryRimMin = Math.min(bmscRun.predictedRimMm, ccRun.predictedRimMm).toFixed(2);
+  const primaryRimMax = Math.max(bmscRun.predictedRimMm, ccRun.predictedRimMm).toFixed(2);
+  const maxPrimaryAnoxMin = Math.ceil(Math.max(bmscRun.timeToAnoxic01Min ?? 0, ccRun.timeToAnoxic01Min ?? 0));
 
   return {
     schema: EXPERIMENT_BENCHMARKS_SCHEMA,
@@ -276,7 +283,7 @@ export function runSwiftBenchmark() {
       misses,
       primaryRimMisses: runs.filter(r => r.role === 'primary-independent' && !r.criteriaResults[1].hit).length,
     },
-    explanation: 'Both primary independent OCR inputs (Carroll BMSC 43.2 and chondrocyte 18.1 amol/cell/s) hit the qualitative prediction of rapid core anoxia well within 12 h (< 2 min), but HONESTLY MISS the ~0.80 +/- 0.25 mm calcein-AM viable peripheral band (predicting thinner 0.28-0.43 mm steady oxygenated rims). Homogeneous 1D Fickian diffusion misses the thicker calcein-AM band because compacted embryoid bodies contain interstitial fluid/hydrogel pathways, hypoxic cells survive transiently on anaerobic glycolysis before necrotic lysis at 12 h, dense cellular packing can downregulate effective per-cell OCR (cf. Magliaro 2019 and the 4.0 amol/cell/s Wagner lower-bound context run, which yields a 0.91 mm rim), and outer-chamber medium convection is unmodeled.',
+    explanation: `Both primary independent OCR inputs (Carroll BMSC ${bmscRun.ocrAmolPerCellS.toFixed(1)} and chondrocyte ${ccRun.ocrAmolPerCellS.toFixed(1)} amol/cell/s) hit the qualitative prediction of rapid core anoxia well within ${obs.necroticCoreWithinHours} h (< ${maxPrimaryAnoxMin} min), but HONESTLY MISS the ~${obs.viableRimMm.toFixed(2)} +/- ${obs.rimToleranceMm.toFixed(2)} mm calcein-AM viable peripheral band (predicting thinner ${primaryRimMin}-${primaryRimMax} mm steady oxygenated rims). Homogeneous 1D Fickian diffusion misses the thicker calcein-AM band because compacted embryoid bodies contain interstitial fluid/hydrogel pathways, hypoxic cells survive transiently on anaerobic glycolysis before necrotic lysis at ${obs.necroticCoreWithinHours} h, dense cellular packing can downregulate effective per-cell OCR (cf. Magliaro 2019 and the ${lowRun.ocrAmolPerCellS.toFixed(1)} amol/cell/s Wagner lower-bound context run, which yields a ${lowRun.predictedRimMm.toFixed(2)} mm rim), and outer-chamber medium convection is unmodeled.`,
   };
 }
 
@@ -359,6 +366,7 @@ export function runCarrollBenchmark() {
         iterations: disc2dRecessed.iterations,
       },
       disc2DBathedNoBed: {
+        role: 'ablation-outside-primary-checks',
         predictedCenterO2Pct: disc2dBathed.centerPercentO2,
         errorPct: disc2dBathedErr,
         hit: disc2dBathedHit,
@@ -371,12 +379,24 @@ export function runCarrollBenchmark() {
   // Transparent Km sensitivity sweep across 6.3, 7.41 (verified Li 2014), and 63 uM
   const kmSensitivity = g.kmSensitivityGridMolPerM3.map(kmVal => {
     const kmUm = kmVal * 1e3;
+    const isVerifiedKm = Math.abs(kmVal - g.verifiedKmMolPerM3) < 1e-12;
     const label = Math.abs(kmUm - 7.41) < 1e-6
       ? '7.41 uM (verified open-access Li et al. 2014 PMC4284020)'
       : Math.abs(kmUm - 6.3) < 1e-6
         ? '6.3 uM (10x below 63 uM; plausible physiological scale)'
         : '63.0 uM (10^6x smaller than Carroll Table 1 printed typo 63 umol/mm^3)';
-    const byCellType = spec.cellTypes.map(ct => {
+    const byCellType = spec.cellTypes.map((ct, idx) => {
+      if (isVerifiedKm) {
+        const reused = cellRuns[idx].disc2DRecessed;
+        return {
+          id: ct.id,
+          predictedCenterO2Pct: reused.predictedCenterO2Pct,
+          observedCenterO2Pct: ct.observedCenterO2Pct,
+          errorPct: reused.errorPct,
+          hit: reused.hit,
+          status: reused.status,
+        };
+      }
       const vmax = computeVmaxMolPerM3S(g.cellDensityPerMl, ct.qmAmolPerCellS);
       const res = solveAxisymmetricDisc2D({
         radiusM: R,
@@ -417,6 +437,10 @@ export function runCarrollBenchmark() {
   const km63Errors = kmSensitivity[2].byCellType.map(x => x.errorPct);
   const km63MinErr = Math.min(...km63Errors).toFixed(1);
   const km63MaxErr = Math.max(...km63Errors).toFixed(1);
+  const recessedList = cellRuns.map(r => `${r.disc2DRecessed.predictedCenterO2Pct.toFixed(2)}%`).join(', ');
+  const observedList = cellRuns.map(r => `${r.observedCenterO2Pct.toFixed(1)}%`).join(', ');
+  const fpscRun = cellRuns[1];
+  const ccRun = cellRuns[2];
 
   return {
     schema: EXPERIMENT_BENCHMARKS_SCHEMA,
@@ -437,8 +461,9 @@ export function runCarrollBenchmark() {
       slab1DHits: cellRuns.filter(r => r.slab1D.hit).length,
       disc2DRecessedHits: cellRuns.filter(r => r.disc2DRecessed.hit).length,
       disc2DBathedNoBedHits: cellRuns.filter(r => r.disc2DBathedNoBed.hit).length,
+      ablationChecksOutsidePrimary: cellRuns.length,
     },
-    explanation: `At open-access verified Km = 7.41 uM (Li et al. 2014), both the 2D axisymmetric recessed agarose-bed model (0.10%, 0.93%, 4.97% vs observed 0.0%, 2.0%, 4.6%) and the simpler 1D slab hit all three day-0 cell types within +/- 1.5% O2. By contrast, omitting Carroll et al. 1.5 mm acellular agarose recess (naive fully bathed 2D cylinder) overestimates oxygen access and HONESTLY MISSES FPSC (4.1% vs 2.0%) and CC (9.4% vs 4.6%), and setting Km = 63 uM (even after fixing Carroll Table 1 printed 63 umol/mm^3 = 63 mol/L typo by 10^6x) HONESTLY MISSES all three cell types (+${km63MinErr}% to +${km63MaxErr}% too high). Because Qm was fitted by Carroll et al. to these same discs, this is a consistency check rather than an out-of-sample test.`,
+    explanation: `At open-access verified Km = ${(g.verifiedKmMolPerM3 * 1e3).toFixed(2)} uM (Li et al. 2014), both the 2D axisymmetric recessed agarose-bed model (${recessedList} vs observed ${observedList}) and the simpler 1D slab hit all three day-0 cell types within +/- ${tol.toFixed(1)}% O2. By contrast, omitting Carroll et al. ${g.bedDepthMm.toFixed(1)} mm acellular agarose recess (naive fully bathed 2D cylinder ablation, reported outside the ${primaryChecks.length} primary Carroll checks) overestimates oxygen access and HONESTLY MISSES FPSC (${fpscRun.disc2DBathedNoBed.predictedCenterO2Pct.toFixed(2)}% vs ${fpscRun.observedCenterO2Pct.toFixed(1)}%) and CC (${ccRun.disc2DBathedNoBed.predictedCenterO2Pct.toFixed(2)}% vs ${ccRun.observedCenterO2Pct.toFixed(1)}%), and setting Km = 63 uM (even after fixing Carroll Table 1 printed 63 umol/mm^3 = 63 mol/L typo by 10^6x) HONESTLY MISSES all three cell types (+${km63MinErr}% to +${km63MaxErr}% too high). Because Qm was fitted by Carroll et al. to these same discs, this is a consistency check rather than an out-of-sample test.`,
   };
 }
 
@@ -503,6 +528,14 @@ export function runMagliaroBenchmark() {
   const naiveRun = runs.find(r => r.kind === 'naive-linear-counterfactual');
   const hits = runs.filter(r => r.hit).length;
   const misses = runs.length - hits;
+  const run05 = table2Runs[0];
+  const run10 = table2Runs[1];
+  const run50 = table2Runs[2];
+  const naiveRatio = naiveRun.rmse / run50.rmse;
+  const steadyMin = Math.min(...table2Runs.map(r => r.finalSteadyTheta)).toFixed(4);
+  const steadyMax = Math.max(...table2Runs.map(r => r.finalSteadyTheta)).toFixed(4);
+  const obsEndMin = Math.min(...table2Runs.map(r => r.observedTheta[r.observedTheta.length - 1])).toFixed(3);
+  const obsEndMax = Math.max(...table2Runs.map(r => r.observedTheta[r.observedTheta.length - 1])).toFixed(3);
 
   return {
     schema: EXPERIMENT_BENCHMARKS_SCHEMA,
@@ -522,9 +555,9 @@ export function runMagliaroBenchmark() {
       table2Hits: table2Runs.filter(r => r.hit).length,
       table2Misses: table2Runs.filter(r => !r.hit).length,
       naiveCounterfactualHit: naiveRun.hit,
-      naiveVsTable2RmseRatio: naiveRun.rmse / table2Runs[2].rmse,
+      naiveVsTable2RmseRatio: naiveRatio,
     },
-    explanation: 'Using Magliaro et al. Table 2 parameters verbatim in the exact 1D one-sided Michaelis-Menten PDE (H = 1.25 mm, C0 = 0.20, Cb = 0.01 mol/m^3): the 5.0M cells/mL curve HITS the pre-registered <= 0.04 RMSE bar (RMSE = 0.038), whereas 0.5M (RMSE = 0.068) and 1.0M (RMSE = 0.061) HONESTLY MISS 0.04 despite reproducing the early decay shape. By the parabolic maximum principle, any positive Michaelis-Menten sink with top boundary Theta_b = 0.05 must settle strictly below 0.05 at the base (exact PDE steady states 0.0025-0.0066), whereas the pixel-digitized Figure 3 curves plateau near 0.045-0.059 (likely reflecting sensor floor/drift near 1% O2, finite step mixing at t = 0, or visual figure-digitization offset). Meanwhile, the naive 10x linear scaling counterfactual at 5.0M (extrapolating 0.5M sOCR = 122 amol/cell/s to Vmax = 6.1e-4 mol/(m^3*s)) FAILS DRAMATICALLY (RMSE = 0.269, 7.0x worse than Table 2 5.0M), directly confirming Magliaro et al. cooperative density-dependent OCR drop.',
+    explanation: `Using Magliaro et al. Table 2 parameters verbatim in the exact 1D one-sided Michaelis-Menten PDE (H = ${g.thicknessMm.toFixed(2)} mm, C0 = ${g.initialC0MolPerM3.toFixed(2)}, Cb = ${g.boundaryCbMolPerM3.toFixed(2)} mol/m^3): the 5.0M cells/mL curve HITS the pre-registered <= ${tol.toFixed(2)} RMSE bar (RMSE = ${run50.rmse.toFixed(3)}), whereas 0.5M (RMSE = ${run05.rmse.toFixed(3)}) and 1.0M (RMSE = ${run10.rmse.toFixed(3)}) HONESTLY MISS ${tol.toFixed(2)} despite reproducing the early decay shape. By the parabolic maximum principle, any positive Michaelis-Menten sink with top boundary Theta_b = ${g.boundaryThetaB.toFixed(2)} must settle strictly below ${g.boundaryThetaB.toFixed(2)} at the base (exact PDE steady states ${steadyMin}-${steadyMax}), whereas the pixel-digitized Figure 3 curves plateau near ${obsEndMin}-${obsEndMax} (likely reflecting sensor floor/drift near 1% O2, finite step mixing at t = 0, or visual figure-digitization offset). Meanwhile, the naive 10x linear scaling counterfactual at 5.0M (extrapolating 0.5M sOCR = ${naiveRun.sOcrAmolPerCellS} amol/cell/s to Vmax = ${naiveRun.vmaxMolPerM3S.toExponential(1)} mol/(m^3*s)) FAILS DRAMATICALLY (RMSE = ${naiveRun.rmse.toFixed(3)}, ${naiveRatio.toFixed(1)}x worse than Table 2 5.0M), directly confirming Magliaro et al. cooperative density-dependent OCR drop.`,
   };
 }
 

@@ -209,14 +209,35 @@ export function mapCalibrationUncertaintyToPhysical(fit, unitContext) {
       schema: UNIT_BRIDGE_SCHEMA,
       estimable: false,
       q: null,
+      ci95LowQ: null,
+      ci95HighQ: null,
       vmaxMolPerM3S: null,
       vmaxCi95Low: null,
       vmaxCi95High: null,
+      rawVmaxCi95Low: null,
       impliedCellDensityPerMl: null,
       impliedCellDensityCi95: null,
       impliedOcrAmolPerCellS: null,
       impliedOcrCi95: null,
       note: 'Fit estimate q is unavailable or unidentifiable; cannot convert to physical units.',
+    };
+  }
+  if (fit.q < 0) {
+    return {
+      schema: UNIT_BRIDGE_SCHEMA,
+      estimable: false,
+      q: fit.q,
+      ci95LowQ: null,
+      ci95HighQ: null,
+      vmaxMolPerM3S: null,
+      vmaxCi95Low: null,
+      vmaxCi95High: null,
+      rawVmaxCi95Low: null,
+      impliedCellDensityPerMl: null,
+      impliedCellDensityCi95: null,
+      impliedOcrAmolPerCellS: null,
+      impliedOcrCi95: null,
+      note: 'Fit estimate q < 0 lies outside the nonnegative consumption domain [0, 2]; physical Vmax is unavailable.',
     };
   }
   const Lmm = finite(unitContext?.halfThicknessMm, 1e-6, 1e4, 'unitContext.halfThicknessMm');
@@ -263,6 +284,51 @@ export function mapCalibrationUncertaintyToPhysical(fit, unitContext) {
   };
 }
 
+/** Shared human-readable formatter for physical Vmax + 95% CI across 1D slab and 3D box UIs. */
+export function formatPhysicalCalibrationSummary(fit, unitContext) {
+  if (!fit || !unitContext || fit.q === null || fit.q === undefined || !Number.isFinite(fit.q)) return null;
+  let phys;
+  try {
+    phys = mapCalibrationUncertaintyToPhysical(fit, unitContext);
+  } catch {
+    return null;
+  }
+  if (fit.q < 0) {
+    return {
+      available: false,
+      estimable: false,
+      outOfDomain: true,
+      phys,
+      valueText: 'Non-physical (q < 0 lies outside [0, 2] consumption domain)',
+      inlineText: 'physical Vmax unavailable (q < 0 lies outside [0, 2] consumption domain)',
+      note: phys.note,
+    };
+  }
+  if (phys.estimable && Number.isFinite(phys.vmaxCi95Low) && Number.isFinite(phys.vmaxCi95High)) {
+    return {
+      available: true,
+      estimable: true,
+      outOfDomain: false,
+      phys,
+      valueText: `${phys.vmaxMolPerM3S.toExponential(3)} mol/(m³·s) · 95% [${phys.vmaxCi95Low.toExponential(3)}, ${phys.vmaxCi95High.toExponential(3)}]`,
+      inlineText: `physical Vmax=${phys.vmaxMolPerM3S.toExponential(3)} mol/(m³·s) [95% ${phys.vmaxCi95Low.toExponential(3)}–${phys.vmaxCi95High.toExponential(3)}]`,
+      note: phys.note,
+    };
+  }
+  if (Number.isFinite(phys.vmaxMolPerM3S)) {
+    return {
+      available: true,
+      estimable: false,
+      outOfDomain: false,
+      phys,
+      valueText: `${phys.vmaxMolPerM3S.toExponential(3)} mol/(m³·s) (CI unavailable)`,
+      inlineText: `physical Vmax=${phys.vmaxMolPerM3S.toExponential(3)} mol/(m³·s) (CI unavailable)`,
+      note: phys.note,
+    };
+  }
+  return null;
+}
+
 /** Convert dimensionless storyboard sliders and teaching flow-network settings into clearly
  * labeled hypothetical physical equivalents for side-by-side display. */
 export function storyboardPhysicalContext(parameters, flowState = null, scales = DEFAULT_STORYBOARD_PHYSICAL_SCALES) {
@@ -303,7 +369,16 @@ export function storyboardPhysicalContext(parameters, flowState = null, scales =
     : (channels ? perfusion : 0);
   const pressureDropPa = pressureDrive * s.referencePressureScalePa;
   const rawRes = Array.isArray(flowState?.branchResistances) ? flowState.branchResistances : [1, 1, 1];
-  const branchResistancesPaSPerM3 = rawRes.map((r, i) => finite(r, 1e-6, 1e6, `branchResistances[${i}]`) * s.referenceResistancePaSPerM3);
+  if (rawRes.length === 0) throw new RangeError('flowState.branchResistances must be non-empty');
+  const branchResDimless = rawRes.map((r, i) => finite(r, 1e-6, 1e6, `branchResistances[${i}]`));
+  const branchResistancesPaSPerM3 = branchResDimless.map(r => r * s.referenceResistancePaSPerM3);
+  // Ohm's law matching src/flow.js feed (1) + parallel branches + return (1) topology
+  const parallelConductance = branchResDimless.reduce((sum, r) => sum + (1 / r), 0);
+  const equivalentResistancePaSPerM3 = (2 + (1 / parallelConductance)) * s.referenceResistancePaSPerM3;
+  const networkFlowUlPerMin = pressureDropPa > 0
+    ? (pressureDropPa / equivalentResistancePaSPerM3) * 6e10
+    : 0;
+  const networkVelocityMmPerS = totalAreaMm2 > 0 ? (networkFlowUlPerMin / 60) / totalAreaMm2 : 0;
 
   return {
     schema: UNIT_BRIDGE_SCHEMA,
@@ -317,15 +392,9 @@ export function storyboardPhysicalContext(parameters, flowState = null, scales =
     meanVelocityMmPerS,
     pressureDropPa,
     branchResistancesPaSPerM3,
-    display: {
-      spacing: `${filamentSpacingMm.toFixed(2)} mm pitch`,
-      height: `${constructHeightMm.toFixed(2)} mm (${layers} layers)`,
-      density: `${cellDensityMPerMl.toFixed(1)}M cells/mL`,
-      flow: `${flowRateUlPerMin.toFixed(0)} uL/min`,
-      velocity: `${meanVelocityMmPerS.toFixed(2)} mm/s`,
-      pressureDrop: `${pressureDropPa.toFixed(1)} Pa`,
-      resistances: branchResistancesPaSPerM3.map(r => `${(r / 1e10).toFixed(2)}e10 Pa*s/m^3`).join(', '),
-    },
+    equivalentResistancePaSPerM3,
+    networkFlowUlPerMin,
+    networkVelocityMmPerS,
     notice: 'Hypothetical teaching unit mapping for the dimensionless storyboard and resistance network; not a measured bioprinter calibration or protocol.',
   };
 }

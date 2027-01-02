@@ -5,6 +5,7 @@ import { CALIBRATION_INPUT_SCHEMA, fitSlabDemand, studentT95 } from '../src/cali
 import { fitOxygen3DDemand, oxygen3DExample, parseOxygen3DMeasurements } from '../src/calibration3d.js';
 import { OXYGEN_DEFAULTS, solveOxygenBasis, sampleOxygenBasis } from '../src/oxygen3d.js';
 import { getUnitPreset, mapCalibrationUncertaintyToPhysical } from '../src/unit-bridge.js';
+import { lookupConvergenceReference } from '../src/gpu-studies.js';
 
 const makeSlabInput = measurements => ({
   schema: CALIBRATION_INPUT_SCHEMA,
@@ -114,4 +115,29 @@ test('fitOxygen3DDemand computes residual SE + 95% CI and combines GPU n=257 gri
   // Invalid negative wAtResolution in direct gpuReference is ignored safely instead of producing bogus error
   const fitBadRef = fitOxygen3DDemand(input, basis, { gpuReference: { wAtResolution: -0.5, w257: 0.5 } });
   assert.equal(fitBadRef.uncertainty.gridDiscretizationErrorQ, null);
+
+  // Unified lookupConvergenceReference() output accepted directly without any adapter
+  const lookupRef = lookupConvergenceReference(pdeAtlas, { boundaryMode: 'slab-x', demand: 1.0, resolution: 9 });
+  assert.ok(Number.isFinite(lookupRef.unitCenterW257) && lookupRef.unitCenterW257 > 0);
+  assert.ok(Number.isFinite(lookupRef.matchedLevel.unitCenterW) && lookupRef.matchedLevel.unitCenterW > 0);
+  const fitFromLookup = fitOxygen3DDemand(input, basis, { gpuReference: lookupRef });
+  assert.ok(Math.abs(fitFromLookup.uncertainty.gridDiscretizationErrorQ - fitWithGpu.uncertainty.gridDiscretizationErrorQ) < 1e-15);
+
+  // Mismatched boundaryMode or resolution in gpuReference is rejected safely (returns null grid error)
+  const wrongModeRef = lookupConvergenceReference(pdeAtlas, { boundaryMode: 'all-faces', demand: 1.0, resolution: 9 });
+  const fitWrongMode = fitOxygen3DDemand(input, basis, { gpuReference: wrongModeRef });
+  assert.equal(fitWrongMode.uncertainty.gridDiscretizationErrorQ, null);
+
+  const fitWrongRes = fitOxygen3DDemand(input, basis, { gpuReference: { wAtResolution: 0.49, w257: 0.5, resolution: 33 } });
+  assert.equal(fitWrongRes.uncertainty.gridDiscretizationErrorQ, null);
+
+  const fitZeroW = fitOxygen3DDemand(input, basis, { gpuReference: { unitCenterW257: 0.5, levels: [{ resolution: 9, unitCenterW: 0 }] } });
+  assert.equal(fitZeroW.uncertainty.gridDiscretizationErrorQ, null);
+
+  // Partial levels slice without a 257 entry still reports gpuRefResolution = 257 (the unitCenterW257 grid)
+  const fitPartialLevels = fitOxygen3DDemand(input, basis, {
+    gpuReference: { boundaryMode: 'slab-x', unitCenterW257: 0.50000757, levels: [{ resolution: 9, unitCenterW: 0.4938 }] },
+  });
+  assert.equal(fitPartialLevels.uncertainty.gpuRefResolution, 257);
+  assert.ok(fitPartialLevels.uncertainty.gridDiscretizationErrorQ > 0);
 });

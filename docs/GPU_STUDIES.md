@@ -1,6 +1,6 @@
 # Offline Google Colab GPU Reference Studies (`v0.28.0-dev` & `v0.29.0-dev`)
 
-Personal hobby and learning project developed with AI assistance. All studies documented here are **offline synthetic in-silico numerical explorations** run on a Google Colab GPU (`Tesla T4`, CUDA `13.0`, PyTorch `2.14.1+cu130`) and imported into `/workspace/bioprinting-workbench` as four manifest-pinned core JSON fixtures under `assets/gpu-studies/` (`196,953` bytes / `192.3 KiB` combined, under the `262,144`-byte / `256 KiB` cap) plus one dedicated v0.29 outside-tool `SimVascular/svVascularize` benchmark fixture (`32,802` bytes, under its `49,152`-byte cap).
+Personal hobby and learning project developed with AI assistance. All studies documented here are **offline synthetic in-silico numerical explorations** run on a Google Colab GPU (`Tesla T4`, CUDA `13.0`, PyTorch `2.14.1+cu130`) and imported into `/workspace/bioprinting-workbench` as four manifest-pinned core JSON fixtures under `assets/gpu-studies/` (`196,953` bytes / `192.3 KiB` combined, under the `262,144`-byte / `256 KiB` cap) plus one dedicated v0.29 outside-tool `SimVascular/svVascularize` benchmark fixture (`32,954` bytes, under its `49,152`-byte cap).
 
 **Explicit framing and boundaries:**
 - The live browser workbench remains **100% static, zero-install, zero-backend, zero-external-request WebGL2**.
@@ -138,20 +138,39 @@ To benchmark the in-repo Track 3.2 channel graphs against an independent publish
 
 - **Artifact & Colab Compute Receipt:**
   - File: `assets/gpu-studies/svvascularize-benchmark.json`
-  - Exact size: **`32,802` bytes** (`<= 49,152`-byte cap)
-  - Exact SHA-256: `b790b7a9bb974c92f1ed50eb03fa6f67e683d6f44d33daac79cb512ea90a7155` (pinned as Check #7 in `scripts/check-gpu-studies.mjs`)
-  - Exact Colab CU spend: **`1.14 CU`** (`4,169.78 → 4,168.64 CU` on dedicated Tesla T4; session `bioprint-v029` stopped cleanly after download)
-- **Transparent Raw vs. Equal-Volume Reporting:** Unmodified `svVascularize` forests generate capillary-scale vessel radii with much smaller raw lumen volumes (`0.07405 mm³` and `0.12394 mm³`, raw wall shear `1,044.3` and `604.6 dyn/cm²` at `250 µL/min`). Both the raw unmodified geometry and the uniformly scaled equal-volume geometry (`3.2000 mm³ = 5.0%` matching Track 3.2) are stored in the fixture and surfaced in `#gpu-svv-card`.
+  - Exact size: **`32,954` bytes** (`<= 49,152`-byte cap)
+  - Exact SHA-256: `8d74d0c150c888f5f1ae845b62b34804042bb495dcdc514c2db9b19dc9cb9c8e` (pinned as Check #7 in `scripts/check-gpu-studies.mjs`)
+  - Exact Colab CU spend: **`1.14 CU`** initial run (`4,169.78 → 4,168.64 CU`, session `bioprint-v029`) + **`~0.89 CU`** shared-VM delta for single-inlet/single-outlet stub boundary-fix regeneration (`4,167.35 → 4,166.46 CU`, session `bioprint-v029-fix` stopped cleanly while preserving shared VM; `~2.03 CU` total)
+- **Transparent Raw vs. Equal-Volume Reporting & Boundary Isolation:** Unmodified `svVascularize` forests generate capillary-scale vessel radii with much smaller raw lumen volumes (`0.07405 mm³` and `0.12394 mm³`, raw wall shear `1,044.3` and `604.6 dyn/cm²` at `250 µL/min`). Both the raw unmodified geometry and the uniformly scaled equal-volume geometry (`3.2000 mm³ = 5.0%` matching Track 3.2) are stored in the fixture and surfaced in `#gpu-svv-card`. During rasterization onto the `64³`/`128³` PDE grids, `x = -2 mm` and `x = +2 mm` face voxels are restricted strictly to the arterial `inlet-stub` and venous `outlet-stub` segments so scaled interior branches cannot breach the inlet/outlet planes as spurious boundary ports.
 
 ### Fair Equal-Volume (`3.20 mm³`) / Equal-Flow (`250 µL/min`) Comparison: `svVascularize` vs. Track 3.2
 
 | Network | Origin | Nodes / Edges | Raw Vol → Fair Vol (`mm³`) | Fair Max Shear (`dyn/cm²`, cap `10.0`) | Fair `ΔP` (`Pa`) | `64³` Starved (`Bathed` / `Sealed`) | `128³` Starved (`Bathed` / `Sealed`, `±grid pp`) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `svv-forest-8-terminals` | `SimVascular/svv 0.0.58` | `178N / 184E` | `0.07405 → 3.2000` (`×6.5739`) | **`3.676`** (`≤ 10`) | `15.85` | `1.03%` / `67.06%` | `1.09%` / `67.38%` (`±0.06` / `±0.32 pp`) |
-| `svv-forest-14-terminals` | `SimVascular/svv 0.0.58` | `310N / 322E` | `0.12394 → 3.2000` (`×5.0813`) | **`4.608`** (`≤ 10`) | `22.60` | `2.45%` / `53.38%` | `2.62%` / `55.11%` (`±0.17` / `±1.74 pp`) |
+| `svv-forest-8-terminals` | `SimVascular/svv 0.0.58` | `178N / 184E` | `0.07405 → 3.2000` (`×6.5739`) | **`3.676`** (`≤ 10`) | `15.85` | `1.05%` / `67.50%` | `1.10%` / `67.78%` (`±0.05` / `±0.29 pp`) |
+| `svv-forest-14-terminals` | `SimVascular/svv 0.0.58` | `310N / 322E` | `0.12394 → 3.2000` (`×5.0813`) | **`4.608`** (`≤ 10`) | `22.60` | `2.48%` / `53.73%` | `2.62%` / `55.11%` (`±0.14` / `±1.39 pp`) |
 | `dense-grid-pruned-topology` | In-repo Track 3.2 | `34N / 52E` | `— → 3.20` | `9.98` (`≤ 10`) | `66.83` | `0.90%` / `50.22%` | — (`64³` only) |
 | `gyroid-tpms-channel-graph` | In-repo Track 3.2 | `24N / 29E` | `— → 3.20` | `8.90` (`≤ 10`) | `31.40` | `0.00%` / `59.54%` | — (`64³` only) |
 | `murray-bifurcation-tree` | In-repo Track 3.2 | `24N / 37E` | `— → 3.20` | `10.02` (tol) | `30.73` | `0.96%` / `77.33%` | — (`64³` only) |
 | `teaching-baseline` | In-repo Track 3.2 | `4N / 5E` | `— → 3.20` | `1.51` (`≤ 10`) | `2.67` | `18.83%` / `91.70%` | — (`64³` only) |
 
-*Synthetic in-silico comparison only:* Every `svVascularize` solve maintains independent boundary-flux conservation error `<= 4.47e-14` (`<= 1e-3` gate) and Stokes divergence `<= 2.38e-5`. Neither in-repo topologies nor `svVascularize` forests represent wet-lab validation, printable biocompatibility, or host-anastomosing vasculature.
+*Synthetic in-silico comparison only:* Every `svVascularize` solve maintains independent boundary-flux conservation error `<= 7.71e-14` (`<= 1e-3` gate) and Stokes divergence `<= 2.38e-5`. Neither in-repo topologies nor `svVascularize` forests represent wet-lab validation, printable biocompatibility, or host-anastomosing vasculature.
+
+### Reproducing `assets/gpu-studies/svvascularize-benchmark.json` Offline
+
+```sh
+pip install svv==0.0.58 pyvista vtk scipy torch numpy
+PYTHONPATH=scripts/colab SVV_CHECKPOINT_DIR=/tmp/svv_ckpt \
+  SVV_OUT=assets/gpu-studies/svvascularize-benchmark.json \
+  python3 scripts/colab/run_svvascularize_benchmark.py
+```
+
+Clear `SVV_CHECKPOINT_DIR` (or set `SVV_FORCE_RERUN=1`) for a clean rebuild after modifying
+geometry or solver logic; checkpoints also embed a script/parameter SHA-256 fingerprint.
+
+`assets/gpu-studies/svvascularize-benchmark.json` is intentionally pinned **outside**
+`assets/gpu-studies/manifest.json` (`EXTERNAL_SVV_SPEC` in `scripts/check-gpu-studies.mjs`,
+so `node scripts/check-gpu-studies.mjs --write-manifest` leaves the 4-study `manifest.json` contract
+untouched). After any authorized regeneration, update `EXTERNAL_SVV_SPEC.bytes` and
+`EXTERNAL_SVV_SPEC.sha256` in `scripts/check-gpu-studies.mjs` and re-run
+`npm run gpu-studies:check` and `npm run verify:release`.

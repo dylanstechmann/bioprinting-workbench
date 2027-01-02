@@ -46,6 +46,8 @@ scripts or temporary reports should be published. Preserve project and vendored 
 
 Only after authorization, finalize versions/notes and reviewed commit, verify Pages source
 and publish within granted scope. Confirm deployed revision and live subpath worker,
-five assets, evidence panels, recipe cards, /13 download/restore and old-version migration. Reverting or
+five GLB assets, `assets/gpu-studies/*.json` (the four manifest-pinned studies plus
+`svvascularize-benchmark.json`), `#transient-oxygen-section`, `#experiment-benchmarks-section`,
+`#gpu-svv-card`, evidence panels, recipe cards, /13 download/restore and old-version migration. Reverting or
 redeploying the recorded prior revision is also a publication action needing permission.
 Never claim the published GitHub Pages site changed based on local tests alone.

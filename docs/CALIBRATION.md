@@ -7,8 +7,11 @@ model `steady-3d-box-constant-consumption`, units `dimensionless-ratio`, source
 metadata, dataKind, normalized domain min [-1,-1,-1]/max [1,1,1], boundaryMode
 `all-faces` or `slab-x`, and 1–100 unique `{id,position,concentration,boundary}` points.
 See `tests/fixtures/oxygen3d-synthetic.json` for a fully labeled synthetic example.
-Concentration is nonnegative and boundary strictly positive. No SI conversion or
-mapping from measurements to real tissue geometry is performed.
+Concentration is nonnegative and boundary strictly positive. Core calibration JSON files
+stay in dimensionless concentration-ratio units; the browser UI also offers an optional
+fixed-scale unit-bridge projection (`src/unit-bridge.js`) that maps fitted dimensionless
+`q` and its uncertainty bounds to an equivalent `Vmax` (`mol/m³/s`) for a chosen fixed
+`(L, D, C₀)` preset without implying tissue calibration or fitting `(L, D, C₀)`.
 
 For b_i = interpolated unit-demand solution w at each point and r_i = measured
 ratio, least squares gives q = sum[b_i(1-r_i)]/sum[b_i²]. Domain, diffusivity and
@@ -19,7 +22,22 @@ at no-flux faces. Boundary-only observations can be unidentifiable (denominator
 Applying an admissible estimate is always explicit, never automatic.
 
 Residual RMSE is in ratio units; neither residuals nor a close fit establish tissue
-validation. No uncertainty interval is invented. Provenance values are synthetic,
+validation. Both 1D slab (`src/calibration.js`) and 3D box (`src/calibration3d.js`) fits
+compute an explicit assumption-bound `uncertainty` block (using the `studentT95(dof)`
+critical-value helper for two-sided 95% Student-t intervals over observation residuals when
+`n >= 2` — returning `halfWidth95`, `ci95Low`, `ci95High`, `degreesOfFreedom`, `sampleStd`,
+`standardError`, `rangeHalfWidth`, and `estimable` in 1D — with `estimable: false` and
+null bounds when `n = 1` or the model is unidentifiable). In 3D (`fitOxygen3DDemand`),
+passing a `{ gpuReference }` from `lookupConvergenceReference()` (or `pdeAtlas` /
+`{ wAtResolution, w257 }` with matching `boundaryMode` and `resolution`) combines the
+two-sided 95% statistical fit half-width (`fitHalfWidth95`) in quadrature with the `n = 257`
+GPU grid discretization error term (`gridDiscretizationErrorQ`) into `combinedHalfWidth`,
+`ci95Low`, `ci95High`, and `gpuRefResolution`;
+when the GPU reference is unavailable, `gridDiscretizationErrorQ` is `null` and the UI
+labels the interval `fit-only` rather than `combined`. When `fit.q < 0` or `uncertainty`
+is non-estimable, `mapCalibrationUncertaintyToPhysical(fit, unitContext)` returns
+`estimable: false` with null physical `Vmax` bounds instead of fabricating negative or
+undefined ranges. Provenance values are synthetic,
 user-declared-measured (unverified), or unspecified. Legacy slab files default to
 unspecified; the built-in examples are synthetic. Both parsers limit input to
 256 KiB, validate real calendar dates/HTTP(S) URLs, and reject arithmetic overflow.
@@ -62,7 +80,9 @@ fetched from the network.
 
 For each pair, `q_i = 2 × (1 − center/boundary)`. The reported estimate is the mean `q`
 over all pairs, with the residual standard deviation across pairs, the min/max per-pair
-estimates, and the pair count. An estimate outside `[0, 2]` is flagged as outside the
+estimates, the pair count, and an `uncertainty` block (`halfWidth95`, `ci95Low`, `ci95High`,
+`estimable` computed via the `studentT95(dof)` critical-value helper; `estimable: false` for
+`n = 1` single-pair inputs). An estimate outside `[0, 2]` is flagged as outside the
 model domain: the slab assumptions do not hold for those values.
 
 ## What the fit is not

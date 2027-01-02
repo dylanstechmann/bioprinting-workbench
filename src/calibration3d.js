@@ -21,33 +21,64 @@ export function parseOxygen3DMeasurements(value) {
   });
   return { schema: CALIBRATION_3D_SCHEMA, model: OXYGEN_MODEL, dataKind: validateDataKind(raw.dataKind), source: validateSource(raw.source), units: raw.units, domain: { min: [-1, -1, -1], max: [1, 1, 1], boundaryMode: raw.domain.boundaryMode }, measurements };
 }
-function resolveGpuGridError(gpuReference, resolution, boundaryMode, q) {
-  if (!gpuReference || typeof gpuReference !== 'object' || q === null || !Number.isFinite(q)) {
-    return { gridDiscretizationErrorQ: null, gpuRefResolution: null };
-  }
-  // Support direct { wAtResolution, w257 }, mode slice { unitCenterW257, levels }, or full PDE atlas
-  if (Number.isFinite(gpuReference.wAtResolution) && gpuReference.wAtResolution > 0 && Number.isFinite(gpuReference.w257) && gpuReference.w257 > 0) {
-    const refRes = Number.isInteger(gpuReference.gpuRefResolution) && gpuReference.gpuRefResolution > 0
+/** Canonical GPU grid-reference parser shared by fitOxygen3DDemand() and UI provenance snapshots.
+ * Accepts { wAtResolution, w257 }, lookupConvergenceReference() output, mode slice
+ * { unitCenterW257, levels }, or full PDE atlas { boxConvergence }. Returns null when invalid or mismatched. */
+export function normalizeGpuGridReference(gpuReference, { resolution, boundaryMode } = {}) {
+  if (!gpuReference || typeof gpuReference !== 'object') return null;
+  if (gpuReference.boundaryMode !== undefined && gpuReference.boundaryMode !== boundaryMode) return null;
+  if (gpuReference.resolution !== undefined && gpuReference.resolution !== resolution) return null;
+
+  if (
+    Number.isFinite(gpuReference.wAtResolution) && gpuReference.wAtResolution > 0
+    && Number.isFinite(gpuReference.w257) && gpuReference.w257 > 0
+  ) {
+    const gpuRefResolution = Number.isInteger(gpuReference.gpuRefResolution) && gpuReference.gpuRefResolution > 0
       ? gpuReference.gpuRefResolution
       : 257;
     return {
-      gridDiscretizationErrorQ: (Math.abs(gpuReference.wAtResolution - gpuReference.w257) / gpuReference.w257) * Math.abs(q),
-      gpuRefResolution: refRes,
+      boundaryMode,
+      resolution,
+      wAtResolution: gpuReference.wAtResolution,
+      w257: gpuReference.w257,
+      unitCenterW257: gpuReference.w257,
+      matchedUnitCenterW: gpuReference.wAtResolution,
+      gpuRefResolution,
     };
   }
   const modeSlice = gpuReference.boxConvergence?.[boundaryMode] ?? gpuReference;
   const w257 = modeSlice?.unitCenterW257;
-  const level = Array.isArray(modeSlice?.levels)
+  const matched = modeSlice?.matchedLevel?.resolution === resolution ? modeSlice.matchedLevel : null;
+  const level = matched ?? (Array.isArray(modeSlice?.levels)
     ? modeSlice.levels.find(l => l.resolution === resolution)
-    : null;
-  if (Number.isFinite(w257) && w257 > 0 && Number.isFinite(level?.unitCenterW)) {
-    const fineRes = Math.max(...modeSlice.levels.map(l => l.resolution));
+    : null);
+  const wAtRes = level?.unitCenterW ?? modeSlice?.matchedUnitCenterW;
+  if (Number.isFinite(w257) && w257 > 0 && Number.isFinite(wAtRes) && wAtRes > 0) {
+    const gpuRefResolution = Number.isInteger(modeSlice?.gpuRefResolution) && modeSlice.gpuRefResolution > 0
+      ? modeSlice.gpuRefResolution
+      : 257;
     return {
-      gridDiscretizationErrorQ: (Math.abs(level.unitCenterW - w257) / w257) * Math.abs(q),
-      gpuRefResolution: Number.isFinite(fineRes) ? fineRes : 257,
+      boundaryMode,
+      resolution,
+      wAtResolution: wAtRes,
+      w257,
+      unitCenterW257: w257,
+      matchedUnitCenterW: wAtRes,
+      gpuRefResolution,
     };
   }
-  return { gridDiscretizationErrorQ: null, gpuRefResolution: null };
+  return null;
+}
+
+function resolveGpuGridError(gpuReference, resolution, boundaryMode, q) {
+  if (q === null || !Number.isFinite(q)) {
+    return { gridDiscretizationErrorQ: null, gpuRefResolution: null };
+  }
+  const norm = normalizeGpuGridReference(gpuReference, { resolution, boundaryMode });
+  if (!norm) return { gridDiscretizationErrorQ: null, gpuRefResolution: null };
+  const gridDiscretizationErrorQ = (Math.abs(norm.wAtResolution - norm.w257) / norm.w257) * Math.abs(q);
+  if (!Number.isFinite(gridDiscretizationErrorQ)) return { gridDiscretizationErrorQ: null, gpuRefResolution: null };
+  return { gridDiscretizationErrorQ, gpuRefResolution: norm.gpuRefResolution };
 }
 
 export function fitOxygen3DDemand(raw, basis, { gpuReference = null } = {}) {

@@ -4,6 +4,7 @@ import {
   PRINTING_WORKFLOW_SCHEMA,
   PRINTING_WORKFLOW_IDS,
   PRINTING_WORKFLOWS,
+  MAX_CONSTRUCT_CELLS,
   validatePrintingWorkflowId,
   getPrintingWorkflow,
   stageCopyForWorkflow,
@@ -92,6 +93,13 @@ test('sceneCellLayoutForWorkflow keeps Stage 2 acellular in scaffold-first and e
   assert.equal(sfLayout3Start.count, 0);
   assert.equal(sfLayout3Start.showMatrix, false);
 
+  // Stage 2 -> Stage 3 matrixScaleY continuity for cell-laden at printed=1 -> progress=0
+  const clStage2End = sceneCellLayoutForWorkflow('cell-laden', { stage: 1, printed: 1, occupancy: 0, progress: 1 }, DEFAULTS);
+  const clStage3Start = sceneCellLayoutForWorkflow('cell-laden', { stage: 2, printed: 1, occupancy: 0, progress: 0 }, DEFAULTS);
+  assert.equal(MAX_CONSTRUCT_CELLS, 360);
+  assert.ok(Math.abs(clStage2End.matrixScaleY - clStage3Start.matrixScaleY) < 1e-12, 'cell-laden Stage 2 -> 3 matrixScaleY must be continuous');
+  assert.equal(clStage2End.count, clStage3Start.count);
+
   // Stage 1 (expansion in dish): neither workflow shows construct cells yet
   const stage1 = sample(0.5, DEFAULTS);
   assert.equal(sceneCellLayoutForWorkflow('scaffold-first', stage1, DEFAULTS).visible, false);
@@ -104,8 +112,8 @@ test('oxygenInitialProfileForWorkflow distinguishes uniform t=0 demand vs periph
 
   assert.equal(cl.consumptionStartsAtPrintEnd, true);
   assert.equal(sf.consumptionStartsAtPrintEnd, false);
-  assert.equal(cl.spatialFactor(0), 1.0);
-  assert.equal(cl.spatialFactor(1), 1.0);
-  assert.ok(sf.spatialFactor(0) < sf.spatialFactor(1), 'scaffold-first starts lower at core than surface');
-  assert.throws(() => sf.spatialFactor(1.5), RangeError);
+  assert.equal(cl.initialOccupancyProfile, 'uniform');
+  assert.equal(sf.initialOccupancyProfile, 'surface-biased');
+  assert.equal('spatialFactor' in cl, false);
+  assert.equal('spatialFactor' in sf, false);
 });

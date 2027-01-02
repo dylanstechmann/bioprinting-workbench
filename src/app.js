@@ -38,9 +38,11 @@ import { createEvidenceLedgerUI } from './evidence-ledger-ui.js';
 import { createScenarioPresetsUI } from './scenario-presets-ui.js';
 import { createShortcutsDrawerUI } from './shortcuts-drawer-ui.js';
 import { createGpuStudiesUI } from './gpu-studies-ui.js';
-import { mapCalibrationUncertaintyToPhysical } from './unit-bridge.js';
-import { getPrintingWorkflow, stageCopyForWorkflow, validatePrintingWorkflowId } from './printing-workflows.js';
-import { createV029UI } from './v029-ui.js';
+import { formatPhysicalCalibrationSummary } from './unit-bridge.js';
+import { MAX_CONSTRUCT_CELLS, getPrintingWorkflow, sceneCellLayoutForWorkflow, stageCopyForWorkflow, validatePrintingWorkflowId } from './printing-workflows.js';
+import { createUnitBridgeUI } from './unit-bridge-ui.js';
+import { createTransientOxygenUI } from './transient-oxygen-ui.js';
+import { createExperimentBenchmarksUI } from './experiment-benchmarks-ui.js';
 
 const $ = id => document.getElementById(id);
 let parameters = { ...DEFAULTS }, time = 0, playing = false, last = 0, lab = null;
@@ -54,7 +56,8 @@ let crossRefUI = null, activeWorkspaceArea = 'studio', workspaceShell = null;
 let presentationUI = null, refreshScientificOverlays = () => {};
 let layerCutReadoutUI = null, tradeoffExplorerUI = null, programGraphUI = null;
 let scenarioPresetsUI = null, shortcutsDrawerUI = null, evidenceLedgerUI = null;
-let gpuStudiesUI = null, gpuOverlayEdges = null, v029UI = null;
+let gpuStudiesUI = null, gpuOverlayEdges = null;
+let unitBridgeUI = null, transientOxygenUI = null, experimentBenchmarksUI = null;
 const learningUI = createCellLearningUI({ elements: $, onStateChange: () => { scenarioPresetsUI?.clearActive?.(); programGraphUI?.render?.(); } });
 // Bounded in-memory capture of native fit/model/sweep/study work for inspectable history and
 // explicit exchange export. Nothing here is auto-applied, uploaded or validated scientifically.
@@ -98,7 +101,7 @@ function drawOxygen() {
   $('oxygen-graph').setAttribute('aria-label', `Illustrative oxygen profile. Dimensionless center concentration ${result.center.toFixed(2)}, boundary concentration 1.`);
   refreshScientificOverlays();
   layerCutReadoutUI?.refresh?.();
-  v029UI?.refreshSlabUnits?.();
+  unitBridgeUI?.refreshSlabUnits?.();
 }
 $('demand').addEventListener('input', () => { scenarioPresetsUI?.clearActive?.(); drawOxygen(); });
 drawOxygen();
@@ -375,36 +378,20 @@ function showCalibration(errorMessage) {
   } else if (unc) {
     line('95% CI for q', `Not estimable (n=${fit.n}, dof=0; requires ≥ 2 measurements)`);
   }
-  const unitCtx = v029UI?.getActiveUnitContext?.();
-  if (unitCtx) {
-    if (fit.q < 0) {
-      line(`mapped physical Vmax (${unitCtx.presetId})`, 'Non-physical (q < 0 lies outside [0, 2] consumption domain)');
-      if (unc?.note) {
-        const physNote = document.createElement('p');
-        physNote.className = 'micro';
-        physNote.textContent = unc.note;
-        box.append(physNote);
-      }
-    } else {
-      try {
-        const phys = mapCalibrationUncertaintyToPhysical(fit, unitCtx);
-        if (phys.estimable && Number.isFinite(phys.vmaxCi95Low) && Number.isFinite(phys.vmaxCi95High)) {
-          line(`mapped physical Vmax (${unitCtx.presetId})`, `${phys.vmaxMolPerM3S.toExponential(3)} mol/(m³·s) · 95% [${phys.vmaxCi95Low.toExponential(3)}, ${phys.vmaxCi95High.toExponential(3)}]`);
-        } else if (Number.isFinite(phys.vmaxMolPerM3S)) {
-          line(`mapped physical Vmax (${unitCtx.presetId})`, `${phys.vmaxMolPerM3S.toExponential(3)} mol/(m³·s) (CI not estimable)`);
-        }
-        const noteText = unc?.note && phys.note && unc.note !== phys.note
-          ? `${unc.note} ${phys.note}`
-          : (phys.note || unc?.note || '');
-        if (noteText) {
-          const physNote = document.createElement('p');
-          physNote.className = 'micro';
-          physNote.textContent = noteText;
-          box.append(physNote);
-        }
-      } catch {
-        // Ignore optional unit context conversion error
-      }
+  const unitCtx = unitBridgeUI?.getActiveUnitContext?.();
+  const physSummary = formatPhysicalCalibrationSummary(fit, unitCtx);
+  if (physSummary) {
+    line(`mapped physical Vmax (${unitCtx.label}, L=${Number(unitCtx.halfThicknessMm).toPrecision(3)} mm, ${unitCtx.parameterOrigin}; set in Models → 1D oxygen slab)`, physSummary.valueText);
+    const noteText = physSummary.outOfDomain
+      ? (unc?.note || physSummary.note || '')
+      : (unc?.note && physSummary.note && unc.note !== physSummary.note
+        ? `${unc.note} ${physSummary.note}`
+        : (physSummary.note || unc?.note || ''));
+    if (noteText) {
+      const physNote = document.createElement('p');
+      physNote.className = 'micro';
+      physNote.textContent = noteText;
+      box.append(physNote);
     }
   }
   if (!fit.inDomain) { const warn = document.createElement('p'); warn.className = 'calibration-warning'; warn.textContent = 'Estimate falls outside the model domain [0, 2]; the slab assumptions do not hold for these values.'; box.append(warn); }
@@ -446,15 +433,15 @@ $('load-example').addEventListener('click', async () => {
 });
 $('clear-calibration').addEventListener('click', () => { calibrationGeneration++; calibration = { ...NO_CALIBRATION }; showCalibration(); });
 showCalibration();
-const sharedAnalysisClient = createAnalysisClient();
 analysisUI = createAnalysisUI({
   elements: $,
-  client: sharedAnalysisClient,
-  onStateChange: () => { v029UI?.refreshBox3DUnits?.(); v029UI?.refreshStoryboardUnits?.(); },
-  onFlow: result => { lab?.setFlowResult(result); refreshScientificOverlays(); gpuStudiesUI?.refreshFlowDrive?.(); v029UI?.refreshStoryboardUnits?.(); },
-  onFieldChange: () => { refreshScientificOverlays(); layerCutReadoutUI?.refresh?.(); gpuStudiesUI?.refreshSurrogateComparison?.(); v029UI?.refreshBox3DUnits?.(); },
+  client: createAnalysisClient(),
+  onStateChange: () => { unitBridgeUI?.refreshBox3DUnits?.(); unitBridgeUI?.refreshStoryboardUnits?.(); },
+  onInputRevert: () => { unitBridgeUI?.refreshBox3DUnits?.(); },
+  onFlow: result => { lab?.setFlowResult(result); refreshScientificOverlays(); gpuStudiesUI?.refreshFlowDrive?.(); unitBridgeUI?.refreshStoryboardUnits?.(); },
+  onFieldChange: () => { refreshScientificOverlays(); layerCutReadoutUI?.refresh?.(); gpuStudiesUI?.refreshSurrogateComparison?.(); unitBridgeUI?.refreshBox3DUnits?.(); },
   getGpuConvergenceReference: spec => gpuStudiesUI?.getConvergenceReference?.(spec) ?? null,
-  getUnitContext: () => v029UI?.getActiveUnitContext?.() ?? null,
+  getUnitContext: () => unitBridgeUI?.getActiveUnitContext?.() ?? null,
   onFitRun: record => captureRun({
     id: `box-${record.id}${record.application ? '-applied' : ''}`, kind: 'fit-run', modelId: 'box-oxygen', status: record.status,
     createdAt: record.application ? record.application.appliedAt : record.finishedAt,
@@ -480,11 +467,12 @@ gpuStudiesUI = createGpuStudiesUI({
     gpuOverlayEdges = edges;
     refreshScientificOverlays();
   },
+  onLoaded: () => {
+    analysisUI?.refreshGpuReference?.();
+  },
 });
-v029UI = createV029UI({
+unitBridgeUI = createUnitBridgeUI({
   elements: $,
-  analysisClient: sharedAnalysisClient,
-  scheduleBenchmarks: false,
   getSlabDemand: () => {
     const raw = $('demand')?.value;
     return raw === undefined || raw === null || String(raw).trim() === '' ? NaN : Number(raw);
@@ -498,10 +486,6 @@ v029UI = createV029UI({
     const raw = $('oxygen3d-demand')?.value;
     return raw === undefined || raw === null || String(raw).trim() === '' ? NaN : Number(raw);
   },
-  getBox3DSettings: () => analysisUI?.getState?.().oxygen3d?.settings ?? {
-    demand: Number($('oxygen3d-demand').value),
-    boundaryMode: $('oxygen3d-boundary').value,
-  },
   getStoryboardParameters: () => ({ ...parameters }),
   getFlowState: () => analysisUI?.getState?.().flow ?? null,
   onUnitContextChange: () => {
@@ -509,10 +493,25 @@ v029UI = createV029UI({
     analysisUI?.refreshUnitContext?.();
   },
 });
+$('oxygen3d-demand')?.addEventListener('input', () => {
+  unitBridgeUI?.refreshBox3DUnits?.();
+});
+transientOxygenUI = createTransientOxygenUI({
+  elements: $,
+  getBox3DSettings: () => analysisUI?.getState?.().oxygen3d?.settings ?? {
+    demand: Number($('oxygen3d-demand').value),
+    boundaryMode: $('oxygen3d-boundary').value,
+  },
+});
+experimentBenchmarksUI = createExperimentBenchmarksUI({
+  elements: $,
+  scheduleOnInit: false,
+});
 $('printing-workflow')?.addEventListener('change', event => {
   try {
     printingWorkflow = validatePrintingWorkflowId(event.target.value);
-    v029UI?.setWorkflow?.(printingWorkflow);
+    scenarioPresetsUI?.clearActive?.();
+    transientOxygenUI?.setWorkflow?.(printingWorkflow);
     render();
   } catch {
     event.target.value = printingWorkflow;
@@ -537,7 +536,7 @@ layerCutReadoutUI = createLayerCutReadoutUI({
   },
   webglAvailable: Boolean(lab),
 });
-workspaceShell = createWorkspaceShell({ root: document, onAreaChange: area => { activeWorkspaceArea = area; if (area !== 'studio' && playing) pause(); if (area === 'models') v029UI?.scheduleBenchmarksRender?.(); } });
+workspaceShell = createWorkspaceShell({ root: document, onAreaChange: area => { activeWorkspaceArea = area; if (area !== 'studio' && playing) pause(); if (area === 'models') experimentBenchmarksUI?.scheduleBenchmarksRender?.(); } });
 programGraphUI = createResearchProgramGraphUI({
   elements: $,
   getSelectedBuildIds: () => learningUI.getState().researchProgram.selectedNodeIds,
@@ -563,6 +562,9 @@ function prepareScenarioApplication(raw) {
 }
 function commitScenarioApplication({ scenario, nextCalibration }) {
   calibrationGeneration++; pause(); parameters = { ...scenario.parameters }; time = scenario.time; procedureState = scenario.procedure; calibration = nextCalibration;
+  printingWorkflow = 'scaffold-first';
+  if ($('printing-workflow')) $('printing-workflow').value = 'scaffold-first';
+  transientOxygenUI?.setWorkflow?.('scaffold-first');
   for (const key of Object.keys(parameters)) { if (key === 'channels') $(key).checked = parameters[key]; else $(key).value = parameters[key]; }
   $('demand').value = scenario.analyses.slab.demand; drawOxygen();
   $('cutaway').checked = scenario.view.reveal; cameraView = scenario.view.camera; lab?.view(cameraView); $('view-label').textContent = CAMERA_LABELS[cameraView] ?? `${cameraView.toUpperCase()} VIEW`;
@@ -656,9 +658,16 @@ function updateScene(clock = sceneClock) {
   $('filaments').textContent = lab ? lab.update(s, parameters, $('cutaway').checked, clock, printingWorkflow) : '—';
   return s;
 }
+function displayedOccupancyText(s) {
+  const displayedOccupancy = printingWorkflow === 'cell-laden'
+    ? sceneCellLayoutForWorkflow(printingWorkflow, s, parameters).count / MAX_CONSTRUCT_CELLS
+    : s.occupancy;
+  return `${Math.round(displayedOccupancy * 100)}%`;
+}
 function updateTimeDisplay(s) {
   $('timeline').value = time;
   $('phase').textContent = `0${s.stage + 1} / 05`;
+  $('occupancy').textContent = displayedOccupancyText(s);
 }
 function render() {
   const s = sample(time, parameters), stage = STAGES[s.stage];
@@ -666,20 +675,27 @@ function render() {
   const stageCopy = stageCopyForWorkflow(printingWorkflow, s.stage, stage);
   analysisUI?.setFlowControls(parameters.channels, parameters.perfusion);
   for (const key of ['spacing', 'layers', 'population', 'perfusion']) $('' + key + '-value').textContent = key === 'layers' ? parameters[key] : parameters[key].toFixed(2);
-  if ($('printing-workflow-summary')) $('printing-workflow-summary').textContent = wf.summary;
-  if ($('printing-workflow-cue')) $('printing-workflow-cue').textContent = stageCopy.couplingCue;
+  const wfSummaryEl = $('printing-workflow-summary');
+  if (wfSummaryEl && wfSummaryEl.textContent !== wf.summary) wfSummaryEl.textContent = wf.summary;
+  const wfCueEl = $('printing-workflow-cue');
+  if (wfCueEl && wfCueEl.textContent !== stageCopy.couplingCue) wfCueEl.textContent = stageCopy.couplingCue;
   const unlocked = unlockedStages(procedureState);
   let highestUnlocked = 0; for (let i = 0; i < 5 && unlocked[i]; i++) highestUnlocked = i;
-  stageButtons.forEach((b, i) => { b.setAttribute('aria-pressed', String(i === s.stage)); b.disabled = !unlocked[i]; b.setAttribute('aria-disabled', String(!unlocked[i])); b.classList.toggle('locked', !unlocked[i]); });
+  stageButtons.forEach((b, i) => {
+    b.setAttribute('aria-pressed', String(i === s.stage));
+    b.setAttribute('aria-label', stageCopyForWorkflow(printingWorkflow, i, STAGES[i]).title);
+    b.disabled = !unlocked[i];
+    b.setAttribute('aria-disabled', String(!unlocked[i]));
+    b.classList.toggle('locked', !unlocked[i]);
+  });
   $('timeline').max = String(highestUnlocked + .999);
   updateWalkthrough();
   $('scene-title').textContent = stageCopy.title; $('stage-title').textContent = stageCopy.title; $('description').textContent = stageCopy.description; $('equipment').textContent = stageCopy.equipment;
   updateTimeDisplay(s);
-  $('occupancy').textContent = `${Math.round(s.occupancy * 100)}%`;
   $('warning').textContent = stageCopy.warning
     ? stageCopy.warning
     : s.stage === 4 ? `${parameters.recipient === 'human' ? 'Human' : 'Animal'} context only. Integration is not simulated or established.` : s.stage === 3 ? parameters.channels ? 'Designed channels ≠ functional blood vessels.' : 'Channels disabled: no illustrative perfusion.' : 'Synthetic progression · no biological timescale.';
-  v029UI?.refreshStoryboardUnits?.();
+  unitBridgeUI?.refreshStoryboardUnits?.();
   layerCutReadoutUI?.refresh?.();
   updateScene();
 }
@@ -689,7 +705,9 @@ function disposeApp() {
   appDisposed = true;
   if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
   if (exportUrl) { URL.revokeObjectURL(exportUrl); exportUrl = null; }
-  v029UI?.dispose?.();
+  unitBridgeUI?.dispose?.();
+  transientOxygenUI?.dispose?.();
+  experimentBenchmarksUI?.dispose?.();
   shortcutsDrawerUI?.dispose?.();
   scenarioPresetsUI?.dispose?.();
   gpuStudiesUI?.dispose?.();
@@ -735,5 +753,38 @@ function frame(now) {
   if (shouldDrawFrame(frameState)) lab?.draw();
   rafId = requestAnimationFrame(frame);
 }
-globalThis.bioprintingWorkbench = { exportScenario: () => JSON.parse(serializeScenario(scenarioState())), diagnostics: () => ({ ...snapshot(time, parameters), playing, printingWorkflow, workspace: workspaceShell?.getState() ?? { activeArea: 'studio', activeResearchCardId: null }, procedure: procedureSummary(procedureState), calibration: calibration.status === 'loaded' ? { status: 'loaded', q: calibration.fit.q, n: calibration.fit.n } : { status: calibration.status }, analyses: analysisUI?.diagnostics(), learning: learningUI.diagnostics(), capturedRuns: runRegistry.list().map(({ id, graphicsMode }) => ({ id, graphicsMode })), graphics: lab?.diagnostics() ?? { webgl: false, environment: environmentTheme } }) };
+globalThis.bioprintingWorkbench = {
+  exportScenario: () => JSON.parse(serializeScenario(scenarioState())),
+  diagnostics: () => ({
+    ...snapshot(time, parameters),
+    playing,
+    printingWorkflow,
+    workspace: workspaceShell?.getState() ?? { activeArea: 'studio', activeResearchCardId: null },
+    procedure: procedureSummary(procedureState),
+    calibration: calibration.status === 'loaded'
+      ? {
+        status: 'loaded',
+        q: calibration.fit.q,
+        n: calibration.fit.n,
+        uncertainty: calibration.fit.uncertainty
+          ? {
+            estimable: Boolean(calibration.fit.uncertainty.estimable),
+            degreesOfFreedom: calibration.fit.uncertainty.degreesOfFreedom ?? null,
+            halfWidth95: calibration.fit.uncertainty.halfWidth95 ?? null,
+            ci95Low: calibration.fit.uncertainty.ci95Low ?? null,
+            ci95High: calibration.fit.uncertainty.ci95High ?? null,
+          }
+          : null,
+      }
+      : { status: calibration.status },
+    analyses: analysisUI?.diagnostics(),
+    unitBridge: unitBridgeUI?.diagnostics?.() ?? null,
+    transientOxygen: transientOxygenUI?.diagnostics?.() ?? null,
+    experimentBenchmarks: experimentBenchmarksUI?.diagnostics?.() ?? null,
+    gpuStudies: gpuStudiesUI?.diagnostics?.() ?? null,
+    learning: learningUI.diagnostics(),
+    capturedRuns: runRegistry.list().map(({ id, graphicsMode }) => ({ id, graphicsMode })),
+    graphics: lab?.diagnostics() ?? { webgl: false, environment: environmentTheme },
+  }),
+};
 render(); rafId = requestAnimationFrame(frame);

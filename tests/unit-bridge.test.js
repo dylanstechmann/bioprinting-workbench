@@ -9,6 +9,7 @@ import {
   physicalToDimensionlessQ,
   dimensionlessQToPhysical,
   mapCalibrationUncertaintyToPhysical,
+  formatPhysicalCalibrationSummary,
   storyboardPhysicalContext,
   formatDuration,
 } from '../src/unit-bridge.js';
@@ -90,6 +91,37 @@ test('storyboardPhysicalContext labels outputs hypothetical-controls and respect
   assert.equal(noFlow.flowRateUlPerMin, 0);
   assert.equal(noFlow.meanVelocityMmPerS, 0);
   assert.equal(noFlow.pressureDropPa, 0);
+  assert.equal(noFlow.networkFlowUlPerMin, 0);
+  assert.equal(noFlow.networkVelocityMmPerS, 0);
+  assert.equal('display' in ctx, false, 'unused display bundle removed');
+
+  // Ohm's law consistency: increasing branch resistances increases R_eq and lowers networkFlowUlPerMin & networkVelocityMmPerS
+  const lowR = storyboardPhysicalContext(DEFAULTS, { enabled: true, pressureDrive: 0.6, branchResistances: [1, 1, 1] });
+  const highR = storyboardPhysicalContext(DEFAULTS, { enabled: true, pressureDrive: 0.6, branchResistances: [4, 4, 4] });
+  assert.ok(highR.equivalentResistancePaSPerM3 > lowR.equivalentResistancePaSPerM3);
+  assert.ok(highR.networkFlowUlPerMin < lowR.networkFlowUlPerMin);
+  assert.ok(highR.networkVelocityMmPerS < lowR.networkVelocityMmPerS);
+  // Exact Ohm's law check: R_eq = (2 + 1/3) * 2.4e10, dP = 60 Pa -> Q = 60 / (7/3 * 2.4e10) * 6e10 = 64.2857 uL/min
+  assert.ok(Math.abs(lowR.networkFlowUlPerMin - (60 / ((2 + 1 / 3) * 2.4e10)) * 6e10) < 1e-9);
+});
+
+test('mapCalibrationUncertaintyToPhysical guards fit.q < 0 directly and formatPhysicalCalibrationSummary formats all states', () => {
+  const preset = getUnitPreset('carroll-2021-cc-20m');
+  const neg = mapCalibrationUncertaintyToPhysical({ q: -0.25, uncertainty: { estimable: true, ci95Low: -0.4, ci95High: -0.1 } }, preset);
+  assert.equal(neg.estimable, false);
+  assert.equal(neg.vmaxMolPerM3S, null);
+  assert.equal(neg.vmaxCi95Low, null);
+  assert.equal(neg.vmaxCi95High, null);
+  assert.match(neg.note, /q < 0/);
+
+  const negSummary = formatPhysicalCalibrationSummary({ q: -0.25, uncertainty: { estimable: true, ci95Low: -0.4, ci95High: -0.1 } }, preset);
+  assert.equal(negSummary.outOfDomain, true);
+  assert.match(negSummary.inlineText, /physical Vmax unavailable/);
+
+  const posSummary = formatPhysicalCalibrationSummary({ q: 1.2, uncertainty: { estimable: true, ci95Low: 1.1, ci95High: 1.3 } }, preset);
+  assert.equal(posSummary.available, true);
+  assert.equal(posSummary.estimable, true);
+  assert.match(posSummary.inlineText, /physical Vmax=.*\[95%/);
 });
 
 test('formatDuration formats edge values cleanly and unit bridge rejects invalid inputs', () => {
@@ -108,6 +140,7 @@ test('formatDuration formats edge values cleanly and unit bridge rejects invalid
   assert.throws(() => dimensionlessQToPhysical(-0.1, { halfThicknessMm: 1, diffusivityM2PerS: 2e-9, boundaryC0MolPerM3: 0.185 }), RangeError);
   assert.throws(() => storyboardPhysicalContext(DEFAULTS, null, { sceneConstructSpan: 0 }), RangeError);
   assert.throws(() => storyboardPhysicalContext(DEFAULTS, null, []), TypeError);
+  assert.throws(() => storyboardPhysicalContext(DEFAULTS, { enabled: true, pressureDrive: 0.6, branchResistances: [] }), RangeError);
   assert.throws(
     () => mapCalibrationUncertaintyToPhysical(
       { q: 1.0, uncertainty: { estimable: true, ci95Low: 0.8, ci95High: 1.2 } },

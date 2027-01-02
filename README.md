@@ -155,7 +155,7 @@ equipment, patient records or experimental measurements are connected.
   [atlas write-up](docs/ATLAS.md)).
 - `src/gpu-studies.js`, `src/gpu-surrogate.js`, `src/gpu-studies-ui.js`,
   `src/external-vascular-benchmark.js`, `assets/gpu-studies/*.json`: compact provenance-hashed
-  static fixtures (`192.3 KiB` / `196,953` B across 4 core tracks plus a `32,802`-byte outside-tool
+  static fixtures (`192.3 KiB` / `196,953` B across 4 core tracks plus a `32,954`-byte outside-tool
   `SimVascular/svVascularize` benchmark fixture) from offline Google Colab GPU studies (`257³`
   float64 box convergence & `128³` advective no-lumen-pin perfusion O₂ atlas, 6 fair
   equal-volume/equal-flow channel networks compatible with `src/flow.js`, `1,512,000`-draw per-ink
@@ -163,14 +163,17 @@ equipment, patient records or experimental measurements are connected.
   live PCG solver, and equal-volume/equal-flow `svVascularize` arterial–venous forest comparisons;
   see [GPU studies write-up](docs/GPU_STUDIES.md) for caveats). Synthetic in-silico studies only;
   not wet-lab calibration or independent scientific review.
-- `src/unit-bridge.js`, `src/transient-oxygen.js`, `src/experiment-evidence.js`,
-  `src/experiment-benchmarks.js`, `src/printing-workflows.js`, `src/v029-ui.js`: bidirectional
-  real-unit context beside dimensionless sliders, 1D/3D transient oxygen depletion and
-  pre-perfusion countdowns, pre-registered comparisons against published SWIFT 2019, Carroll 2021,
-  and pixel-digitized Magliaro 2019 studies (reporting hits and misses equally without post-hoc
-  fitting), 95% calibration uncertainty intervals, and separate `Scaffold-first seeding` vs.
-  `Cell-laden bioink printing` Studio workflows. Idealized transport checks and teaching illustrations
-  only; never biological validation or wet-lab protocol advice.
+- `src/unit-bridge.js`, `src/unit-bridge-ui.js`, `src/transient-oxygen.js`,
+  `src/transient-oxygen3d.js`, `src/transient-oxygen-ui.js`, `src/oxygen-axisymmetric2d.js`,
+  `src/experiment-evidence.js`, `src/experiment-benchmarks.js`,
+  `src/experiment-benchmarks-ui.js`, `src/printing-workflows.js`: bidirectional real-unit
+  context beside dimensionless sliders, 1D/3D transient oxygen depletion and pre-perfusion
+  countdowns, dedicated-worker pre-registered comparisons against published SWIFT 2019,
+  Carroll 2021, and pixel-digitized Magliaro 2019 studies (reporting hits and misses equally
+  without post-hoc fitting), 95% calibration uncertainty intervals, and separate
+  `Scaffold-first seeding` vs. `Cell-laden bioink printing` Studio workflows. Idealized
+  transport checks and teaching illustrations only; never biological validation or wet-lab
+  protocol advice.
 - `tests/model.test.js`: Node's built-in test runner; no package installation required.
 - `vendor/three/`: pinned Three.js 0.187.0 runtime and OrbitControls, MIT license retained.
 

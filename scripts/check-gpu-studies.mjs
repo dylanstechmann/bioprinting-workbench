@@ -2,7 +2,9 @@
 // under assets/gpu-studies/*.json. Verifies exact SHA-256 digests, strict byte budgets,
 // mandatory synthetic/non-clinical honesty flags, JS<->GPU parity against live evaluators,
 // live small-grid (16^3) pure-JS advective perfusion re-solve + flow sensitivity + independent
-// boundary-flux conservation, Kirchhoff conservation via solveFlowNetwork, and surrogate bounds.
+// boundary-flux conservation, Kirchhoff conservation via solveFlowNetwork, surrogate bounds,
+// and the separately pinned outside-tool SimVascular/svVascularize fixture (EXTERNAL_SVV_SPEC,
+// pinned in this script rather than assets/gpu-studies/manifest.json).
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -30,6 +32,7 @@ import { evaluateNozzleShear } from '../src/nozzle-shear.js';
 import { evaluateVascularSupply } from '../src/vascular-supply.js';
 import { evaluateRelativeDivision } from '../src/cell-division.js';
 import {
+  EXTERNAL_COMPARATOR_TRACK32_IDS,
   EXTERNAL_VASCULAR_MAX_BYTES,
   parseExternalVascularBenchmark,
   buildExternalComparisonRows,
@@ -42,9 +45,9 @@ export const GPU_STUDY_SPECS = GPU_STUDY_ARTIFACT_SPECS;
 
 export const EXTERNAL_SVV_SPEC = Object.freeze({
   file: 'assets/gpu-studies/svvascularize-benchmark.json',
-  bytes: 32802,
+  bytes: 32954,
   maxBytes: EXTERNAL_VASCULAR_MAX_BYTES,
-  sha256: 'b790b7a9bb974c92f1ed50eb03fa6f67e683d6f44d33daac79cb512ea90a7155',
+  sha256: '8d74d0c150c888f5f1ae845b62b34804042bb495dcdc514c2db9b19dc9cb9c8e',
 });
 
 function sha256Hex(buffer) {
@@ -103,10 +106,17 @@ export function writeGpuStudiesManifest(directory = root) {
 
 export function checkGpuStudies(directory = root) {
   const failures = [];
+  const checks = [];
   let checksRun = 0;
   const runCheck = (name, fn) => {
     checksRun++;
-    try { fn(); } catch (error) { failures.push({ check: name, error: error.message }); }
+    try {
+      fn();
+      checks.push({ check: name, ok: true });
+    } catch (error) {
+      failures.push({ check: name, error: error.message });
+      checks.push({ check: name, ok: false, error: error.message });
+    }
   };
 
   let manifest = null;
@@ -257,25 +267,28 @@ export function checkGpuStudies(directory = root) {
 
   runCheck('external-svvascularize-benchmark', () => {
     const abs = resolve(directory, EXTERNAL_SVV_SPEC.file);
-    if (!existsSync(abs)) throw new Error(`Missing external benchmark artifact: ${EXTERNAL_SVV_SPEC.file}`);
+    if (!existsSync(abs)) {
+      throw new Error(`Missing external benchmark artifact: ${EXTERNAL_SVV_SPEC.file} (pinned via EXTERNAL_SVV_SPEC in scripts/check-gpu-studies.mjs, separate from manifest.json)`);
+    }
     const buf = readFileSync(abs);
     if (buf.length !== EXTERNAL_SVV_SPEC.bytes) {
-      throw new Error(`${EXTERNAL_SVV_SPEC.file} byte length mismatch (${buf.length} != ${EXTERNAL_SVV_SPEC.bytes})`);
+      throw new Error(`${EXTERNAL_SVV_SPEC.file} byte length mismatch (${buf.length} != ${EXTERNAL_SVV_SPEC.bytes}); update EXTERNAL_SVV_SPEC in scripts/check-gpu-studies.mjs (pinned separately from manifest.json)`);
     }
     if (buf.length > EXTERNAL_SVV_SPEC.maxBytes) {
       throw new Error(`${EXTERNAL_SVV_SPEC.file} exceeds cap (${buf.length} > ${EXTERNAL_SVV_SPEC.maxBytes})`);
     }
     const digest = sha256Hex(buf);
     if (digest !== EXTERNAL_SVV_SPEC.sha256) {
-      throw new Error(`${EXTERNAL_SVV_SPEC.file} SHA-256 mismatch (${digest} != ${EXTERNAL_SVV_SPEC.sha256})`);
+      throw new Error(`${EXTERNAL_SVV_SPEC.file} SHA-256 mismatch (${digest} != ${EXTERNAL_SVV_SPEC.sha256}); update EXTERNAL_SVV_SPEC in scripts/check-gpu-studies.mjs (pinned separately from manifest.json)`);
     }
     const ext = parseExternalVascularBenchmark(buf.toString('utf8'));
     const topos = vascularTopologies ?? validateVascularTopologies(
       JSON.parse(readFileSync(resolve(directory, 'assets/gpu-studies/vascular-topologies.json'), 'utf8')),
     );
     const comparison = buildExternalComparisonRows(ext, topos);
-    if (comparison.rows.length !== 6) {
-      throw new Error(`Expected 6 external comparison rows (4 Track 3.2 + 2 svVascularize), got ${comparison.rows.length}`);
+    const expectedRows = EXTERNAL_COMPARATOR_TRACK32_IDS.length + ext.cases.length;
+    if (comparison.rows.length !== expectedRows) {
+      throw new Error(`Expected ${expectedRows} external comparison rows (${EXTERNAL_COMPARATOR_TRACK32_IDS.length} Track 3.2 + ${ext.cases.length} svVascularize), got ${comparison.rows.length}`);
     }
   });
 
@@ -283,7 +296,14 @@ export function checkGpuStudies(directory = root) {
     schema: 'bioprinting-workbench/gpu-studies-check/1',
     ok: failures.length === 0,
     checksRun,
+    checks,
     totalBytes: manifest?.totalBytes ?? null,
+    externalBenchmark: {
+      file: EXTERNAL_SVV_SPEC.file,
+      bytes: EXTERNAL_SVV_SPEC.bytes,
+      maxBytes: EXTERNAL_SVV_SPEC.maxBytes,
+      sha256: EXTERNAL_SVV_SPEC.sha256,
+    },
     failures,
   };
 }
@@ -294,7 +314,7 @@ if (isMain) {
   const dir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
   if (args[0] === '--write-manifest') {
     const manifest = writeGpuStudiesManifest(dir);
-    console.log(`Wrote assets/gpu-studies/manifest.json (${manifest.artifacts.length} artifacts, ${manifest.totalBytes}/${manifest.maxTotalBytes} bytes).`);
+    console.log(`Wrote assets/gpu-studies/manifest.json (${manifest.artifacts.length} artifacts, ${manifest.totalBytes}/${manifest.maxTotalBytes} bytes). Note: ${EXTERNAL_SVV_SPEC.file} is pinned separately via EXTERNAL_SVV_SPEC in scripts/check-gpu-studies.mjs.`);
   } else if (args.length === 0 || args[0] === '--check') {
     const result = checkGpuStudies(dir);
     console.log(JSON.stringify(result, null, 2));

@@ -17,6 +17,7 @@ import { getBarrierCatalog } from '../src/longevity-theory.js';
 import { getHardwareCatalog } from '../src/hardware-costs.js';
 import { getScaffoldMethods } from '../src/scaffold-methods.js';
 import { validateScenarioPresets } from '../src/scenario-presets.js';
+import { PRE_REGISTERED_BENCHMARKS } from '../src/experiment-benchmarks.js';
 import { ALLOWLIST as SCAN_CLAIMS_ALLOWLIST } from './scan-claims.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -42,6 +43,8 @@ export const MONOTONIC_FLOORS = Object.freeze({
   gpuTopologies: 6,
   gpuMonteCarloDraws: 1512000,
   gpuSurrogateSolves: 1000,
+  externalSvvCases: 2,
+  experimentBenchmarkChecks: 16,
 });
 
 /** Sensitive, speculative, and core evaluator modules that may not be silently gutted or deleted. */
@@ -61,6 +64,14 @@ export const REQUIRED_MODULE_BYTE_FLOORS = Object.freeze({
   'src/flow.js': 5000,
   'src/cell-division.js': 3800,
   'src/scenario.js': 20000,
+  'src/transient-oxygen.js': 16000,
+  'src/oxygen-axisymmetric2d.js': 11000,
+  'src/transient-oxygen3d.js': 3000,
+  'src/experiment-benchmarks.js': 20000,
+  'src/experiment-evidence.js': 17000,
+  'src/external-vascular-benchmark.js': 17000,
+  'src/unit-bridge.js': 14000,
+  'src/printing-workflows.js': 9000,
 });
 
 export const REQUIRED_TISSUE_TARGET_IDS = Object.freeze([
@@ -87,6 +98,7 @@ export const REQUIRED_UI_PANEL_IDS = Object.freeze([
   'transient-oxygen-section',
   'experiment-benchmarks-section',
   'gpu-studies-section',
+  'gpu-svv-card',
   'program-dag',
   'evidence-ledger-panel',
   'shortcuts-dialog',
@@ -142,11 +154,16 @@ export function collectLiveCensus(directory = root) {
   const topo = readJson(directory, 'assets/gpu-studies/vascular-topologies.json');
   const mc = readJson(directory, 'assets/gpu-studies/monte-carlo-phase-atlas.json');
   const surr = readJson(directory, 'assets/gpu-studies/oxygen-surrogate-weights.json');
+  const svv = readJson(directory, 'assets/gpu-studies/svvascularize-benchmark.json');
 
   const maxRes = Math.max(
     ...(pde.boxConvergence?.['all-faces']?.levels ?? []).map(l => l.resolution),
     ...(pde.boxConvergence?.['slab-x']?.levels ?? []).map(l => l.resolution),
   );
+  const experimentBenchmarkChecks = (PRE_REGISTERED_BENCHMARKS.swift2019.independentOcrCases.length
+      * PRE_REGISTERED_BENCHMARKS.swift2019.criteria.length)
+    + (PRE_REGISTERED_BENCHMARKS.carroll2021.cellTypes.length * 2)
+    + PRE_REGISTERED_BENCHMARKS.magliaro2019.densityCases.length;
 
   return {
     evidenceClaims: ledger.entries.length,
@@ -172,6 +189,8 @@ export function collectLiveCensus(directory = root) {
     gpuTopologies: topo.presets?.length ?? 0,
     gpuMonteCarloDraws: mc.totalDraws ?? 0,
     gpuSurrogateSolves: (surr.training?.allFacesSolves ?? 0) + (surr.training?.slabXSolves ?? 0),
+    externalSvvCases: svv.cases?.length ?? 0,
+    experimentBenchmarkChecks,
   };
 }
 

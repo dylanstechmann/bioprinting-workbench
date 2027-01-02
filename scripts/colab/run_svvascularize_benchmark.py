@@ -9,17 +9,36 @@ and scores every network at the exact same volumetric flow (Q = 250 uL/min, SWIF
 v0.28 3D MAC incompressible Stokes + 2nd-order Van Albada TVD-Upwind advective Michaelis-Menten
 O2 PDE solver (NO lumen_pin, both bathed and sealed outer walls, 64^3 and 128^3 grids).
 
+Only the arterial inlet stub touches x = -2.0 mm (mask[0]) and only the venous outlet stub
+touches x = +2.0 mm (mask[-1]), preventing equal-volume-scaled interior branches from breaching
+the x-boundary planes and creating spurious extra pressure/oxygen inlets.
+
+Reproduction:
+    pip install svv==0.0.58 pyvista vtk scipy torch numpy
+    PYTHONPATH=scripts/colab SVV_CHECKPOINT_DIR=/tmp/svv_ckpt \\
+        SVV_OUT=assets/gpu-studies/svvascularize-benchmark.json \\
+        python3 scripts/colab/run_svvascularize_benchmark.py
+Optional env vars:
+    SVV_OUT: destination JSON path (default /content/svvascularize-benchmark.json)
+    SVV_CHECKPOINT_DIR: per-case checkpoint directory (default <tempdir>/svv_ckpt; clear or set SVV_FORCE_RERUN=1 after edits)
+    SVV_FORCE_RERUN: set to 1 to bypass per-case checkpoints and recompute cleanly
+
+After regenerating assets/gpu-studies/svvascularize-benchmark.json, update EXTERNAL_SVV_SPEC
+(bytes and sha256) in scripts/check-gpu-studies.mjs (manifest.json tracks only Tracks 3.1-3.4).
+
 Synthetic in-silico benchmark only; not wet-lab or clinical validation.
 """
 
 from __future__ import annotations
 
-import base64
 import datetime
+import hashlib
 import json
 import math
 import os
+import tempfile
 import random
+import tempfile
 import time
 from typing import Any
 
@@ -30,7 +49,6 @@ import torch
 import torch.nn.functional as F
 from scipy.ndimage import label
 from svv import Domain, Forest
-from svv.tree import TreeParameters
 
 from perfusion_specs import (
     CONSTRUCT_WIDTH_MM,
@@ -40,13 +58,19 @@ from perfusion_specs import (
     derived_dimensionless,
     flow_ul_min_to_dimless_q,
 )
-from run_pde_convergence import solve_advection_mm_torch, solve_stokes_mac_torch
+from run_pde_convergence import (
+    encode_mask_bits_17,
+    encode_slice_b64_17,
+    solve_advection_mm_torch,
+    solve_stokes_mac_torch,
+)
 
 TARGET_VOLUME_MM3 = 3.20
 TARGET_FLOW_UL_MIN = 250.0
 TARGET_FLOW_M3_S = TARGET_FLOW_UL_MIN * 1e-9 / 60.0
 SHEAR_CEILING_DYN_CM2 = 10.0
 MU_PAS = MEDIUM_VISCOSITY_PAS  # 0.78 mPa*s at 37 C
+MAX_OUTPUT_BYTES = 49152
 
 
 def device_info() -> dict[str, Any]:
@@ -61,41 +85,12 @@ def device_info() -> dict[str, Any]:
     }
 
 
-def encode_slice17(field3d: np.ndarray, axis: str = "z", coord_norm: float = 0.0) -> str:
-    n = field3d.shape[0]
-    idx = max(0, min(n - 1, int(round((coord_norm + 1.0) * 0.5 * (n - 1)))))
-    if axis == "z":
-        sl = field3d[:, :, idx]
-    elif axis == "y":
-        sl = field3d[:, idx, :]
-    else:
-        sl = field3d[idx, :, :]
-    # Downsample to 17x17 via exact grid indices matching Track 3.1
-    pts = np.linspace(0, n - 1, 17).round().astype(int)
-    s17 = sl[np.ix_(pts, pts)].T  # row-major j*17 + i matching JS drawConcCanvas
-    q = np.clip(np.round(s17 * 255.0), 0, 255).astype(np.uint8)
-    return base64.b64encode(q.tobytes()).decode("ascii")
-
-
-def encode_mask_bits17(mask3d: np.ndarray, axis: str = "z", coord_norm: float = 0.0) -> str:
-    n = mask3d.shape[0]
-    idx = max(0, min(n - 1, int(round((coord_norm + 1.0) * 0.5 * (n - 1)))))
-    if axis == "z":
-        sl = mask3d[:, :, idx]
-    elif axis == "y":
-        sl = mask3d[:, idx, :]
-    else:
-        sl = mask3d[idx, :, :]
-    pts = np.linspace(0, n - 1, 17).round().astype(int)
-    m17 = sl[np.ix_(pts, pts)].T
-    return "".join("1" if v else "0" for v in m17.reshape(-1))
-
-
 def extract_forest_segments_mm(forest: Forest) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Extract all 3D vessel segments (start_mm, end_mm, radius_mm, kind) from a connected svv Forest."""
     tc = forest.connections.tree_connections[0]
     segments: list[dict[str, Any]] = []
     tree_seg_counts = []
+    dropped_degenerate = 0
 
     # 1. Arterial (tree 0) and venous (tree 1) tree segments (svv uses cm -> *10 for mm)
     for ti, tr in enumerate(tc.connected_network):
@@ -108,6 +103,7 @@ def extract_forest_segments_mm(forest: Forest) -> tuple[list[dict[str, Any]], di
             r_mm = float(row[21]) * 10.0
             length_mm = float(np.linalg.norm(p1 - p0))
             if length_mm < 1e-6 or r_mm <= 0.0:
+                dropped_degenerate += 1
                 continue
             segments.append({
                 "p0": p0.tolist(),
@@ -115,11 +111,11 @@ def extract_forest_segments_mm(forest: Forest) -> tuple[list[dict[str, Any]], di
                 "rRawMm": r_mm,
                 "lengthMm": length_mm,
                 "kind": kind,
-                "flowRawCm3S": float(row[22]) if d.shape[1] > 22 and np.isfinite(row[22]) else None,
             })
 
-    # Add short boundary stubs extending tree 0 root to x=-2.0 mm and tree 1 root to x=+2.0 mm
-    for ti, x_face in ((0, -2.0), (1, 2.0)):
+    # Add short boundary stubs extending tree 0 root to x=-half_w and tree 1 root to x=+half_w
+    half_w_mm = CONSTRUCT_WIDTH_MM * 0.5
+    for ti, x_face in ((0, -half_w_mm), (1, half_w_mm)):
         root_row = np.asarray(tc.connected_network[ti].data[0], dtype=np.float64)
         p_root = root_row[0:3] * 10.0
         r_root = float(root_row[21]) * 10.0
@@ -132,7 +128,6 @@ def extract_forest_segments_mm(forest: Forest) -> tuple[list[dict[str, Any]], di
                 "rRawMm": r_root,
                 "lengthMm": stub_len,
                 "kind": "inlet-stub" if ti == 0 else "outlet-stub",
-                "flowRawCm3S": float(root_row[22]) if root_row.shape[0] > 22 and np.isfinite(root_row[22]) else None,
             })
 
     # 2. Connecting anastomosis Bezier curve segments from tc.vessels
@@ -148,6 +143,7 @@ def extract_forest_segments_mm(forest: Forest) -> tuple[list[dict[str, Any]], di
                 r_mm = float(row[6]) * 10.0
                 length_mm = float(np.linalg.norm(p1 - p0))
                 if length_mm < 1e-6 or r_mm <= 0.0:
+                    dropped_degenerate += 1
                     continue
                 segments.append({
                     "p0": p0.tolist(),
@@ -155,9 +151,11 @@ def extract_forest_segments_mm(forest: Forest) -> tuple[list[dict[str, Any]], di
                     "rRawMm": r_mm,
                     "lengthMm": length_mm,
                     "kind": "anastomosis",
-                    "flowRawCm3S": None,
                 })
                 anast_count += 1
+
+    if dropped_degenerate:
+        print(f"  [extract] droppedDegenerateSegments={dropped_degenerate}", flush=True)
 
     meta = {
         "arterialSegments": tree_seg_counts[0] if len(tree_seg_counts) > 0 else 0,
@@ -171,7 +169,6 @@ def extract_forest_segments_mm(forest: Forest) -> tuple[list[dict[str, Any]], di
 def compute_kirchhoff_metrics(segments: list[dict[str, Any]], r_key: str) -> dict[str, Any]:
     """Assemble exact nodal Poiseuille Kirchhoff system from 3D segment endpoints to get physical
     wall shear (dyn/cm^2), pressure drop (Pa), and hydraulic power (uW) at Q = 250 uL/min."""
-    # Quantize endpoints to 1 um (0.001 mm) to weld shared vertices cleanly
     node_map: dict[tuple[int, int, int], int] = {}
     node_pos: list[list[float]] = []
 
@@ -201,15 +198,23 @@ def compute_kirchhoff_metrics(segments: list[dict[str, Any]], r_key: str) -> dic
     # Keep only component connected to both inlet and outlet via BFS
     adj: list[list[int]] = [[] for _ in range(n_nodes)]
     for a, b, *_ in edges:
-        adj[a].append(b); adj[b].append(a)
+        adj[a].append(b)
+        adj[b].append(a)
     seen = {inlet_idx}
     stack = [inlet_idx]
     while stack:
         u = stack.pop()
         for v in adj[u]:
             if v not in seen:
-                seen.add(v); stack.append(v)
+                seen.add(v)
+                stack.append(v)
     percolates_graph = outlet_idx in seen
+    disconnected_nodes = n_nodes - len(seen)
+    if disconnected_nodes:
+        print(f"  [kirchhoff:{r_key}] disconnectedGraphNodes={disconnected_nodes}", flush=True)
+
+    if not percolates_graph:
+        return {"graphPercolates": False, "nodeCount": n_nodes, "edgeCount": len(edges)}
 
     L = np.zeros((n_nodes, n_nodes), dtype=np.float64)
     g_scale = 1e-10
@@ -217,11 +222,10 @@ def compute_kirchhoff_metrics(segments: list[dict[str, Any]], r_key: str) -> dic
         if a not in seen or b not in seen:
             continue
         gn = g_phys / g_scale
-        L[a, a] += gn; L[b, b] += gn
-        L[a, b] -= gn; L[b, a] -= gn
-
-    if not percolates_graph:
-        return {"graphPercolates": False, "nodeCount": n_nodes, "edgeCount": len(edges)}
+        L[a, a] += gn
+        L[b, b] += gn
+        L[a, b] -= gn
+        L[b, a] -= gn
 
     free = [i for i in range(n_nodes) if i in seen and i not in (inlet_idx, outlet_idx)]
     p = np.zeros(n_nodes, dtype=np.float64)
@@ -230,16 +234,21 @@ def compute_kirchhoff_metrics(segments: list[dict[str, Any]], r_key: str) -> dic
     if free:
         A = L[np.ix_(free, free)]
         rhs = -L[np.ix_(free, [inlet_idx])] @ np.array([1.0])
-        p[free] = np.linalg.solve(A, rhs)
+        try:
+            p[free] = np.linalg.solve(A, rhs)
+        except np.linalg.LinAlgError as exc:
+            raise RuntimeError(f"Kirchhoff Laplacian singular for {r_key}: {exc}") from exc
 
-    # Total unit inflow leaving inlet_idx
     q_in_unit = 0.0
     for a, b, _, _, g_phys in edges:
         if a == inlet_idx and b in seen:
             q_in_unit += (g_phys / g_scale) * (p[a] - p[b])
         elif b == inlet_idx and a in seen:
             q_in_unit += (g_phys / g_scale) * (p[b] - p[a])
-    flow_scale = TARGET_FLOW_M3_S / max(abs(q_in_unit), 1e-30)
+    if (not math.isfinite(q_in_unit)) or q_in_unit <= 1e-18:
+        raise RuntimeError(f"Kirchhoff unit inflow invalid/zero for {r_key}: q_in_unit={q_in_unit}")
+
+    flow_scale = TARGET_FLOW_M3_S / q_in_unit
     dp_pa = flow_scale / g_scale
     shears_dyn = []
     max_res = 0.0
@@ -269,8 +278,109 @@ def compute_kirchhoff_metrics(segments: list[dict[str, Any]], r_key: str) -> dic
     }
 
 
+def _rasterize_segments_aabb(
+    segments: list[dict[str, Any]],
+    r_key: str,
+    grid_n: int,
+    device: torch.device,
+) -> tuple[torch.Tensor, dict[str, int]]:
+    """Rasterize segments onto grid_n^3 using per-segment voxel AABBs.
+
+    Crucially, ONLY 'inlet-stub' may occupy x = 0 (mask[0]) and ONLY 'outlet-stub' may occupy
+    x = grid_n - 1 (mask[-1]), preventing equal-volume-scaled interior vessels near the walls
+    from punching through x = +/-2 mm and creating spurious extra pressure/oxygen inlets.
+    """
+    half_w_mm = CONSTRUCT_WIDTH_MM * 0.5
+    h = 2.0 / grid_n
+    min_r_norm = 1.65 * h
+    coords_np = np.linspace(-1.0 + 1.0 / grid_n, 1.0 - 1.0 / grid_n, grid_n, dtype=np.float64)
+
+    interior_mask = np.zeros((grid_n, grid_n, grid_n), dtype=bool)
+    inlet_mask = np.zeros((grid_n, grid_n, grid_n), dtype=bool)
+    outlet_mask = np.zeros((grid_n, grid_n, grid_n), dtype=bool)
+    clamped_count = 0
+
+    for seg in segments:
+        p0 = np.array([c / half_w_mm for c in seg["p0"]], dtype=np.float64)
+        p1 = np.array([c / half_w_mm for c in seg["p1"]], dtype=np.float64)
+        raw_r_norm = seg[r_key] / half_w_mm
+        if raw_r_norm < min_r_norm:
+            clamped_count += 1
+        r_norm = max(raw_r_norm, min_r_norm)
+
+        lo = np.minimum(p0, p1) - r_norm
+        hi = np.maximum(p0, p1) + r_norm
+        i0 = max(0, int(np.searchsorted(coords_np, lo[0], side="left")))
+        i1 = min(grid_n, int(np.searchsorted(coords_np, hi[0], side="right")))
+        j0 = max(0, int(np.searchsorted(coords_np, lo[1], side="left")))
+        j1 = min(grid_n, int(np.searchsorted(coords_np, hi[1], side="right")))
+        k0 = max(0, int(np.searchsorted(coords_np, lo[2], side="left")))
+        k1 = min(grid_n, int(np.searchsorted(coords_np, hi[2], side="right")))
+        if i0 >= i1 or j0 >= j1 or k0 >= k1:
+            continue
+
+        xs = coords_np[i0:i1][:, None, None]
+        ys = coords_np[j0:j1][None, :, None]
+        zs = coords_np[k0:k1][None, None, :]
+        v = p1 - p0
+        l2 = max(float(np.dot(v, v)), 1e-12)
+        t = np.clip(((xs - p0[0]) * v[0] + (ys - p0[1]) * v[1] + (zs - p0[2]) * v[2]) / l2, 0.0, 1.0)
+        d2 = (xs - (p0[0] + t * v[0])) ** 2 + (ys - (p0[1] + t * v[1])) ** 2 + (zs - (p0[2] + t * v[2])) ** 2
+        hit = d2 <= (r_norm ** 2)
+
+        kind = seg["kind"]
+        if kind == "inlet-stub":
+            inlet_mask[i0:i1, j0:j1, k0:k1] |= hit
+        elif kind == "outlet-stub":
+            outlet_mask[i0:i1, j0:j1, k0:k1] |= hit
+        else:
+            interior_mask[i0:i1, j0:j1, k0:k1] |= hit
+
+    # Prevent interior branches from breaching the x = -2 mm or x = +2 mm boundary planes
+    trimmed_x0 = int(interior_mask[0].sum())
+    trimmed_x1 = int(interior_mask[-1].sum())
+    interior_mask[0, :, :] = False
+    interior_mask[-1, :, :] = False
+
+    mask_np = interior_mask | inlet_mask | outlet_mask
+
+    # Keep only component(s) percolating from x=-1 to x=+1
+    labeled, num = label(mask_np)
+    if num == 0:
+        raise RuntimeError(f"Empty rasterized mask at grid={grid_n}")
+    in_l = set(np.unique(labeled[0])) - {0}
+    out_l = set(np.unique(labeled[-1])) - {0}
+    keep = in_l & out_l
+    if not keep:
+        raise RuntimeError(
+            f"svVascularize rasterized mask at grid={grid_n} did not percolate x=-1..+1 (in={in_l}, out={out_l})"
+        )
+    pre_vox = int(mask_np.sum())
+    mask_np = np.isin(labeled, list(keep))
+    post_vox = int(mask_np.sum())
+
+    # Mechanical single-inlet / single-outlet boundary check
+    extra_x0 = int((mask_np[0] & (~inlet_mask[0])).sum())
+    extra_x1 = int((mask_np[-1] & (~outlet_mask[-1])).sum())
+    if extra_x0 != 0 or extra_x1 != 0:
+        raise RuntimeError(f"Boundary breach invariant violated: extra_x0={extra_x0}, extra_x1={extra_x1}")
+
+    stats = {
+        "clampedToMinRadiusSegments": clamped_count,
+        "wallBreachVoxelsTrimmedX0": trimmed_x0,
+        "wallBreachVoxelsTrimmedX1": trimmed_x1,
+        "prunedRasterComponents": int(num - len(keep)),
+        "prunedRasterVoxels": pre_vox - post_vox,
+        "inletFaceVoxels": int(mask_np[0].sum()),
+        "outletFaceVoxels": int(mask_np[-1].sum()),
+    }
+    mask_t = torch.from_numpy(mask_np).to(device=device, dtype=torch.bool)
+    return mask_t, stats
+
+
 @torch.no_grad()
 def score_segments_advective_pde(
+    case_id: str,
     segments: list[dict[str, Any]],
     r_key: str,
     device: torch.device,
@@ -283,47 +393,29 @@ def score_segments_advective_pde(
     3D MAC incompressible Stokes scaled to Q = 250 uL/min, and solve 2nd-order Van Albada
     TVD-Upwind advective Michaelis-Menten O2 PDE (bathed & sealed, NO lumen_pin)."""
     t0 = time.time()
-    s = torch.linspace(-1.0 + 1.0 / grid_n, 1.0 - 1.0 / grid_n, grid_n, dtype=torch.float64, device=device)
-    X, Y, Z = torch.meshgrid(s, s, s, indexing="ij")
-    pts = torch.stack([X, Y, Z], dim=-1)  # (n, n, n, 3)
-    mask = torch.zeros((grid_n, grid_n, grid_n), dtype=torch.bool, device=device)
     h = 2.0 / grid_n
-    # Same minimum rasterized channel radius rule as Track 3.2 run_vascular_adjoint.py
-    min_r_norm = 1.65 * h
+    mask, rstats = _rasterize_segments_aabb(segments, r_key, grid_n, device)
 
-    for seg in segments:
-        p0 = torch.tensor([c / 2.0 for c in seg["p0"]], dtype=torch.float64, device=device)
-        p1 = torch.tensor([c / 2.0 for c in seg["p1"]], dtype=torch.float64, device=device)
-        v = p1 - p0
-        l2 = torch.dot(v, v).clamp(min=1e-12)
-        t = torch.clamp(torch.sum((pts - p0) * v, dim=-1) / l2, 0.0, 1.0)
-        closest = p0 + t.unsqueeze(-1) * v
-        d2 = torch.sum((pts - closest) ** 2, dim=-1)
-        r_norm = max(seg[r_key] / (CONSTRUCT_WIDTH_MM * 0.5), min_r_norm)
-        mask |= d2 <= (r_norm ** 2)
-
-    # Keep only component percolating from x=-1 to x=+1
-    labeled, num = label(mask.cpu().numpy())
-    if num == 0:
-        raise RuntimeError(f"Empty rasterized mask at grid={grid_n}")
-    in_l = set(np.unique(labeled[0])) - {0}
-    out_l = set(np.unique(labeled[-1])) - {0}
-    keep = in_l & out_l
-    if not keep:
-        raise RuntimeError(f"svVascularize rasterized mask at grid={grid_n} did not percolate x=-1..+1 (in={in_l}, out={out_l})")
-    mask = torch.from_numpy(np.isin(labeled, list(keep))).to(device=device, dtype=torch.bool)
-
-    ux_s, uy_s, uz_s, _, st_info = solve_stokes_mac_torch(mask, dp=1.0, mu=1.0, tol=1e-5, max_outer=140)
+    t_st = time.time()
+    ux, uy, uz, _, st_info = solve_stokes_mac_torch(mask, dp=1.0, mu=1.0, tol=1e-5, max_outer=140)
+    st_sec = round(time.time() - t_st, 2)
     prof = TISSUE_PROFILES["bmsc-agarose-40m"]
     dim = derived_dimensionless(prof)
     q_t = flow_ul_min_to_dimless_q(TARGET_FLOW_UL_MIN, prof["diffusivityM2PerS"], HALF_WIDTH_M)
-    q_raw = max(torch.sum(ux_s[0]).item() * (h * h), 1e-30)
+    q_raw = float(torch.sum(ux[0]).item() * (h * h))
+    if (not math.isfinite(q_raw)) or q_raw <= 1e-15:
+        raise RuntimeError(f"[{case_id} grid={grid_n}] Stokes raw inflow invalid/zero: q_raw={q_raw}")
     scale = q_t / q_raw
-    ux, uy, uz = ux_s * scale, uy_s * scale, uz_s * scale
+    ux.mul_(scale)
+    uy.mul_(scale)
+    uz.mul_(scale)
     max_u = max(torch.max(torch.abs(ux)).item(), torch.max(torch.abs(uy)).item(), torch.max(torch.abs(uz)).item())
     print(
-        f"  [grid={grid_n}] lumen={mask.to(torch.float64).mean().item()*100:.2f}% "
-        f"stokesRelDiv={st_info['relDiv']:.2e} maxU={max_u:.1f}",
+        f"  [{case_id} grid={grid_n}] lumen={mask.to(torch.float64).mean().item()*100:.2f}% "
+        f"inletVox={rstats['inletFaceVoxels']} outletVox={rstats['outletFaceVoxels']} "
+        f"trimmedWallVox=({rstats['wallBreachVoxelsTrimmedX0']},{rstats['wallBreachVoxelsTrimmedX1']}) "
+        f"clampedSegs={rstats['clampedToMinRadiusSegments']} prunedComp={rstats['prunedRasterComponents']} "
+        f"stokes({st_sec}s iters={st_info.get('outerIters')} relDiv={st_info['relDiv']:.2e} maxU={max_u:.1f})",
         flush=True,
     )
 
@@ -331,12 +423,26 @@ def score_segments_advective_pde(
         mask, ux, uy, uz, da=dim["da"], km=dim["km"], outer_bc="bathed",
         c_init=c_init_bathed, max_newton=320,
     )
+    print(
+        f"  [{case_id} grid={grid_n}] bathed: hyp={sb['hypoxicFractionBelow010']*100:.2f}% "
+        f"mean={sb['tissueMeanConcentration']:.4f} newton={sb.get('newtonIterations')} "
+        f"res={sb.get('residualInfinity')} fluxErr={sb['fluxBalanceRelError']} ({sb.get('solveSec')}s)",
+        flush=True,
+    )
     ss = solve_advection_mm_torch(
         mask, ux, uy, uz, da=dim["da"], km=dim["km"], outer_bc="sealed",
         c_init=c_init_sealed if c_init_sealed is not None else sb["c"], max_newton=320,
     )
-    assert sb["fluxBalanceRelError"] <= 1e-3, f"Bathed flux conservation violated: {sb['fluxBalanceRelError']}"
-    assert ss["fluxBalanceRelError"] <= 1e-3, f"Sealed flux conservation violated: {ss['fluxBalanceRelError']}"
+    print(
+        f"  [{case_id} grid={grid_n}] sealed: hyp={ss['hypoxicFractionBelow010']*100:.2f}% "
+        f"mean={ss['tissueMeanConcentration']:.4f} newton={ss.get('newtonIterations')} "
+        f"res={ss.get('residualInfinity')} fluxErr={ss['fluxBalanceRelError']} ({ss.get('solveSec')}s)",
+        flush=True,
+    )
+    if sb["fluxBalanceRelError"] > 1e-3:
+        raise RuntimeError(f"[{case_id} grid={grid_n}] Bathed flux conservation violated: {sb['fluxBalanceRelError']}")
+    if ss["fluxBalanceRelError"] > 1e-3:
+        raise RuntimeError(f"[{case_id} grid={grid_n}] Sealed flux conservation violated: {ss['fluxBalanceRelError']}")
 
     out: dict[str, Any] = {
         "pdeGrid": grid_n,
@@ -352,10 +458,16 @@ def score_segments_advective_pde(
         "solveSec": round(time.time() - t0, 2),
     }
     if capture_slice:
-        out["bathedSliceB64"] = encode_slice17(sb["c"].cpu().numpy(), axis="z", coord_norm=0.0)
-        out["sealedSliceB64"] = encode_slice17(ss["c"].cpu().numpy(), axis="z", coord_norm=0.0)
-        out["channelMaskBits17"] = encode_mask_bits17(mask.cpu().numpy(), axis="z", coord_norm=0.0)
-    return out, sb["c"], ss["c"]
+        out["bathedSliceB64"] = encode_slice_b64_17(sb["c"], "z", 0.0)
+        out["sealedSliceB64"] = encode_slice_b64_17(ss["c"], "z", 0.0)
+        out["channelMaskBits17"] = encode_mask_bits_17(mask, "z", 0.0)
+
+    cb = sb["c"].detach()
+    cs = ss["c"].detach()
+    del ux, uy, uz, mask, sb, ss
+    if device.type == "cuda":
+        torch.cuda.empty_cache()
+    return out, cb, cs
 
 
 def run_svv_case(
@@ -397,19 +509,31 @@ def run_svv_case(
 
     kirch_raw = compute_kirchhoff_metrics(segments, "rRawMm")
     kirch_fair = compute_kirchhoff_metrics(segments, "rFairMm")
+    if not kirch_fair.get("graphPercolates"):
+        raise RuntimeError(f"[{case_id}] Equal-volume Kirchhoff graph failed to percolate before PDE solve")
+    if kirch_fair["kirchhoffMaxResidual"] > 1e-3:
+        raise RuntimeError(f"[{case_id}] Equal-volume Kirchhoff residual too high: {kirch_fair['kirchhoffMaxResidual']}")
 
-    score_64, cb64, cs64 = score_segments_advective_pde(segments, "rFairMm", device, grid_n=64, capture_slice=True)
+    score_64, cb64, cs64 = score_segments_advective_pde(
+        case_id, segments, "rFairMm", device, grid_n=64, capture_slice=True
+    )
     if run_128:
         cb128_init = F.interpolate(cb64[None, None], size=(128, 128, 128), mode="trilinear", align_corners=False)[0, 0]
         cs128_init = F.interpolate(cs64[None, None], size=(128, 128, 128), mode="trilinear", align_corners=False)[0, 0]
-        score_128, _, _ = score_segments_advective_pde(
-            segments, "rFairMm", device, grid_n=128, capture_slice=False,
+        del cb64, cs64
+        if device.type == "cuda":
+            torch.cuda.empty_cache()
+        score_128, cb128, cs128 = score_segments_advective_pde(
+            case_id, segments, "rFairMm", device, grid_n=128, capture_slice=False,
             c_init_bathed=cb128_init, c_init_sealed=cs128_init,
         )
+        del cb128_init, cs128_init, cb128, cs128
+        if device.type == "cuda":
+            torch.cuda.empty_cache()
     else:
+        del cb64, cs64
         score_128 = None
 
-    # Compact segment projection for SVG preview (round to 3 decimals in mm)
     preview_segments = [
         [
             round(seg["p0"][0], 3), round(seg["p0"][1], 3), round(seg["p0"][2], 3),
@@ -425,7 +549,11 @@ def run_svv_case(
         f"rawVol={raw_vol_mm3:.4f}->fairVol={fair_vol_mm3:.4f} mm^3 "
         f"fairShear={kirch_fair.get('maxWallShearDynCm2')} dyn/cm^2 "
         f"64^3 bathed={score_64['bathedHypoxicFractionBelow010']*100:.2f}% sealed={score_64['sealedHypoxicFractionBelow010']*100:.2f}%"
-        + (f" | 128^3 bathed={score_128['bathedHypoxicFractionBelow010']*100:.2f}% sealed={score_128['sealedHypoxicFractionBelow010']*100:.2f}%" if score_128 else ""),
+        + (
+            f" | 128^3 bathed={score_128['bathedHypoxicFractionBelow010']*100:.2f}% sealed={score_128['sealedHypoxicFractionBelow010']*100:.2f}%"
+            if score_128
+            else ""
+        ),
         flush=True,
     )
 
@@ -465,30 +593,67 @@ def run_svv_case(
     }
 
 
+def _checkpoint_fingerprint(cid: str, n_add: int, seed: int, info: dict) -> str:
+    """Compute a cache-invalidation fingerprint covering geometry params, tool version, and script bytes."""
+    h = hashlib.sha256()
+    with open(__file__, "rb") as fh:
+        h.update(fh.read())
+    key = json.dumps(
+        {
+            "cid": cid,
+            "n_add": n_add,
+            "seed": seed,
+            "targetVol": TARGET_VOLUME_MM3,
+            "targetFlow": TARGET_FLOW_UL_MIN,
+            "svvVersion": info.get("svvVersion"),
+            "torchVersion": info.get("torchVersion"),
+        },
+        sort_keys=True,
+    )
+    h.update(key.encode("utf-8"))
+    return h.hexdigest()
+
+
 def main() -> None:
     out_path = os.environ.get("SVV_OUT", "/content/svvascularize-benchmark.json")
+    out_dir = os.path.dirname(os.path.abspath(out_path))
+    ckpt_dir = os.environ.get("SVV_CHECKPOINT_DIR", os.path.join(tempfile.gettempdir(), "svv_ckpt"))
+    force_rerun = os.environ.get("SVV_FORCE_RERUN", "0").strip().lower() in ("1", "true", "yes")
+    os.makedirs(out_dir, exist_ok=True)
+    os.makedirs(ckpt_dir, exist_ok=True)
+
     info = device_info()
     device = torch.device(info["device"])
     print(f"[v0.29 svVascularize] Running on {info['gpuName']} (svv {info['svvVersion']}, torch {info['torchVersion']})", flush=True)
 
-    cases = [
-        run_svv_case(
-            case_id="svv-forest-8-terminals",
-            label_txt="svVascularize connected arterial–venous forest (8 terminal pairs, equal-volume scaled)",
-            n_add=7,
-            seed=20261230,
-            device=device,
-            run_128=True,
-        ),
-        run_svv_case(
-            case_id="svv-forest-14-terminals",
-            label_txt="svVascularize connected arterial–venous forest (14 terminal pairs, equal-volume scaled)",
-            n_add=13,
-            seed=20261231,
-            device=device,
-            run_128=True,
-        ),
+    case_specs = [
+        ("svv-forest-8-terminals", "svVascularize connected arterial–venous forest (8 terminal pairs, equal-volume scaled)", 7, 20261230),
+        ("svv-forest-14-terminals", "svVascularize connected arterial–venous forest (14 terminal pairs, equal-volume scaled)", 13, 20261231),
     ]
+    cases = []
+    for cid, label_txt, n_add, seed in case_specs:
+        ckpt_path = os.path.join(ckpt_dir, f"{cid}.json")
+        fp = _checkpoint_fingerprint(cid, n_add, seed, info)
+        if not force_rerun and os.path.exists(ckpt_path):
+            with open(ckpt_path, "r", encoding="utf-8") as fh:
+                cached = json.load(fh)
+            if isinstance(cached, dict) and cached.get("fingerprint") == fp and isinstance(cached.get("case"), dict):
+                print(f"[v0.29 svVascularize] Loaded verified checkpoint for {cid} ({ckpt_path})", flush=True)
+                cases.append(cached["case"])
+                continue
+            print(f"[v0.29 svVascularize] Ignoring stale checkpoint for {cid} (fingerprint mismatch)", flush=True)
+        result = run_svv_case(cid, label_txt, n_add=n_add, seed=seed, device=device, run_128=True)
+        fd, tmp_ckpt = tempfile.mkstemp(prefix=f".{cid}.", suffix=".tmp", dir=ckpt_dir)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                json.dump({"fingerprint": fp, "case": result}, fh, separators=(",", ":"))
+                fh.write("\n")
+            os.replace(tmp_ckpt, ckpt_path)
+        except Exception:
+            if os.path.exists(tmp_ckpt):
+                os.unlink(tmp_ckpt)
+            raise
+        cases.append(result)
 
     payload = {
         "schema": "bioprinting-workbench/external-vascular-benchmark/1",
@@ -517,18 +682,27 @@ def main() -> None:
         },
         "notices": [
             "Outside-tool comparison running unmodified SimVascular/svVascularize (svv) on the exact same 4.0 mm cube, projected onto the exact same lumen volume (3.20 mm^3 = 5.0%) and volumetric flow (250 uL/min) as v0.28 Track 3.2 topologies.",
-            "Both raw unmodified svVascularize radii and equal-volume-scaled geometries are reported transparently alongside 64^3 (matching Track 3.2) and 128^3 3D MAC Stokes + 2nd-order Van Albada TVD-Upwind advective Michaelis-Menten O2 PDE scores (NO lumen_pin, bathed and sealed outer walls).",
+            "Only the arterial inlet stub touches x = -2.0 mm and only the venous outlet stub touches x = +2.0 mm so equal-volume-scaled interior vessels cannot create spurious extra boundary inlets. Both raw unmodified svVascularize radii and equal-volume-scaled geometries are reported alongside 64^3 and 128^3 3D MAC Stokes + 2nd-order Van Albada TVD-Upwind advective Michaelis-Menten O2 PDE scores (NO lumen_pin, bathed and sealed outer walls).",
             "Stored in a dedicated benchmark fixture rather than Track 3.2 vascular-topologies.json so unmodified external-tool networks that exceed 64 nodes, 128 edges, or 10 dyn/cm^2 wall shear are reported honestly without weakening Track 3.2 validators. Synthetic in-silico benchmark only; not biological or clinical validation.",
         ],
         "cases": cases,
     }
 
-    with open(out_path, "w", encoding="utf-8") as fh:
-        json.dump(payload, fh, separators=(",", ":"))
-        fh.write("\n")
-    size = os.path.getsize(out_path)
-    print(f"[v0.29 svVascularize] Wrote {out_path} ({size} bytes)", flush=True)
-    assert size <= 49152, f"svVascularize benchmark exceeded 48 KiB cap: {size} bytes"
+    raw_bytes = (json.dumps(payload, separators=(",", ":")) + "\n").encode("utf-8")
+    if len(raw_bytes) > MAX_OUTPUT_BYTES:
+        raise RuntimeError(f"svVascularize benchmark exceeded {MAX_OUTPUT_BYTES}-byte cap: {len(raw_bytes)} bytes")
+
+    fd, tmp_path = tempfile.mkstemp(prefix=".svv_out_", dir=out_dir)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(raw_bytes)
+        os.replace(tmp_path, out_path)
+    except Exception:
+        if os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+        raise
+
+    print(f"[v0.29 svVascularize] Wrote {out_path} ({len(raw_bytes)} bytes)", flush=True)
 
 
 if __name__ == "__main__":

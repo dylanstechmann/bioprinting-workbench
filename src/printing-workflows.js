@@ -5,6 +5,7 @@ import { finite } from './validation.js';
 
 export const PRINTING_WORKFLOW_SCHEMA = 'bioprinting-workbench/printing-workflow/1';
 export const PRINTING_WORKFLOW_IDS = Object.freeze(['scaffold-first', 'cell-laden']);
+export const MAX_CONSTRUCT_CELLS = 360;
 
 export const PRINTING_WORKFLOWS = Object.freeze([
   Object.freeze({
@@ -84,7 +85,7 @@ export function stageCopyForWorkflow(workflowId, stageIndex, baseStage) {
       workflowId,
       workflowBadge: badge,
       warning: 'Nozzle wall shear applies directly to suspended cells during Stage 2, and the pre-perfusion oxygen depletion clock starts at t = 0 of deposition.',
-      couplingCue: 'Coupled to nozzle-shear wall stress reference and immediate uniform-consumption transient O2 profile.',
+      couplingCue: 'Conceptually pairs with the independent nozzle-shear reference and uniform-consumption transient O2 model in the Models tab (no live numerical coupling).',
     };
   }
 
@@ -156,12 +157,9 @@ export function sceneCellLayoutForWorkflow(workflowId, stageState, parameters) {
         embedAlongFilaments: false,
         showMatrix: false,
         matrixScaleY: 0.02,
-        couplingNote: stage === 1
-          ? 'Acellular scaffold printing: zero cells are inside the construct during Stage 2.'
-          : 'Cells are expanding in culture dish prior to scaffold printing.',
       };
     }
-    const count = Math.floor(360 * occupancy);
+    const count = Math.floor(MAX_CONSTRUCT_CELLS * occupancy);
     return {
       schema: PRINTING_WORKFLOW_SCHEMA,
       workflowId,
@@ -171,9 +169,6 @@ export function sceneCellLayoutForWorkflow(workflowId, stageState, parameters) {
       embedAlongFilaments: false,
       showMatrix: occupancy > 0,
       matrixScaleY: Math.max(0.02, occupancy),
-      couplingNote: stage === 2
-        ? 'Post-print seeding: cells attach to exposed outer/surface filaments first.'
-        : 'Seeded scaffold carried into conceptual perfusion/integration stages.',
     };
   }
 
@@ -188,11 +183,10 @@ export function sceneCellLayoutForWorkflow(workflowId, stageState, parameters) {
       embedAlongFilaments: false,
       showMatrix: false,
       matrixScaleY: 0.02,
-      couplingNote: 'Cells are expanding in culture before bioink formulation.',
     };
   }
   if (stage === 1) {
-    const count = Math.floor(360 * population * printed);
+    const count = Math.floor(MAX_CONSTRUCT_CELLS * population * printed);
     return {
       schema: PRINTING_WORKFLOW_SCHEMA,
       workflowId,
@@ -201,11 +195,10 @@ export function sceneCellLayoutForWorkflow(workflowId, stageState, parameters) {
       placementMode: 'embedded-along-filaments',
       embedAlongFilaments: true,
       showMatrix: printed > 0,
-      matrixScaleY: Math.max(0.02, 0.45 * printed),
-      couplingNote: 'Cell-laden extrusion: cells appear along each deposited filament in real time and experience nozzle shear.',
+      matrixScaleY: Math.max(0.02, 0.45 * printed * Math.max(population, 0.2)),
     };
   }
-  const fullCount = Math.floor(360 * population);
+  const fullCount = Math.floor(MAX_CONSTRUCT_CELLS * population);
   const matProgress = stage === 2 ? 0.45 + 0.55 * progress : 1.0;
   return {
     schema: PRINTING_WORKFLOW_SCHEMA,
@@ -216,7 +209,6 @@ export function sceneCellLayoutForWorkflow(workflowId, stageState, parameters) {
     embedAlongFilaments: true,
     showMatrix: true,
     matrixScaleY: Math.max(0.02, matProgress * Math.max(population, 0.2)),
-    couplingNote: 'Uniformly embedded cells remain distributed throughout the construct interior from the end of printing.',
   };
 }
 
@@ -231,10 +223,6 @@ export function oxygenInitialProfileForWorkflow(workflowId) {
       consumptionStartsAtPrintEnd: true,
       initialOccupancyProfile: 'uniform',
       prePerfusionRisk: 'immediate-core-depletion',
-      spatialFactor(normDistFromCenter) {
-        finite(normDistFromCenter, 0, 1, 'normDistFromCenter');
-        return 1.0;
-      },
       summary: 'Cell-laden bioink places consuming cells throughout the construct core immediately at t = 0, so pre-perfusion oxygen depletion begins before flow starts.',
       notices: [
         'Uniform initial cell distribution matches the homogeneous 1D/3D transient oxygen solver assumptions at t = 0.',
@@ -249,11 +237,6 @@ export function oxygenInitialProfileForWorkflow(workflowId) {
     consumptionStartsAtPrintEnd: false,
     initialOccupancyProfile: 'surface-biased',
     prePerfusionRisk: 'post-seeding-surface-limited',
-    spatialFactor(normDistFromCenter) {
-      const r = finite(normDistFromCenter, 0, 1, 'normDistFromCenter');
-      // Conceptual peripheral-first occupancy weighting: low core demand before ingrowth, higher at surface
-      return 0.15 + 0.85 * r * r;
-    },
     summary: 'Scaffold-first seeding leaves the core nearly acellular immediately after printing; oxygen consumption starts after Stage 3 seeding, initially concentrated near outer surfaces and open pores.',
     notices: [
       'Surface-biased weighting is a conceptual contrast to uniform cell-laden demand, not a calibrated cell-migration or ingrowth simulation.',

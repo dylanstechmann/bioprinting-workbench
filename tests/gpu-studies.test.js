@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, mkdirSync, cpSync, writeFileSync, rmSync, unlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   validateGpuStudiesManifest,
   validatePdeConvergenceAtlas,
@@ -23,7 +25,11 @@ test('checkGpuStudies passes all 7 manifest, SHA-256, byte-cap, live small-perfu
   const report = checkGpuStudies(new URL('../', import.meta.url).pathname);
   assert.equal(report.ok, true, JSON.stringify(report.failures, null, 2));
   assert.equal(report.checksRun, 7);
+  assert.equal(report.checks.length, 7);
+  assert.ok(report.checks.every(c => c.ok === true));
   assert.ok(report.totalBytes > 0 && report.totalBytes <= 262144);
+  assert.equal(report.externalBenchmark.file, 'assets/gpu-studies/svvascularize-benchmark.json');
+  assert.ok(report.externalBenchmark.bytes > 0 && report.externalBenchmark.bytes <= report.externalBenchmark.maxBytes);
 });
 
 test('PDE convergence atlas passes 7-point verification, live solveOxygen3D parity, and flow sensitivity across outer BCs', () => {
@@ -83,16 +89,74 @@ test('per-ink Monte Carlo phase atlas validates separate Cellink and 4 Pa*s maps
   }
 });
 
-test('loadGpuStudies loads all four artifacts via injected same-origin fetcher and rejects missing honesty flags', async () => {
+test('loadGpuStudies loads all four artifacts via injected same-origin fetcher, forwards AbortSignal, and rejects missing honesty flags', async () => {
+  const ac = new AbortController();
+  const seenSignals = [];
   const loaded = await loadGpuStudies({
-    fetcher: async url => {
+    signal: ac.signal,
+    fetcher: async (url, init) => {
+      seenSignals.push(init?.signal);
       const rel = url.slice(url.indexOf('assets/gpu-studies/'));
       return { ok: true, status: 200, json: async () => loadLocalJson(rel) };
     },
   });
   assert.equal(loaded.manifest.artifacts.length, 4);
+  assert.equal(seenSignals.length, 5);
+  assert.ok(seenSignals.every(s => s === ac.signal), 'signal must be forwarded to manifest + all 4 artifact fetches');
   assert.throws(() => validateGpuStudiesManifest({ ...loaded.manifest, not_wet_lab_validated: false }));
   assert.throws(() => validateVascularTopologies({ ...loaded.vascularTopologies, synthetic_in_silico_optimization: false }));
+});
+
+test('checkGpuStudies fails closed on tampered SHA-256, byte-length mismatch, missing svVascularize file, and tampered manifest digest', () => {
+  const srcRoot = new URL('../', import.meta.url).pathname;
+  const runTamper = (mutate) => {
+    const tmp = mkdtempSync(join(tmpdir(), 'gpu-studies-tamper-'));
+    try {
+      mkdirSync(join(tmp, 'assets'), { recursive: true });
+      cpSync(join(srcRoot, 'assets/gpu-studies'), join(tmp, 'assets/gpu-studies'), { recursive: true });
+      mutate(tmp);
+      return checkGpuStudies(tmp);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  };
+
+  // 1. Same-length 1-byte tamper in svvascularize-benchmark.json fails SHA-256 check
+  const sameLen = runTamper(tmp => {
+    const p = join(tmp, 'assets/gpu-studies/svvascularize-benchmark.json');
+    const buf = Buffer.from(readFileSync(p));
+    const idx = buf.indexOf(Buffer.from('Tesla T4'));
+    assert.ok(idx > 0);
+    buf[idx] = 't'.charCodeAt(0);
+    writeFileSync(p, buf);
+  });
+  assert.equal(sameLen.ok, false);
+  assert.ok(sameLen.failures.some(f => f.check === 'external-svvascularize-benchmark' && /SHA-256/.test(f.error)));
+
+  // 2. Truncated byte-length mismatch in svvascularize-benchmark.json fails
+  const trunc = runTamper(tmp => {
+    const p = join(tmp, 'assets/gpu-studies/svvascularize-benchmark.json');
+    writeFileSync(p, readFileSync(p).subarray(0, 100));
+  });
+  assert.equal(trunc.ok, false);
+  assert.ok(trunc.failures.some(f => f.check === 'external-svvascularize-benchmark' && /byte length/.test(f.error)));
+
+  // 3. Missing svvascularize-benchmark.json fails
+  const missing = runTamper(tmp => {
+    unlinkSync(join(tmp, 'assets/gpu-studies/svvascularize-benchmark.json'));
+  });
+  assert.equal(missing.ok, false);
+  assert.ok(missing.failures.some(f => f.check === 'external-svvascularize-benchmark' && /Missing/.test(f.error)));
+
+  // 4. Tampered manifest digest fails manifest-schema-and-hashes
+  const badManifest = runTamper(tmp => {
+    const p = join(tmp, 'assets/gpu-studies/manifest.json');
+    const m = JSON.parse(readFileSync(p, 'utf8'));
+    m.artifacts[0].sha256 = '0'.repeat(64);
+    writeFileSync(p, JSON.stringify(m, null, 2));
+  });
+  assert.equal(badManifest.ok, false);
+  assert.ok(badManifest.failures.some(f => f.check === 'manifest-schema-and-hashes' && /SHA-256/.test(f.error)));
 });
 
 

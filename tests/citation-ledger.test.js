@@ -4,8 +4,16 @@ import { fileURLToPath } from 'node:url';
 import { mkdtempSync, mkdirSync, cpSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkCitationLedger, CITATION_CHECK_SCHEMA } from '../scripts/check-citation-ledger.mjs';
+import {
+  checkCitationLedger,
+  CITATION_CHECK_SCHEMA,
+  validateExperimentBenchmarkCitations,
+  validateUnitBridgeCitations,
+} from '../scripts/check-citation-ledger.mjs';
 import { buildEvidenceLedger, auditEvidenceLedger } from '../src/evidence-ledger.js';
+import { getExperimentEvidenceCatalog } from '../src/experiment-evidence.js';
+import { PRE_REGISTERED_BENCHMARKS } from '../src/experiment-benchmarks.js';
+import { UNIT_PRESETS } from '../src/unit-bridge.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -17,8 +25,36 @@ test('citation-ledger consistency check passes across all authored catalogs and 
   assert.equal(report.totals.modules, 10);
   assert.ok(report.totals.sources >= 68);
   assert.ok(report.totals.claims >= 106);
-  assert.ok(report.totals.checksRun >= 22);
+  assert.ok(report.totals.checksRun >= 24);
   assert.ok(report.checks.some(c => c.check === 'cross-ref: organ-research -> cell-evidence' && c.ok));
+  assert.ok(report.checks.some(c => c.check === 'cross-ref: experiment-benchmarks -> experiment-evidence' && c.ok));
+  assert.ok(report.checks.some(c => c.check === 'cross-ref: unit-bridge -> experiment-evidence' && c.ok));
+
+  // Negative cross-reference checks fail closed on unknown/empty IDs
+  const expCat = getExperimentEvidenceCatalog();
+  const emptySources = structuredClone(PRE_REGISTERED_BENCHMARKS);
+  emptySources.swift2019.sourceIds = [];
+  assert.throws(() => validateExperimentBenchmarkCitations(emptySources, expCat), RangeError);
+
+  const emptyClaims = structuredClone(PRE_REGISTERED_BENCHMARKS);
+  emptyClaims.carroll2021.claimIds = [];
+  assert.throws(() => validateExperimentBenchmarkCitations(emptyClaims, expCat), RangeError);
+
+  const unknownSource = structuredClone(PRE_REGISTERED_BENCHMARKS);
+  unknownSource.magliaro2019.sourceIds = ['nonexistent-source'];
+  assert.throws(() => validateExperimentBenchmarkCitations(unknownSource, expCat), /unknown sourceId/);
+
+  const unknownClaim = structuredClone(PRE_REGISTERED_BENCHMARKS);
+  unknownClaim.swift2019.claimIds = ['nonexistent-claim'];
+  assert.throws(() => validateExperimentBenchmarkCitations(unknownClaim, expCat), /unknown claimId/);
+
+  const badPresetMissing = structuredClone(UNIT_PRESETS);
+  badPresetMissing.find(p => p.parameterOrigin === 'sourced-primary-literature').sourceId = null;
+  assert.throws(() => validateUnitBridgeCitations(badPresetMissing, expCat), /unknown or missing sourceId/);
+
+  const badPresetUnknown = structuredClone(UNIT_PRESETS);
+  badPresetUnknown.find(p => p.parameterOrigin === 'sourced-primary-literature').sourceId = 'bogus-source';
+  assert.throws(() => validateUnitBridgeCitations(badPresetUnknown, expCat), /unknown or missing sourceId/);
 });
 
 test('auditEvidenceLedger fails closed on malformed DOI, non-HTTPS URL, missing full-text license, missing locator, and claim collision', () => {

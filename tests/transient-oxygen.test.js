@@ -1,14 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   TRANSIENT_OXYGEN_SCHEMA,
   computePrePerfusionWindow,
   solveTransientOxygen1D,
-  solveAxisymmetricDisc2D,
-  solveTransientOxygenBox3D,
 } from '../src/transient-oxygen.js';
+import {
+  OXYGEN_AXISYMMETRIC_2D_SCHEMA,
+  solveAxisymmetricDisc2D,
+} from '../src/oxygen-axisymmetric2d.js';
+import {
+  TRANSIENT_OXYGEN_3D_SCHEMA,
+  solveTransientOxygenBox3D,
+  compareTransientBoxToSteady,
+} from '../src/transient-oxygen3d.js';
 import { oxygenProfile } from '../src/oxygen.js';
 import { solveOxygen3D } from '../src/oxygen3d.js';
+import { getUnitPreset, computeVmaxMolPerM3S } from '../src/unit-bridge.js';
 
 function analyticOneSidedPureDiffusionBase(t, H, D, C0, Cb) {
   if (t <= 0) return C0;
@@ -328,4 +337,242 @@ test('transient solvers fail closed on invalid geometry, kinetics, and parameter
   assert.throws(() => solveTransientOxygen1D({ geometry: 'cylinder-1d-radial', diffusivityM2PerS: 2e-9, vmaxMolPerM3S: 1e-4, initialC0MolPerM3: 0.2, boundaryCbMolPerM3: 0.2, totalTimeSec: 100 }), RangeError);
   assert.throws(() => solveTransientOxygenBox3D({ demand: 3.0, resolution: 9, boundaryMode: 'all-faces' }), RangeError);
   assert.throws(() => solveAxisymmetricDisc2D({ radiusM: -1, heightM: 3e-3, diffusivityGelM2PerS: 2e-9, vmaxMolPerM3S: 1e-4, boundaryCbMolPerM3: 0.2 }), RangeError);
+});
+
+test('hypothetical-krogh-default zero-order/Km=0 CN stays strictly monotone with zero ringing at T=300, 3600, 7200 s', () => {
+  const krogh = getUnitPreset('hypothetical-krogh-default');
+  const vmax = computeVmaxMolPerM3S(krogh.cellDensityPerMl, krogh.ocrAmolPerCellS);
+  for (const T of [300, 3600, 7200]) {
+    const res = solveTransientOxygen1D({
+      geometry: 'slab-1d-symmetric',
+      kinetics: 'michaelis-menten',
+      halfThicknessM: krogh.halfThicknessMm * 1e-3,
+      diffusivityM2PerS: krogh.diffusivityM2PerS,
+      vmaxMolPerM3S: vmax,
+      kmMolPerM3: krogh.kmMolPerM3,
+      initialC0MolPerM3: krogh.boundaryC0MolPerM3,
+      boundaryCbMolPerM3: krogh.boundaryC0MolPerM3,
+      totalTimeSec: T,
+      numSpatial: 41,
+      numSteps: 120,
+      theta: 0.5,
+    });
+    assert.equal(res.kinetics, 'zero-order');
+    assert.equal(res.converged, true);
+    assert.equal(res.unconvergedSteps, 0);
+    assert.ok(res.minConcentration >= 0.230 * krogh.boundaryC0MolPerM3, `T=${T}: minRatio=${res.minConcentration / krogh.boundaryC0MolPerM3}`);
+    assert.equal(res.timeToHypoxic10Sec, null, `T=${T}: false hypoxia crossing`);
+    assert.equal(res.timeToAnoxic01Sec, null, `T=${T}: false anoxia crossing`);
+    for (let i = 1; i < res.centerHistory.length; i++) {
+      assert.ok(res.centerHistory[i] <= res.centerHistory[i - 1] + 1e-14, `T=${T}: non-monotone at step ${i}`);
+    }
+    if (T >= 3600) {
+      assert.ok(res.stiffFallbackSteps > 0, `T=${T}: expected stiffFallbackSteps > 0`);
+    }
+  }
+});
+
+test('3D transient box supports theta=0.5 Crank-Nicolson and compareTransientBoxToSteady helper', () => {
+  const transient = solveTransientOxygenBox3D({
+    demand: 1.1,
+    resolution: 9,
+    boundaryMode: 'all-faces',
+    totalTimeDimless: 4.0,
+    numSteps: 80,
+    theta: 0.5,
+  });
+  assert.equal(transient.schema, TRANSIENT_OXYGEN_3D_SCHEMA);
+  assert.equal(transient.theta, 0.5);
+  assert.equal(transient.converged, true);
+  const steady = solveOxygen3D(transient.settings);
+  const compared = compareTransientBoxToSteady(transient, steady);
+  assert.equal(compared.steadyConverged, true);
+  assert.ok(compared.centerDiff <= 1e-6, `centerDiff=${compared.centerDiff}`);
+  assert.ok(compared.maxSteadyDiff <= 1e-6, `maxSteadyDiff=${compared.maxSteadyDiff}`);
+  assert.throws(() => compareTransientBoxToSteady({ values: new Float64Array(4) }, { values: new Float64Array(5) }), RangeError);
+});
+
+test('solveAxisymmetricDisc2D supports kmMolPerM3=0 and odd nz with its own schema and layered 1D module has zero 3D/PCG imports', () => {
+  const disc = solveAxisymmetricDisc2D({
+    radiusM: 2.5e-3,
+    heightM: 3.0e-3,
+    bedDepthM: 1.5e-3,
+    diffusivityGelM2PerS: 2.77e-9,
+    vmaxMolPerM3S: 3.62e-4,
+    kmMolPerM3: 0,
+    boundaryCbMolPerM3: 0.185,
+    nz: 25,
+    tol: 1e-12,
+  });
+  assert.equal(disc.schema, OXYGEN_AXISYMMETRIC_2D_SCHEMA);
+  assert.equal(disc.converged, true);
+  assert.ok(disc.maxResidual <= 1e-12 * 0.185);
+  assert.ok(disc.centerPercentO2 > 0 && disc.centerPercentO2 < 20);
+
+  const src1d = readFileSync(new URL('../src/transient-oxygen.js', import.meta.url), 'utf8');
+  assert.ok(!src1d.includes('oxygen3d.js'), 'src/transient-oxygen.js must not import oxygen3d.js');
+  assert.ok(!src1d.includes('numerics.js'), 'src/transient-oxygen.js must not import numerics.js');
+});
+
+test('1D transient Michaelis-Menten near km -> 0+ stays strictly monotone without CN ringing at T=3600/7200 s while preserving small-dt CN', () => {
+  const krogh = getUnitPreset('hypothetical-krogh-default');
+  const vmax = computeVmaxMolPerM3S(krogh.cellDensityPerMl, krogh.ocrAmolPerCellS);
+  for (const km of [1e-9, 1e-6, 7.41e-3]) {
+    for (const T of [3600, 7200]) {
+      const res = solveTransientOxygen1D({
+        geometry: 'slab-1d-symmetric',
+        kinetics: 'michaelis-menten',
+        halfThicknessM: krogh.halfThicknessMm * 1e-3,
+        diffusivityM2PerS: krogh.diffusivityM2PerS,
+        vmaxMolPerM3S: vmax,
+        kmMolPerM3: km,
+        initialC0MolPerM3: krogh.boundaryC0MolPerM3,
+        boundaryCbMolPerM3: krogh.boundaryC0MolPerM3,
+        totalTimeSec: T,
+        numSpatial: 41,
+        numSteps: 120,
+        theta: 0.5,
+      });
+      assert.equal(res.converged, true);
+      assert.equal(res.timeToHypoxic10Sec, null);
+      assert.equal(res.timeToAnoxic01Sec, null);
+      assert.ok(res.minConcentration >= 0.230 * krogh.boundaryC0MolPerM3, `km=${km} T=${T}: minRatio=${res.minConcentration / krogh.boundaryC0MolPerM3}`);
+      assert.ok(res.stiffFallbackSteps > 0, `km=${km} T=${T}: expected stiffFallbackSteps > 0`);
+      for (let i = 1; i < res.centerHistory.length; i++) {
+        assert.ok(res.centerHistory[i] <= res.centerHistory[i - 1] + 1e-12, `km=${km} T=${T}: non-monotone at step ${i}`);
+      }
+    }
+  }
+  // Well-resolved small-dt Michaelis-Menten remains pure Crank-Nicolson (zero stiff fallbacks)
+  const resolved = solveTransientOxygen1D({
+    geometry: 'slab-1d-one-sided',
+    kinetics: 'michaelis-menten',
+    halfThicknessM: 1.25e-3,
+    diffusivityM2PerS: 0.9e-9,
+    vmaxMolPerM3S: 1.3e-4,
+    kmMolPerM3: 2.8e-2,
+    initialC0MolPerM3: 0.2,
+    boundaryCbMolPerM3: 0.01,
+    totalTimeSec: 3000,
+    numSpatial: 51,
+    numSteps: 600,
+    theta: 0.5,
+  });
+  assert.equal(resolved.converged, true);
+  assert.equal(resolved.stiffFallbackSteps, 0);
+});
+
+test('solveAxisymmetricDisc2D matches exact analytical tall-cylinder and wide-slab solutions with vmax > 0 and reflects bed diffusivity', () => {
+  const Cb = 0.2;
+  const D = 2e-9;
+
+  // 1. Tall cylinder (H >> R, bedDepthM = 0, km = 0, sub-anoxic): c(0, H/2) -> Cb - vmax * R^2 / (4 D)
+  const R1 = 1e-3;
+  const H1 = 40e-3;
+  const vmax1 = 2e-4; // drop = 2e-4 * 1e-6 / 8e-9 = 0.025 < 0.2
+  const cyl = solveAxisymmetricDisc2D({
+    radiusM: R1,
+    heightM: H1,
+    bedDepthM: 0,
+    diffusivityGelM2PerS: D,
+    vmaxMolPerM3S: vmax1,
+    kmMolPerM3: 0,
+    boundaryCbMolPerM3: Cb,
+    nr: 32,
+    nz: 32,
+    tol: 1e-12,
+  });
+  const exactCyl = Cb - (vmax1 * R1 * R1) / (4 * D);
+  assert.equal(cyl.converged, true);
+  assert.ok(Math.abs(cyl.centerMolPerM3 - exactCyl) < 1e-4, `cyl=${cyl.centerMolPerM3} vs exact=${exactCyl}`);
+
+  // 2. Wide slab (R >> H, bedDepthM = 0, km = 0, sub-anoxic): c(0, H/2) -> Cb - vmax * (H/2)^2 / (2 D)
+  const R2 = 40e-3;
+  const H2 = 2e-3;
+  const vmax2 = 2e-4; // drop = 2e-4 * 1e-6 / 4e-9 = 0.05 < 0.2
+  const slab = solveAxisymmetricDisc2D({
+    radiusM: R2,
+    heightM: H2,
+    bedDepthM: 0,
+    diffusivityGelM2PerS: D,
+    vmaxMolPerM3S: vmax2,
+    kmMolPerM3: 0,
+    boundaryCbMolPerM3: Cb,
+    nr: 32,
+    nz: 32,
+    tol: 1e-12,
+  });
+  const exactSlab = Cb - (vmax2 * (H2 / 2) ** 2) / (2 * D);
+  assert.equal(slab.converged, true);
+  assert.ok(Math.abs(slab.centerMolPerM3 - exactSlab) < 1e-4, `slab=${slab.centerMolPerM3} vs exact=${exactSlab}`);
+
+  // 3. Heterogeneous bed diffusivity (lower D_bed lowers center O2 in recessed bed)
+  const equalBed = solveAxisymmetricDisc2D({
+    radiusM: 2.5e-3, heightM: 3e-3, bedDepthM: 1.5e-3,
+    diffusivityGelM2PerS: 2.77e-9, diffusivityBedM2PerS: 2.77e-9,
+    vmaxMolPerM3S: 3.62e-4, kmMolPerM3: 7.41e-3, boundaryCbMolPerM3: 0.185,
+  });
+  const slowBed = solveAxisymmetricDisc2D({
+    radiusM: 2.5e-3, heightM: 3e-3, bedDepthM: 1.5e-3,
+    diffusivityGelM2PerS: 2.77e-9, diffusivityBedM2PerS: 1.0e-9,
+    vmaxMolPerM3S: 3.62e-4, kmMolPerM3: 7.41e-3, boundaryCbMolPerM3: 0.185,
+  });
+  assert.equal(equalBed.converged, true);
+  assert.equal(slowBed.converged, true);
+  assert.ok(slowBed.centerPercentO2 < equalBed.centerPercentO2);
+});
+
+test('1D transient Michaelis-Menten converges cleanly on anoxic (q > 2) small-Km problems across all 3 geometries and 3D transient handles n=33 and large-dt CN', () => {
+  for (const geometry of ['slab-1d-symmetric', 'slab-1d-one-sided', 'cylinder-1d-radial']) {
+    for (const km of [1e-9, 1e-8, 1e-7, 1e-6]) {
+      const res = solveTransientOxygen1D({
+        geometry,
+        kinetics: 'michaelis-menten',
+        halfThicknessM: 2.1e-3,
+        radiusM: 2.1e-3,
+        diffusivityM2PerS: 2e-9,
+        vmaxMolPerM3S: 0.00864,
+        kmMolPerM3: km,
+        initialC0MolPerM3: 0.185,
+        boundaryCbMolPerM3: 0.185,
+        totalTimeSec: 7200,
+        numSpatial: 41,
+        numSteps: 120,
+        theta: 0.5,
+      });
+      assert.equal(res.converged, true, `${geometry} km=${km}: unconvergedSteps=${res.unconvergedSteps} maxRes=${res.maxNewtonResidual}`);
+      assert.equal(res.unconvergedSteps, 0);
+      assert.ok(res.minConcentration >= 0);
+    }
+  }
+
+  // Zero-order anoxic long-horizon run does not trigger stiffFallbackSteps after nodes are already 0
+  const zoSwift = solveTransientOxygen1D({
+    geometry: 'slab-1d-one-sided',
+    kinetics: 'zero-order',
+    halfThicknessM: 2.1e-3,
+    diffusivityM2PerS: 2e-9,
+    vmaxMolPerM3S: 0.00864,
+    initialC0MolPerM3: 0.185,
+    boundaryCbMolPerM3: 0.185,
+    totalTimeSec: 7200,
+    numSpatial: 41,
+    numSteps: 120,
+    theta: 0.5,
+  });
+  assert.equal(zoSwift.converged, true);
+  assert.ok(zoSwift.minConcentration >= 0);
+
+  // 3D transient box converges cleanly at n=17 with large-dt theta=0.5 (stiff CN fallback)
+  const boxLargeDt = solveTransientOxygenBox3D({
+    demand: 2,
+    resolution: 17,
+    boundaryMode: 'all-faces',
+    totalTimeDimless: 10000,
+    numSteps: 40,
+    theta: 0.5,
+  });
+  assert.equal(boxLargeDt.converged, true);
+  const steady17 = solveOxygen3D({ model: 'steady-3d-box-constant-consumption', demand: 2, resolution: 17, boundaryMode: 'all-faces' });
+  assert.ok(Math.abs(boxLargeDt.center - steady17.center) <= 1e-6);
 });
